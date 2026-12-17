@@ -1,6 +1,7 @@
+import { enteredRupees } from '../domain/money.ts';
 import { useMemo, useRef, useState } from 'react';
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { billRow } from '../state/selectors';
 import { fmt } from '../utils/currency';
 import { fileToStoredDocument, dataUrlBytes, formatBytes } from '../utils/image';
@@ -185,8 +186,8 @@ export default function WarrantyDetail({ item, onEdit, onClose }) {
                   <div style={{ display: 'flex', gap: 3, marginBottom: 5 }}>
                     {Array.from({ length: Math.min(linked.total, 24) }).map((_, i) => {
                       const scale = linked.total / Math.min(linked.total, 24);
-                      const done = i < Math.round(linked.paid / scale);
-                      return <div key={i} style={{ flex: 1, height: 7, borderRadius: 3, background: done ? colors.successText : colors.track }} />;
+                      const done = i < Math.round(linked.scheduled / scale);
+                      return <div key={i} style={{ flex: 1, height: 7, borderRadius: 3, background: done ? colors.primary : colors.track }} />;
                     })}
                   </div>
                   <div style={{ fontSize: 11.5, color: colors.textTertiary }}>{linked.typeText}</div>
@@ -283,7 +284,7 @@ function ClaimForm({ onSave, onCancel }) {
   const [issue, setIssue] = useState('');
   const [status, setStatus] = useState('open');
   const [cost, setCost] = useState('');
-  const valid = issue.trim().length > 0;
+  const valid = issue.trim().length > 0 && (!cost || enteredRupees(cost) > 0 || /^0+(\.0{1,2})?$/.test(cost));
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 75, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
@@ -304,12 +305,12 @@ function ClaimForm({ onSave, onCancel }) {
             <option value="in_progress">In progress</option>
             <option value="resolved">Resolved</option>
           </select>
-          <input value={cost} onChange={(e) => setCost(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Cost ₹ (optional)" style={{ ...field, flex: 1 }} />
+          <input value={cost} onChange={(e) => setCost(e.target.value)} inputMode="decimal" placeholder="Cost ₹ (optional)" style={{ ...field, flex: 1 }} />
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
           <button onClick={onCancel} style={{ flex: 1, background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, color: colors.textSecondary, borderRadius: 100, padding: 12, fontSize: 14.5, fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
           <button
-            onClick={() => valid && onSave({ kind, issue: issue.trim(), status, cost: cost || null, raisedAt: Date.now() })}
+            onClick={() => valid && onSave({ kind, issue: issue.trim(), status, cost: cost ? enteredRupees(cost) : null, raisedAt: Date.now() })}
             style={{ flex: 2, background: valid ? colors.primary : colors.track, color: colors.onPrimary, borderRadius: 100, padding: 12, fontSize: 14.5, fontWeight: 600, cursor: valid ? 'pointer' : 'default', border: 'none' }}
           >
             Save

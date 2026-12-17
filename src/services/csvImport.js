@@ -1,3 +1,4 @@
+import { transactionPaise } from '../domain/money.ts';
 // Non-AI CSV import: a plain client-side parser + column mapping, so a bank
 // statement can be imported without sending anything to a third party. The
 // mapping the user picks is remembered per bank name (csv_bank_profiles) so
@@ -71,15 +72,21 @@ export function parseCsv(text, delimiter = ',') {
 // Accepts DD/MM/YYYY, DD-MM-YYYY (Indian convention), YYYY-MM-DD, and 2-digit
 // years, falling back to the JS Date parser for anything else (e.g. "12 Jun
 // 2026"). Returns a timestamp, or null if nothing could be read.
+function checkedDate(year, month, day) {
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 &&
+    date.getDate() === day ? date.getTime() : null;
+}
+
 export function parseDateFlexible(raw) {
   const s = String(raw ?? '').trim();
   if (!s) return null;
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+  if (m) return checkedDate(+m[1], +m[2], +m[3]);
   m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
-  if (m) return new Date(+m[3], +m[2] - 1, +m[1]).getTime();
+  if (m) return checkedDate(+m[3], +m[2], +m[1]);
   m = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2})$/);
-  if (m) return new Date(2000 + +m[3], +m[2] - 1, +m[1]).getTime();
+  if (m) return checkedDate(2000 + +m[3], +m[2], +m[1]);
   const t = Date.parse(s);
   return Number.isFinite(t) ? t : null;
 }
@@ -89,20 +96,20 @@ export function parseDateFlexible(raw) {
 export function parseAmount(raw) {
   let s = String(raw ?? '').trim();
   if (!s) return null;
-  let neg = false;
-  if (/^\(.*\)$/.test(s)) {
-    neg = true;
-    s = s.slice(1, -1);
+  const bracketed = s.startsWith('(') && s.endsWith(')');
+  if (bracketed) s = s.slice(1,-1).trim();
+  const match = /^([+-]?)\s*[₹$]?\s*([+-]?)\s*([\d,]+(?:\.\d{1,2})?)$/.exec(s);
+  if (!match || (match[1] && match[2])) return null;
+  const sign = match[1] || match[2];
+  if (bracketed && sign) return null;
+  const whole = match[3].split('.')[0];
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})$/.test(whole)) return null;
+  try {
+    const amount = transactionPaise(match[3].replaceAll(',', '')) / 100;
+    return bracketed || sign === '-' ? -amount : amount;
+  } catch {
+    return null;
   }
-  s = s.replace(/[₹$,\s]/g, '');
-  if (s.startsWith('-')) {
-    neg = true;
-    s = s.slice(1);
-  } else if (s.startsWith('+')) {
-    s = s.slice(1);
-  }
-  const n = parseFloat(s);
-  return Number.isFinite(n) ? (neg ? -n : n) : null;
 }
 
 // A remembered column mapping is only trustworthy if the file's actual
@@ -148,6 +155,8 @@ export function rowsToTransactions(rows, mapping, sourceLabel) {
     if (mapping.typeMode === 'debitCredit') {
       const debit = parseAmount(row[mapping.debitCol]);
       const credit = parseAmount(row[mapping.creditCol]);
+      if ((debit && credit) || (debit == null && String(row[mapping.debitCol] ?? '').trim())
+        || (credit == null && String(row[mapping.creditCol] ?? '').trim())) continue;
       if (credit) {
         amount = Math.abs(credit);
         type = 'income';
@@ -176,4 +185,28 @@ export function rowsToTransactions(rows, mapping, sourceLabel) {
     });
   }
   return out;
+}
+
+// Same local day, direction and amount is a review signal only. Keep each
+// separate statement row so the owner can include equal but distinct purchases.
+export function stageStatement(candidates, stored) {
+  function key(t) {
+    const date = new Date(t.occurredAt ?? t.occurred_at ?? t.sms_date ?? t.created_at);
+    return [date.getFullYear(), date.getMonth(), date.getDate(), t.type, Math.round(t.amount * 100)].join('/');
+  }
+  const existing = new Map();
+  for (const entry of stored) {
+    const id = key(entry);
+    if (!existing.has(id)) existing.set(id, []);
+    existing.get(id).push(entry.id);
+  }
+  for (const [id, ids] of existing) existing.set(id, JSON.stringify(ids.sort()));
+  const seen = new Set();
+  return candidates.map(t => {
+    const id = key(t);
+    const reason = existing.has(id) ? 'Matches a recorded amount and date'
+      : seen.has(id) ? 'Similar row in this file' : '';
+    seen.add(id);
+    return { ...t, source: 'csv', reviewedMatches: existing.get(id) ?? '[]', reason, included: !reason };
+  });
 }

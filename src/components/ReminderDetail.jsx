@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { billRow, warrantyStatus } from '../state/selectors';
 import { fmt } from '../utils/currency';
 import { currentMonthKey, ordinal } from '../utils/date';
@@ -45,9 +45,6 @@ export default function ReminderDetail({ reminder, onEdit, onClose }) {
     return max > min ? { min, max, rise: max - min } : null;
   }, [related]);
 
-  const totalPaid = b.hasProgress ? b.paid * reminder.amount : null;
-  const remainingValue = b.hasProgress ? b.remaining * reminder.amount : null;
-
   const header = (
     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -58,19 +55,19 @@ export default function ReminderDetail({ reminder, onEdit, onClose }) {
       </div>
       <div style={{ textAlign: 'right', flexShrink: 0 }}>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 18, fontWeight: 700 }}>{b.amountF}</div>
-        <span style={{ fontSize: 11, fontWeight: 700, color: paid ? colors.successText : colors.warning }}>{paid ? 'Paid' : 'Due'}</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: paid ? colors.successText : colors.warning }}>{b.periodStatus || (paid ? 'Paid this month' : 'Due')}</span>
       </div>
     </div>
   );
 
   const footer = (
     <div style={{ display: 'flex', gap: 8 }}>
-      <button
+      {!b.periodStatus && <button
         onClick={() => { haptics.success(); toggleReminderPaid(reminder.id, monthKey); }}
         style={{ flex: 1, borderRadius: 100, padding: 13, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', background: paid ? colors.successTint : colors.primary, color: paid ? colors.primary : colors.onPrimary, border: `1px solid ${paid ? colors.successBorder : colors.primary}` }}
       >
         {paid ? 'Paid ✓' : 'Mark paid'}
-      </button>
+      </button>}
       <button onClick={() => onEdit(reminder)} style={{ flex: 1, background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, color: colors.ink, borderRadius: 100, padding: 13, fontSize: 14.5, fontWeight: 600, cursor: 'pointer' }}>
         Edit
       </button>
@@ -85,20 +82,20 @@ export default function ReminderDetail({ reminder, onEdit, onClose }) {
             <div style={{ display: 'flex', gap: 3, marginBottom: 8 }}>
               {Array.from({ length: Math.min(b.total, 24) }).map((_, i) => {
                 const scale = b.total / Math.min(b.total, 24);
-                const doneUpto = Math.round(b.paid / scale);
+                const doneUpto = Math.round(b.scheduled / scale);
                 const done = i < doneUpto;
-                const current = i === doneUpto && b.paid < b.total;
-                return <div key={i} style={{ flex: 1, height: 9, borderRadius: 3, background: done ? colors.successText : current ? colors.warning : colors.track }} />;
+                const current = i === doneUpto && b.scheduled < b.total;
+                return <div key={i} style={{ flex: 1, height: 9, borderRadius: 3, background: done ? colors.primary : current ? colors.warning : colors.track }} />;
               })}
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: colors.textTertiary }}>
-              <span>{b.pct}% complete</span>
-              <span>{b.paid}/{b.total}</span>
+              <span>{b.pct}% of schedule elapsed</span>
+              <span>{b.scheduled}/{b.total}</span>
             </div>
             <div style={{ marginTop: 12 }}>
-              <Row k={kind === 'emi' ? 'Paid so far' : 'Spent so far'} v={fmt(totalPaid)} />
-              <Row k="Still to pay" v={fmt(remainingValue)} />
-              <Row k={kind === 'emi' ? 'Payoff' : 'Ends'} v={b.payoffLabel} />
+              <Row k="Payment record" v={b.paymentNote} />
+              <Row k="Future instalments" v={b.remaining} />
+              <Row k="Schedule ends" v={b.payoffLabel} />
             </div>
           </Section>
         )}

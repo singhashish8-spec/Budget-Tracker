@@ -8,7 +8,7 @@ import { CapacitorUpdater } from '@capgo/capacitor-updater';
 // never blocking startup, and silently doing nothing when offline.
 //
 // Publish flow (see scripts/release-web.mjs): build → zip dist → upload the zip
-// + a latest.json { version, url } to the repo's GitHub Pages.
+// + a latest.json { version, checksum, url } to the repo's GitHub Pages.
 
 const MANIFEST_URL = 'https://singhashish8-spec.github.io/Budget-Tracker/latest.json';
 
@@ -38,6 +38,7 @@ function compareVersions(a, b) {
 // downloaded yet — still running what's baked into the APK) has no version
 // number to compare against, so anything published counts as worth having.
 export function isNewerVersion(candidate, current) {
+  if (!/^\d+\.\d+\.\d+$/.test(candidate)) return false;
   if (current === 'builtin') return true;
   return compareVersions(candidate, current) > 0;
 }
@@ -55,27 +56,21 @@ export async function initLiveUpdates() {
   checkForUpdate().catch(() => {});
 }
 
+export function validManifest(m) {
+  return m?.channel === 'original' && typeof m.version === 'string' && /^\d+\.\d+\.\d+$/.test(m.version)
+    && typeof m.checksum === 'string' && /^[a-f0-9]{64}$/.test(m.checksum)
+    && m.url === new URL(`budget-tracker-web-${m.version}.zip`, MANIFEST_URL).href;
+}
+
+export function matchesBundle(bundle, manifest) {
+  return validManifest(manifest) && !!bundle?.id && bundle.status !== 'error'
+    && bundle.version === manifest.version && bundle.checksum?.toLowerCase() === manifest.checksum;
+}
+
 async function checkForUpdate() {
-  let manifest;
-  try {
-    const res = await fetch(`${MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!res.ok) return;
-    manifest = await res.json();
-  } catch {
-    return; // offline or host unreachable — keep running the current bundle
-  }
-  if (!manifest || typeof manifest.version !== 'string' || typeof manifest.url !== 'string') return;
-
-  const current = await CapacitorUpdater.current().catch(() => null);
-  const currentVersion = current?.bundle?.version || 'builtin';
-  if (!isNewerVersion(manifest.version, currentVersion)) return; // not actually newer — nothing to do
-
-  // Reuse an already-downloaded bundle of this version rather than re-fetching.
-  const list = (await CapacitorUpdater.list().catch(() => null))?.bundles || [];
-  let bundle = list.find((b) => b.version === manifest.version && b.status !== 'error');
-  if (!bundle) {
-    bundle = await CapacitorUpdater.download({ url: manifest.url, version: manifest.version });
-  }
+  const manifest = await fetchManifest();
+  if (!manifest || !isNewerVersion(manifest.version, await getCurrentVersion())) return;
+  const bundle = await downloadUpdate(manifest);
   // Apply on next background/relaunch — the recommended, non-disruptive path.
   await CapacitorUpdater.next({ id: bundle.id });
 }
@@ -89,14 +84,14 @@ export function updatesSupported() {
   return Capacitor.isNativePlatform();
 }
 
-// Fetch the published manifest { version, url } from GitHub Pages, or null if
+// Fetch the published manifest { version, checksum, url } from GitHub Pages, or null if
 // unreachable (offline / host down).
 export async function fetchManifest() {
   try {
     const res = await fetch(`${MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return null;
     const m = await res.json();
-    if (!m || typeof m.version !== 'string' || typeof m.url !== 'string') return null;
+    if (!validManifest(m)) return null;
     return m;
   } catch {
     return null;
@@ -106,15 +101,19 @@ export async function fetchManifest() {
 // The version of the bundle currently running.
 export async function getCurrentVersion() {
   const current = await CapacitorUpdater.current().catch(() => null);
-  return current?.bundle?.version || 'builtin';
+  const version = current?.bundle?.version;
+  return !version || version === 'builtin' ? import.meta.env.VITE_APP_VERSION : version;
 }
 
 // Download a bundle, reporting 0–100 progress via onProgress. Reuses an already
 // downloaded copy of the same version instead of fetching it again. Returns the
 // bundle so it can be applied.
 export async function downloadUpdate(manifest, onProgress) {
+  if (!validManifest(manifest) || !isNewerVersion(manifest.version, await getCurrentVersion())) {
+    throw new Error('Invalid or outdated update');
+  }
   const list = (await CapacitorUpdater.list().catch(() => null))?.bundles || [];
-  const existing = list.find((b) => b.version === manifest.version && b.status !== 'error');
+  const existing = list.find((b) => matchesBundle(b, manifest));
   if (existing) {
     onProgress?.(100);
     return existing;
@@ -128,7 +127,8 @@ export async function downloadUpdate(manifest, onProgress) {
     /* progress events unavailable — the bar will still jump to 100 on finish */
   }
   try {
-    const bundle = await CapacitorUpdater.download({ url: manifest.url, version: manifest.version });
+    const bundle = await CapacitorUpdater.download({ url: manifest.url, version: manifest.version, checksum: manifest.checksum });
+    if (!matchesBundle(bundle, manifest)) throw new Error('Update verification failed');
     onProgress?.(100);
     return bundle;
   } finally {

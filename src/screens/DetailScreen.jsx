@@ -1,7 +1,7 @@
 import { colors, tint } from '../theme/tokens';
 import { fmt } from '../utils/currency';
 import { txnWhen } from '../utils/date';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { categoryDetail, patternDetail, budgetRows } from '../state/selectors';
 import Amount from '../components/Amount';
 

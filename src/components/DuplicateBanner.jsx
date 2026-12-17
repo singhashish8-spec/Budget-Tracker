@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { duplicateTxnIds } from '../state/selectors';
 
 // Appears only when exact-duplicate bank-SMS transactions are detected (from the

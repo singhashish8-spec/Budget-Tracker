@@ -1,6 +1,7 @@
+import { enteredRupees } from '../domain/money.ts';
 import { useMemo, useState } from 'react';
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { warrantyList } from '../state/selectors';
 import { fmt } from '../utils/currency';
 import Amount from '../components/Amount';
@@ -217,7 +218,7 @@ function WarrantySheet({ existing, reminders, onSave, onClose, onDelete }) {
 
   const [showMore, setShowMore] = useState(Boolean(w?.store || w?.serial || w?.note || w?.extended_months || w?.reminder_id));
   const monthsN = parseInt(String(months).replace(/[^0-9]/g, ''), 10) || 0;
-  const valid = product.trim() && purchase && monthsN > 0;
+  const valid = product.trim() && purchase && monthsN > 0 && (!amount.trim() || enteredRupees(amount) > 0);
 
 
   const save = () => {
@@ -225,7 +226,7 @@ function WarrantySheet({ existing, reminders, onSave, onClose, onDelete }) {
     onSave({
       product: product.trim(),
       brand: brand.trim() || null,
-      amount: amount.trim() ? parseInt(amount.replace(/[^0-9]/g, ''), 10) : null,
+      amount: amount.trim() ? enteredRupees(amount) : null,
       purchaseAt: dateInputToTs(purchase) ?? Date.now(),
       warrantyMonths: monthsN,
       extendedMonths: extended.trim() ? parseInt(extended.replace(/[^0-9]/g, ''), 10) : null,
@@ -260,7 +261,7 @@ function WarrantySheet({ existing, reminders, onSave, onClose, onDelete }) {
         <input value={product} onChange={(e) => setProduct(e.target.value)} placeholder="Product — e.g. LG Refrigerator" style={inp} />
         <div style={{ display: 'flex', gap: 8 }}>
           <input value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="Brand (optional)" style={{ ...inp, flex: 1 }} />
-          <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Price ₹" style={{ ...inp, flex: 1 }} />
+          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Price ₹" style={{ ...inp, flex: 1 }} />
         </div>
 
         <label style={lbl}>Purchase date</label>

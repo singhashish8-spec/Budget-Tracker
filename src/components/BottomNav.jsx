@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { colors, metrics, radii, nest } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import * as haptics from '../services/haptics';
 import { alertCount } from '../state/selectors';
 import { Icon } from './ui';

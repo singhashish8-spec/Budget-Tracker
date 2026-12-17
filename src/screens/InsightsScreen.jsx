@@ -1,7 +1,8 @@
+import { enteredRupees } from '../domain/money.ts';
 import { useState } from 'react';
 import { colors } from '../theme/tokens';
 import { fmt } from '../utils/currency';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { exportCsv, exportHtmlReport, exportPdfReport } from '../services/exportReport';
 import Amount from '../components/Amount';
 import Collapse from '../components/Collapse';
@@ -192,10 +193,10 @@ function NetWorthCard({ assets, liab, items, onAdd, onDelete }) {
   const weighed = kind === 'asset' && HOLDINGS.find((h) => h.key === holding)?.weighed;
   // Gold is held in grams: enter the weight and today's rate and the value
   // works itself out, instead of having to recompute it by hand every time.
-  const computed = weighed && grams && rate ? Math.round(Number(grams) * Number(rate)) : null;
+  const computed = weighed && grams && rate ? Math.round(Number(grams) * Number(rate) * 100) / 100 : null;
 
   const submit = () => {
-    const amount = computed ?? parseInt(String(amt).replace(/[^0-9]/g, ''), 10);
+    const amount = computed ?? enteredRupees(amt);
     if (!label.trim() || !amount) return;
     onAdd({
       kind,

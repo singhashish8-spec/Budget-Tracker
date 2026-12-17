@@ -4,23 +4,10 @@
 // You then upload BOTH files to the GitHub Pages repo (main branch root).
 
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync, existsSync, createWriteStream } from 'node:fs';
-import { ZipArchive } from 'archiver';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { zipDir } from './zip-web.mjs';
 
-// Zip the CONTENTS of `srcDir` (so index.html is at the zip root) using forward
-// slashes — Windows' Compress-Archive writes backslash paths that Android's
-// unzipper mishandles, breaking the bundle. archiver always uses "/".
-function zipDir(srcDir, outPath) {
-  return new Promise((resolve, reject) => {
-    const output = createWriteStream(outPath);
-    const archive = new ZipArchive({ zlib: { level: 9 } });
-    output.on('close', resolve);
-    archive.on('error', reject);
-    archive.pipe(output);
-    archive.directory(srcDir, false); // false = contents at root, not nested
-    archive.finalize();
-  });
-}
 
 const PAGES_BASE = 'https://singhashish8-spec.github.io/Budget-Tracker';
 const VER_FILE = 'web-version.txt';
@@ -33,7 +20,7 @@ version = `${p[0]}.${p[1]}.${p[2]}`;
 writeFileSync(VER_FILE, version + '\n');
 
 console.log(`\n▶ Building web bundle v${version}…`);
-execSync('npm run build', { stdio: 'inherit' });
+execSync('npm run verify', { stdio: 'inherit' });
 
 mkdirSync('release', { recursive: true });
 const zipName = `budget-tracker-web-${version}.zip`;
@@ -42,7 +29,8 @@ const zipName = `budget-tracker-web-${version}.zip`;
 console.log(`▶ Zipping → release/${zipName}`);
 await zipDir('dist', `release/${zipName}`);
 
-const manifest = { version, url: `${PAGES_BASE}/${zipName}` };
+const checksum = createHash('sha256').update(readFileSync(`release/${zipName}`)).digest('hex');
+const manifest = { channel: "original", version, checksum, url: `${PAGES_BASE}/${zipName}` };
 writeFileSync('release/latest.json', JSON.stringify(manifest, null, 2));
 
 console.log(`\n✅ Release v${version} ready in ./release/`);

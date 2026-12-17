@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { colors, fonts, radii, tracking, type } from '../theme/tokens';
 import { fmt } from '../utils/currency';
 import { currentMonthKey, currentMonthLabel, ordinal, daysUntilPayday, payCycleWindow, txnWhen } from '../utils/date';
-import { useApp } from '../state/AppContext';
-import { alertCount, topCategories, homeTotals, inWindow, goalsSummary, categoryDetail, warrantyList, subscriptionPriceChanges, spendingForecast } from '../state/selectors';
+import { useApp } from '../state/useApp';
+import { billRow, alertCount, topCategories, homeTotals, inWindow, goalsSummary, categoryDetail, warrantyList, subscriptionPriceChanges, spendingForecast } from '../state/selectors';
 import * as haptics from '../services/haptics';
 import QuickAddBar from '../components/QuickAddBar';
 import DuplicateBanner from '../components/DuplicateBanner';
@@ -59,7 +59,7 @@ export default function HomeScreen() {
       : `Spent since ${cycle.start.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
   const now = new Date();
   const upcomingBills = useMemo(() => [...state.reminders]
-    .filter((r) => r.paid_for !== monthKey)
+    .filter((r) => r.paid_for !== monthKey && !billRow(r, now).periodStatus)
     .sort((a, b) => nextDueDate(a.due_day, now).getTime() - nextDueDate(b.due_day, now).getTime())
     .slice(0, 2),
     // `now` intentionally excluded, same reasoning as forecasts/expiringWs

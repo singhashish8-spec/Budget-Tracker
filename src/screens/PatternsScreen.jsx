@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { colors, tint } from '../theme/tokens';
 import { fmt } from '../utils/currency';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { detectPatterns, patternDetail } from '../state/selectors';
 import { unlock as biometricUnlock } from '../services/appLock';
 import { txnWhen } from '../utils/date';

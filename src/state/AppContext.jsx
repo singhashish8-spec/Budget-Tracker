@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
+import { AppStateContext } from './useApp.js';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import * as repo from '../db/repo';
 import { resetDatabase } from '../db/sqlite';
@@ -20,13 +21,13 @@ import { FRAME_RATE_KEYS, detectRefreshRate } from '../services/frameRate';
 import { setHapticLevel, success as hapticSuccess, error as hapticError } from '../services/haptics';
 import * as notify from '../services/notify';
 import { consumePendingShare, consumeShortcut, setSecureScreen } from '../services/appIntegration';
-import { isNotificationAccessEnabled, openNotificationSettings, getCapturedNotifications, addToCalendar as nativeAddToCalendar } from '../services/nativeTools';
+import { clearCapturedNotifications, isNotificationAccessEnabled, openNotificationSettings, getCapturedNotifications, addToCalendar as nativeAddToCalendar } from '../services/nativeTools';
 import { readClipboardText } from '../services/clipboardCapture';
 import { duplicateTxnIds } from './selectors';
 
-const AppStateContext = createContext(null);
 
-const DEFAULT_ACCOUNTS = { bank: true, card: true, upi: true, sms: true, cash: false, invest: true, loans: false };
+
+const DEFAULT_ACCOUNTS = { bank: true, card: true, upi: true, sms: false, cash: false, invest: true, loans: false };
 
 // Shown as the transaction's "account" line so a hand-entered row reads the
 // same way an SMS-derived one does.
@@ -252,6 +253,7 @@ export function AppProvider({ children }) {
         ]);
         const onboarded = onboardedFlag === '1';
         const appLock = appLockFlag === '1';
+        const captureEnabled = rcsCaptureEnabledStr === '1' && await isNotificationAccessEnabled();
         // First run on this device picks the effects tier by sniffing the
         // hardware, then stores it so the guess is made once rather than
         // re-litigated on every launch — and so a later manual choice sticks.
@@ -297,7 +299,7 @@ export function AppProvider({ children }) {
           frameRate: FRAME_RATE_KEYS.includes(frameRateStr) ? frameRateStr : 'auto',
           hapticLevel: hapticLevelStr || 'full',
           privacy: privacyStr === '1',
-          rcsCaptureEnabled: rcsCaptureEnabledStr === '1',
+          rcsCaptureEnabled: captureEnabled,
           clipboardCaptureEnabled: clipboardCaptureEnabledStr === '1',
           loading: false,
         });
@@ -306,7 +308,7 @@ export function AppProvider({ children }) {
         applyDisplay({ motion: motionPrefStr || 'on', privacy: privacyStr === '1', depth: resolvedDepth });
         setHapticLevel(hapticLevelStr || 'full');
         // Screenshots and the recents preview follow hide-balances.
-        setSecureScreen(privacyStr === '1');
+        setSecureScreen(appLock || privacyStr === '1');
 
         // Database came up empty (wiped by a reinstall, most likely). Before
         // sending the user through onboarding and losing everything, see
@@ -327,18 +329,11 @@ export function AppProvider({ children }) {
               } else {
                 try { sessionStorage.setItem('bt-autorestore', '1'); } catch { /* ignore */ }
                 set({ processing: true, procTitle: 'Restoring your data', procSub: 'Just a moment…' });
-                // The restore is raced against a deadline and its failure is
-                // handled HERE rather than by the outer catch. Previously a
-                // throw fell through to a catch that only swallowed the error,
-                // leaving processing:true on screen forever — and because
-                // sessionStorage resets on every launch, reopening the app
-                // reproduced the same dead screen every time. Whatever happens
-                // now, the overlay comes down and the user gets a way forward.
+                // Cancel at a SQL boundary and wait for rollback before offering retry.
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), RESTORE_TIMEOUT_MS);
                 try {
-                  await Promise.race([
-                    repo.importBackup(found.data),
-                    new Promise((_, reject) => setTimeout(() => reject(new Error('restore-timeout')), RESTORE_TIMEOUT_MS)),
-                  ]);
+                  await repo.importBackup(found.data, controller.signal);
                   await repo.setSetting('onboarded', '1');
                   window.location.reload();
                   return;
@@ -351,6 +346,8 @@ export function AppProvider({ children }) {
                   logError('bootstrap.autoRestore', err, `snapshotRows=${found.count}`);
                   set({ processing: false, procTitle: '', procSub: '', recoverable: found });
                   return;
+                } finally {
+                  clearTimeout(timer);
                 }
               }
             }
@@ -359,55 +356,10 @@ export function AppProvider({ children }) {
           }
         }
       } catch (err) {
-        // The database couldn't be opened. The expected cause right after this
-        // release is the OLD encrypted database still on disk from the previous
-        // (SQLCipher) build — plaintext code can't read it. If a usable auto-
-        // backup exists, transparently rebuild a clean plaintext database and
-        // restore from it: the user just sees a brief "updating" screen, never
-        // an error. A once-per-launch guard prevents any reset/reload loop, and
-        // we only ever delete the old file when we've confirmed real data to
-        // put back — otherwise we fall through to the manual recovery screen.
-        let recovered = false;
-        try {
-          let alreadyTried = false;
-          try { alreadyTried = sessionStorage.getItem('bt-dbreset') === '1'; } catch { /* no sessionStorage */ }
-          if (!alreadyTried) {
-            const found = await readAutoBackup();
-            if (found && found.count > 0) {
-              try { sessionStorage.setItem('bt-dbreset', '1'); } catch { /* ignore */ }
-              set({ processing: true, procTitle: 'Updating your data store', procSub: 'Keeping your records safe…' });
-              await resetDatabase();
-              try {
-                await Promise.race([
-                  repo.importBackup(found.data),
-                  new Promise((_, reject) => setTimeout(() => reject(new Error('restore-timeout')), RESTORE_TIMEOUT_MS)),
-                ]);
-              } catch (restoreErr) {
-                // A partial restore still beats a dead screen: keep whatever
-                // landed and let the app open rather than hanging here. The
-                // user is shown "Updating your data store" and then a working
-                // app, so a partial result is otherwise indistinguishable from
-                // a complete one.
-                logError('bootstrap.dbRebuildRestore', restoreErr, `snapshotRows=${found.count}`);
-                set({ processing: false, procTitle: '', procSub: '' });
-              }
-              await repo.setSetting('onboarded', '1');
-              window.location.reload();
-              recovered = true;
-              return;
-            }
-          }
-        } catch (recoveryErr) {
-          logError('bootstrap.recovery', recoveryErr);
-          /* recovery failed — fall through to the manual recovery screen */
-        }
-        if (!recovered) {
-          // The database wouldn't open and nothing could be recovered — the
-          // worst state the app has. Recorded first, because this is exactly
-          // the failure a log living inside the database could never capture.
-          logError('bootstrap.dbOpen', err);
-          set({ loading: false, loadError: err?.message || 'Could not open the local database' });
-        }
+        // A failed read or migration does not establish corruption. Leave the
+        // original database intact until the user explicitly chooses reset.
+        logError('bootstrap.dbOpen', err);
+        set({ loading: false, processing: false, loadError: err?.message || 'Could not open the local database' });
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -416,6 +368,7 @@ export function AppProvider({ children }) {
   // Recovery when the database can't be opened (e.g. a restored-but-
   // undecryptable DB): wipe it and reload the app to start clean.
   const resetApp = useCallback(async () => {
+    await clearCapturedNotifications().catch(() => {});
     await resetDatabase();
     window.location.reload();
   }, []);
@@ -425,6 +378,7 @@ export function AppProvider({ children }) {
   // offers back the very data the user asked to be rid of.
   const factoryReset = useCallback(async () => {
     try { await clearAutoBackup(); } catch { /* best effort — the DB wipe matters more */ }
+    await clearCapturedNotifications().catch(() => {});
     await resetDatabase();
     window.location.reload();
   }, []);
@@ -473,6 +427,7 @@ export function AppProvider({ children }) {
         if (appLockRef.current && onboardedRef.current) set({ locked: true });
         return;
       }
+      if (appLockRef.current || backStateRef.current.locked) return;
       if (onboardedRef.current && smsOnRef.current) autoScanRef.current?.({ silent: true });
       if (onboardedRef.current) checkCapturesRef.current?.();
     });
@@ -704,7 +659,7 @@ export function AppProvider({ children }) {
     const next = !backStateRef.current.privacy;
     set({ privacy: next });
     repo.setSetting('privacy', next ? '1' : '0');
-    setSecureScreen(next);
+    setSecureScreen(next || appLockRef.current);
     applyDisplay({ privacy: next });
   }, [set]);
 
@@ -787,9 +742,20 @@ export function AppProvider({ children }) {
       }
     }
     const next = !state.appLock;
-    set({ appLock: next });
-    await repo.setSetting('appLock', next ? '1' : '0');
-    showToast(next ? 'App lock turned on' : 'App lock turned off');
+    const verification = await biometricUnlock();
+    if (!verification.success) {
+      if (!verification.cancelled) showToast('Device authentication failed', 'error');
+      return;
+    }
+    try {
+      await repo.setSetting('appLock', next ? '1' : '0');
+      appLockRef.current = next;
+      set({ appLock: next, locked: false });
+      await setSecureScreen(next || backStateRef.current.privacy);
+      showToast(next ? 'App lock turned on' : 'App lock turned off');
+    } catch {
+      showToast('Could not save app lock settings', 'error');
+    }
   }, [state.appLock, set, showToast]);
 
   const unlockApp = useCallback(async () => {
@@ -1293,7 +1259,7 @@ export function AppProvider({ children }) {
       // Concurrency guard: auto-sync (on open/resume) and a manual tap could
       // otherwise run at the same time, both see the same messages as new, and
       // both insert them — the duplicate rows the user hit. Only one at a time.
-      if (scanInFlightRef.current) return;
+      if (scanInFlightRef.current || backStateRef.current.locked) return;
       scanInFlightRef.current = true;
       try {
         const granted = silent ? await hasSmsPermission() : await ensureSmsPermission();
@@ -1306,6 +1272,7 @@ export function AppProvider({ children }) {
         if (!silent) set({ processing: true, procTitle: deep ? 'Checking every message' : 'Reading your messages', procSub: 'Scanning bank & UPI texts…', procProgress: null });
         const sinceMs = Number(await repo.getSetting('smsLastRead', '0')) || 0;
         const ignores = new Set(await repo.listSmsIgnores());
+        if (backStateRef.current.locked || (silent && !backStateRef.current.accounts.sms)) return;
         const { transactions: found, newest, unmatched } = await readNewTransactions(sinceMs, ignores, { deep });
 
         // Exact de-dup: never import a message whose exact body we've already
@@ -1317,13 +1284,19 @@ export function AppProvider({ children }) {
         // exact timestamp + amount + direction already exists as a transaction.
         // This makes re-scanning idempotent even if the sms_log de-dup memory is
         // ever lost (e.g. an old backup), which used to double every entry.
-        const txnKey = (ms, amt, type) => `${ms}|${Math.round(Math.abs(amt))}|${type}`;
+        const txnKey = (ms, amt, type) => `${ms}|${Math.abs(amt)}|${type}`;
         const existingKeys = new Set(
           (await repo.listTransactions()).filter((x) => x.sms_date).map((x) => txnKey(x.sms_date, x.amount, x.type)),
         );
+        // Old snapshots rounded SMS amounts and omitted the raw message log.
+        // Restrict fallback matching to rows already present before this scan.
+        const priorKeys = new Set(existingKeys);
         // Merchant → category rules the user has set, so recurring payments file
         // themselves instead of landing in "needs review" every time.
         const ruleMap = Object.fromEntries((await repo.listMerchantRules()).map((r) => [r.signature, r.category_id]));
+        const reviewSms = await repo.getSetting('local.reviewSms') === '1';
+        const pendingSms = [];
+        const reviewed = new Set((await repo.reviewRows('local.review.sms-')).map(x=>x.id));
         let added = 0;
         let processed = 0;
         for (const t of found) {
@@ -1336,7 +1309,10 @@ export function AppProvider({ children }) {
           const bodyKey = (t.rawSms || '').trim();
           if (importedBodies.has(bodyKey)) continue;
           const key = txnKey(t.date, t.amount, t.type);
-          if (existingKeys.has(key)) { importedBodies.add(bodyKey); continue; }
+          if (existingKeys.has(key) || priorKeys.has(txnKey(t.date, Math.round(t.amount), t.type))) {
+            importedBodies.add(bodyKey);
+            continue;
+          }
           existingKeys.add(key);
           importedBodies.add(bodyKey);
           const dayLabel = new Date(t.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -1349,6 +1325,12 @@ export function AppProvider({ children }) {
           const autoCat = t.bnpl
             ? null
             : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? t.autoCat ?? null;
+          if (reviewed.has('sms-'+key)) continue;
+          if (reviewSms || t.bnpl) {
+            pendingSms.push({id:'sms-'+key, source:'sms', merchant:t.merchant, account:t.address || 'SMS',
+              amount:t.amount, type:t.type, smsDate:t.date, cat:autoCat, reason:t.bnpl?'Pay later':'Verify payment'});
+            continue;
+          }
           const id = await repo.addTransaction({
             merchant: t.merchant,
             account: t.address || 'SMS · auto-tracked',
@@ -1376,6 +1358,10 @@ export function AppProvider({ children }) {
           added += 1;
         }
 
+        if (pendingSms.length) {
+          await repo.enqueueReview(pendingSms);
+          if (!silent) showToast('Check Settings → Review inbox');
+        }
         await repo.setSetting('smsLastRead', String(newest));
         // Drop anything we've since imported or that the user already has, so
         // the "not recognised" list only ever shows genuinely unhandled texts.
@@ -1388,7 +1374,7 @@ export function AppProvider({ children }) {
         // background result here would vibrate the phone with no user action
         // behind it. The "nothing new" branch below already guarded for this.
         if (added) showToast(`Added ${added} transaction${added === 1 ? '' : 's'} from SMS`, silent ? 'none' : 'success');
-        else if (!silent) showToast(deep ? 'Deep scan finished — nothing new to add' : 'No new transactions in your messages', 'none');
+        else if (!silent && !pendingSms.length) showToast(deep ? 'Deep scan finished — nothing new to add' : 'No new transactions in your messages', 'none');
       } catch (err) {
         if (!silent) showToast(err?.message || 'Couldn’t read your messages', 'error');
       } finally {
@@ -1413,19 +1399,28 @@ export function AppProvider({ children }) {
           return;
         }
       }
-      set({ rcsCaptureEnabled: next });
+      await clearCapturedNotifications();
       await repo.setSetting('rcsCaptureEnabled', next ? '1' : '0');
+      set({ rcsCaptureEnabled: next, captureQueue: backStateRef.current.captureQueue.filter(c => next || c.source !== 'notification') });
       showToast(next ? 'Bank notification capture turned on' : 'Bank notification capture turned off');
     } catch {
+      await clearCapturedNotifications().catch(() => {});
+      await repo.setSetting('rcsCaptureEnabled', '0').catch(() => {});
+      set({ rcsCaptureEnabled: false, captureQueue: backStateRef.current.captureQueue.filter(c => c.source !== 'notification') });
       // Most likely an APK that predates this feature's native plugin.
-      showToast('This needs the latest app update to work', 'error');
+      showToast('Could not save capture settings. Turn off notification access in Android settings.', 'error');
     }
   }, [set, showToast]);
 
   const toggleClipboardCapture = useCallback(async () => {
     const next = !backStateRef.current.clipboardCaptureEnabled;
-    set({ clipboardCaptureEnabled: next });
-    await repo.setSetting('clipboardCaptureEnabled', next ? '1' : '0');
+    try {
+      await repo.setSetting('clipboardCaptureEnabled', next ? '1' : '0');
+    } catch {
+      showToast('Could not save clipboard settings', 'error');
+      return;
+    }
+    set({ clipboardCaptureEnabled: next, captureQueue: backStateRef.current.captureQueue.filter(c => next || c.source !== 'clipboard') });
     showToast(next ? 'Clipboard capture turned on' : 'Clipboard capture turned off');
   }, [set, showToast]);
 
@@ -1435,13 +1430,13 @@ export function AppProvider({ children }) {
   // Never prompts and never throws — called on every app resume.
   const checkCaptures = useCallback(async () => {
     const s = backStateRef.current;
-    if (!s.rcsCaptureEnabled && !s.clipboardCaptureEnabled) return;
+    if (s.locked || (!s.rcsCaptureEnabled && !s.clipboardCaptureEnabled)) return;
     try {
       const ignores = new Set(await repo.listSmsIgnores());
       const queued = new Set(s.captureQueue.map((c) => c.signature));
       const next = [];
 
-      if (s.rcsCaptureEnabled) {
+      if (s.rcsCaptureEnabled && await isNotificationAccessEnabled()) {
         const items = await getCapturedNotifications();
         for (const it of items) {
           const sig = smsSignature(it.text);
@@ -1453,7 +1448,7 @@ export function AppProvider({ children }) {
         }
       }
 
-      if (s.clipboardCaptureEnabled) {
+      if (!backStateRef.current.locked && backStateRef.current.clipboardCaptureEnabled) {
         const text = await readClipboardText();
         const sig = text ? smsSignature(text) : '';
         if (text && sig !== lastClipboardSigRef.current && !ignores.has(sig) && !queued.has(sig)) {
@@ -1465,7 +1460,10 @@ export function AppProvider({ children }) {
         if (text) lastClipboardSigRef.current = sig;
       }
 
-      if (next.length) set({ captureQueue: [...backStateRef.current.captureQueue, ...next] });
+      const current = backStateRef.current;
+      if (current.locked) return;
+      const approved = next.filter(c => c.source === 'clipboard' ? current.clipboardCaptureEnabled : current.rcsCaptureEnabled);
+      if (approved.length) set({ captureQueue: [...current.captureQueue, ...approved] });
     } catch {
       /* best-effort — never interrupt the user */
     }
@@ -1513,31 +1511,14 @@ export function AppProvider({ children }) {
   const splitTransaction = useCallback(
     async (txnId) => {
       const txn = state.txns.find((t) => t.id === txnId);
-      if (!txn || txn.amount <= 1) return;
-
-      const half = Math.floor(txn.amount / 2);
-      const remaining = txn.amount - half;
-
-      // Create new transaction for the split amount
-      await repo.addTransaction({
-        merchant: txn.merchant + ' (Split)',
-        account: txn.account,
-        date: txn.date,
-        amount: half,
-        cat: txn.cat || txn.category_id,
-        type: txn.type,
-        source: 'manual', // Manual so it survives duplicate/sync logic easily
-        note: 'Split from original transaction',
-        method: txn.method,
-        occurredAt: txn.occurred_at || txn.sms_date || txn.created_at,
-        warranty_months: txn.warranty_months,
-      });
-
-      // Update the original transaction with the remaining amount
-      await repo.updateTransaction(txnId, { amount: remaining });
-
-      set({ txns: await repo.listTransactions(), sheetFor: null });
-      showToast('Transaction split 50/50');
+      if (!txn || txn.amount_paise < 2) return;
+      try {
+        await repo.splitPostedTransaction(txnId, txn.amount_paise);
+        set({ txns: await repo.listTransactions(), sheetFor: null });
+        showToast('Transaction split 50/50');
+      } catch {
+        showToast('Could not confirm the split. Check transactions before retrying.', 'error');
+      }
     },
     [state.txns, set, showToast],
   );
@@ -1715,12 +1696,14 @@ export function AppProvider({ children }) {
     checkCapturesRef.current = checkCaptures;
   }, [checkCaptures]);
   useEffect(() => {
-    if (!state.loading && state.onboarded && state.accounts.sms) {
+    if (state.loading || !state.onboarded || state.locked) return;
+    if (state.appLock) checkCapturesRef.current?.();
+    if (state.accounts.sms) {
       const t = setTimeout(() => scanSms({ silent: true }), 800);
       return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.loading, state.onboarded]);
+  }, [state.loading, state.onboarded, state.locked]);
 
   const value = useMemo(
     () => ({
@@ -1918,10 +1901,4 @@ export function AppProvider({ children }) {
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
-}
-
-export function useApp() {
-  const ctx = useContext(AppStateContext);
-  if (!ctx) throw new Error('useApp must be used inside <AppProvider>');
-  return ctx;
 }

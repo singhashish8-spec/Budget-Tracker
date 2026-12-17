@@ -1,7 +1,8 @@
+import { enteredRupees } from '../domain/money.ts';
 import { useState } from 'react';
 import { colors } from '../theme/tokens';
 import { currentMonthKey, ordinal } from '../utils/date';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { billRow } from '../state/selectors';
 import Amount from '../components/Amount';
 import Sheet from '../components/Sheet';
@@ -56,7 +57,7 @@ export default function RemindersScreen() {
   };
 
   const submit = () => {
-    const amount = parseInt(String(amt).replace(/[^0-9]/g, ''), 10);
+    const amount = enteredRupees(amt);
     const dueDay = dueDate ? new Date(dueDate).getDate() : 1;
     if (!label.trim() || !amount || !dueDate) return;
     const payload = { label: label.trim(), amount, dueDay, kind };
@@ -125,13 +126,14 @@ export default function RemindersScreen() {
                     )}
                   </div>
                   <div style={{ fontSize: 12.5, color: paid ? colors.successText : colors.warning, fontWeight: 500 }}>
-                    {paid ? 'Paid this month' : `Due ${ordinal(b.dueDay)}`}
+                    {b.periodStatus || (paid ? 'Paid this month' : `Due ${ordinal(b.dueDay)}`)}
                   </div>
                   {b.typeText && <div style={{ fontSize: 11.5, color: colors.textTertiary, marginTop: 2 }}>{b.typeText}</div>}
                 </button>
                 <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                   <Amount style={{ fontSize: 14.5, fontWeight: 600 }}>{b.amountF}</Amount>
                   <div style={{ display: 'flex', gap: 6 }}>
+                    {!b.periodStatus && <>
                     <button
                       onClick={() => { haptics.success(); toggleReminderPaid(b.id, monthKey); }}
                       style={{ fontSize: 12.5, fontWeight: 600, padding: '6px 13px', borderRadius: 100, cursor: 'pointer', background: paid ? colors.successTint : colors.primary, color: paid ? colors.primary : colors.onPrimary, border: `1px solid ${paid ? colors.successBorder : colors.primary}` }}
@@ -146,13 +148,14 @@ export default function RemindersScreen() {
                     >
                       <Icon name="calendar" size={16} />
                     </button>
+                    </>}
                     <button onClick={() => deleteReminder(b.id)} style={{ fontSize: 12.5, fontWeight: 600, padding: '6px 10px', borderRadius: 100, cursor: 'pointer', background: 'transparent', color: colors.textTertiary }}>
                       ✕
                     </button>
                   </div>
                 </div>
               </div>
-              {b.hasProgress && <EmiProgress paid={b.paid} total={b.total} pct={b.pct} />}
+              {b.hasProgress && <EmiProgress scheduled={b.scheduled} total={b.total} pct={b.pct} />}
             </div>
           );
         })}
@@ -197,7 +200,7 @@ export default function RemindersScreen() {
         <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.textSecondary }}>Add a bill</div>
         <SegPicker options={KINDS} value={kind} onChange={setKind} />
         <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={kind === 'emi' ? 'e.g. Car loan' : kind === 'subscription' ? 'e.g. Netflix' : 'e.g. Electricity'} style={inputStyle} />
-        <input value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder={kind === 'emi' ? 'Monthly instalment ₹' : '₹ amount'} style={inputStyle} />
+        <input value={amt} onChange={(e) => setAmt(e.target.value)} inputMode="decimal" placeholder={kind === 'emi' ? 'Monthly instalment ₹' : '₹ amount'} style={inputStyle} />
 
         {kind === 'subscription' && (
           <SegPicker options={[{ key: 'monthly', label: 'Monthly' }, { key: 'yearly', label: 'Yearly' }]} value={cadence} onChange={setCadence} />
@@ -256,30 +259,30 @@ function SegPicker({ options, value, onChange }) {
 }
 
 // A progress bar that "breaks into the number of instalments" — one segment per
-// month for short terms (paid = green, the one currently due = amber, the rest
+// month for short terms (scheduled = green, the one currently due = amber, the rest
 // grey). Long loans (a 60-month home loan) would be an unreadable row of slivers,
 // so above 24 instalments it becomes a single continuous fill instead.
-function EmiProgress({ paid, total, pct }) {
+function EmiProgress({ scheduled, total, pct }) {
   const useSegments = total > 0 && total <= 24;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
       {useSegments ? (
         <div style={{ display: 'flex', gap: 3 }}>
           {Array.from({ length: total }).map((_, i) => {
-            const done = i < paid;
-            const current = i === paid && paid < total;
-            const bg = done ? colors.successText : current ? colors.warning : colors.track;
+            const done = i < scheduled;
+            const current = i === scheduled && scheduled < total;
+            const bg = done ? colors.primary : current ? colors.warning : colors.track;
             return <div key={i} style={{ flex: 1, height: 8, borderRadius: 3, background: bg, transition: 'background 0.2s' }} />;
           })}
         </div>
       ) : (
         <div style={{ height: 8, borderRadius: 4, background: colors.track, overflow: 'hidden' }}>
-          <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: colors.successText, transition: 'width 0.3s' }} />
+          <div style={{ width: `${pct}%`, height: '100%', borderRadius: 4, background: colors.primary, transition: 'width 0.3s' }} />
         </div>
       )}
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: colors.textTertiary, fontWeight: 500 }}>
-        <span>{pct}% complete</span>
-        <span>{paid}/{total}</span>
+        <span>{pct}% of schedule elapsed</span>
+        <span>{scheduled}/{total}</span>
       </div>
     </div>
   );
@@ -329,7 +332,7 @@ function EditReminderSheet({ reminder, warranty, onSave, onClose }) {
   const [warrantyMonths, setWarrantyMonths] = useState(warranty?.warranty_months ? String(warranty.warranty_months) : '');
   if (!reminder) return null;
 
-  const amtN = parseInt(String(amount).replace(/[^0-9]/g, ''), 10);
+  const amtN = enteredRupees(amount);
   const dayN = Math.min(31, Math.max(1, parseInt(String(dueDay).replace(/[^0-9]/g, ''), 10) || 0));
   const valid = label.trim() && amtN > 0 && dayN >= 1;
 
@@ -374,7 +377,7 @@ function EditReminderSheet({ reminder, warranty, onSave, onClose }) {
         <SegPicker options={KINDS} value={kind} onChange={setKind} />
         <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Name" style={editInput} />
         <div style={{ display: 'flex', gap: 8 }}>
-          <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Amount ₹" style={{ ...editInput, flex: 2 }} />
+          <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" placeholder="Amount ₹" style={{ ...editInput, flex: 2 }} />
           <input value={dueDay} onChange={(e) => setDueDay(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Day" style={{ ...editInput, flex: 1 }} />
         </div>
         <div style={{ fontSize: 12, color: colors.textTertiary }}>Day of the month it's due (1–31)</div>

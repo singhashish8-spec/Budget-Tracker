@@ -1,4 +1,4 @@
-// Amounts are always stored in INR (paise-free integers). Display converts
+// Amounts are always stored in INR. Display converts
 // via these static rates — same caveat as the original design prototype:
 // demo rates only, not live FX. Swap for a real FX API before shipping if
 // multi-currency display needs to be accurate rather than illustrative.
@@ -11,7 +11,8 @@ function formatterFor(code) {
     formatters[code] = new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', {
       style: 'currency',
       currency: code,
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
     });
   }
   return formatters[code];
@@ -24,7 +25,7 @@ export function setActiveCurrency(code) {
 
 export function fmt(amountInInr) {
   const rate = RATES[activeCurrency] ?? 1;
-  const converted = Math.round((amountInInr || 0) * rate);
+  const converted = (amountInInr || 0) * rate;
   return formatterFor(activeCurrency).format(converted);
 }
 

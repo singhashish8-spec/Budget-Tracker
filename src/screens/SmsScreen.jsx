@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { colors, tint } from '../theme/tokens';
 import { fmt } from '../utils/currency';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import Amount from '../components/Amount';
 
 export default function SmsScreen() {

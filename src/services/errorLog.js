@@ -27,14 +27,31 @@ const KEY = 'bt-error-log';
 // Enough to see a pattern across a few sessions, small enough that the whole
 // log stays a few tens of KB inside localStorage's ~5 MB budget.
 const MAX_ENTRIES = 200;
-const MAX_MESSAGE = 240;
-const MAX_DETAIL = 200;
+// Allow only fixed operation names and categories. Exception messages can
+// include full SQL statements, local paths, notification text or identifiers.
+const operations = new Set(['bootstrap.autoRestore', 'bootstrap.dbOpen', 'autoBackup.write', 'importBackup.documents']);
+const failures = {
+  TimeoutError: 'Operation timed out', QuotaExceededError: 'Storage limit reached',
+  NotAllowedError: 'Permission denied', AbortError: 'Operation cancelled',
+};
+function safeEntry(entry) {
+  const safe = {
+    at: Number.isSafeInteger(entry?.at) && Math.abs(entry.at) < 8.64e15 ? entry.at : 0,
+    scope: operations.has(entry?.scope) ? entry.scope : 'unknown',
+    message: Object.values(failures).includes(entry?.message) ? entry.message : 'Operation failed',
+  };
+  if (Number.isSafeInteger(entry?.count) && entry.count > 1) safe.count = entry.count;
+  if (typeof entry?.detail === 'string' && /^(?:snapshotRows=\d{1,7}|targets=\d|directory=(?:DATA|DOCUMENTS|EXTERNAL)|\d{1,7} of \d{1,7} skipped)$/.test(entry.detail)) safe.detail = entry.detail;
+  return safe;
+}
 
 function read() {
   try {
     const raw = localStorage.getItem(KEY);
     const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
+    const clean = Array.isArray(list) ? list.slice(-MAX_ENTRIES).map(safeEntry) : [];
+    if (raw && JSON.stringify(clean) !== raw) write(clean);
+    return clean;
   } catch {
     return [];
   }
@@ -59,18 +76,12 @@ function write(list) {
 // inside any catch without changing that code path's timing or error behaviour.
 //
 //   scope  where it happened, as a stable dotted key: 'autoBackup.write'
-//   err    the caught Error (or anything — it gets stringified)
+//   err    only the error category is retained
 //   detail optional non-sensitive context: counts, ids, a directory name
 export function logError(scope, err, detail) {
   try {
-    const message = (err && (err.message || String(err))) || 'Unknown error';
-    const entry = {
-      at: Date.now(),
-      scope: String(scope || 'unknown').slice(0, 60),
-      message: String(message).slice(0, MAX_MESSAGE),
-    };
-    if (detail != null) entry.detail = String(detail).slice(0, MAX_DETAIL);
-
+    const entry = safeEntry({ at: Date.now(), scope, detail,
+      message: err?.message === 'restore-timeout' ? failures.TimeoutError : failures[err?.name] });
     const list = read();
     const last = list[list.length - 1];
     // Collapse an identical failure repeating back-to-back (a retry loop, a
@@ -121,3 +132,6 @@ export function formatErrors() {
   });
   return `${lines.length} entries, oldest first\n\n${lines.join('\n')}\n`;
 }
+
+// Remove sensitive fields from old installations on startup.
+read();

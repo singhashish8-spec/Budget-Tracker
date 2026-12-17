@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { colors, fonts, type } from './theme/tokens';
 import { setActiveCurrency } from './utils/currency';
-import { AppProvider, useApp } from './state/AppContext';
+import { useApp } from './state/useApp';
+import { AppProvider } from './state/AppContext';
 import Onboarding from './screens/onboarding/Onboarding';
 import HomeScreen from './screens/HomeScreen';
 import TransactionsScreen from './screens/TransactionsScreen';
@@ -109,6 +110,10 @@ function RecoveryScreen({ found }) {
     n.transactions?.length ? `${n.transactions.length} transactions` : null,
     n.budgets?.length ? `${n.budgets.length} budgets` : null,
     n.reminders?.length ? `${n.reminders.length} bills` : null,
+    n.envelopes?.length ? `${n.envelopes.length} envelopes` : null,
+    n.netWorthItems?.length ? `${n.netWorthItems.length} net worth items` : null,
+    n.warranties?.length ? `${n.warranties.length} warranties` : null,
+    n.eventBudgets?.length ? `${n.eventBudgets.length} events` : null,
     n.goals?.length ? `${n.goals.length} goals` : null,
   ].filter(Boolean);
 
@@ -155,6 +160,7 @@ function DatabaseErrorScreen({ message }) {
 
   // A timeout means the store never came up in time — the data is almost
   // certainly still there and a retry usually clears it.
+  const needsUpgrade = message?.includes('newer database');
   const looksTransient = /in time|timeout|timed out/i.test(message || '');
 
   const doReset = async () => {
@@ -174,9 +180,9 @@ function DatabaseErrorScreen({ message }) {
         {looksTransient ? 'Couldn’t load your data' : 'Couldn’t open your data'}
       </div>
       <div style={{ fontSize: type.body, color: colors.textSecondary, maxWidth: 350, lineHeight: 1.55 }}>
-        {looksTransient
+        {needsUpgrade ? 'Install a newer version of Budget Tracker to open these records. Your database has been left unchanged.' : looksTransient
           ? 'Your data store took too long to start. This is usually temporary and your records are still on this phone — trying again normally fixes it.'
-          : 'The local data store couldn’t be opened this time. Your records are still on this phone, and the app keeps automatic backups, so try again first.'}
+          : 'The local data store couldn’t be opened this time. Try again before considering a reset. A recent backup may not be available.'}
       </div>
 
       <button
@@ -186,7 +192,7 @@ function DatabaseErrorScreen({ message }) {
         Try again
       </button>
 
-      {!confirming ? (
+      {needsUpgrade ? null : !confirming ? (
         <button
           onClick={() => setConfirming(true)}
           style={{ fontSize: type.body, color: colors.textTertiary, cursor: 'pointer', padding: 10, marginTop: 4 }}

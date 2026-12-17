@@ -1,10 +1,10 @@
+import PlanningTools from './PlanningTools';
 import { useEffect, useRef, useState } from 'react';
 import { colors } from '../theme/tokens';
 import { CURRENCIES } from '../utils/currency';
 import { salaryDayLabel } from '../utils/date';
-import { useApp } from '../state/AppContext';
-import { backupToDrive, restoreFromFile } from '../services/backup';
-import { exportAllAsZip } from '../services/zipExport';
+import { useApp } from '../state/useApp';
+import { backupToDrive, previewBackup, mergePreview } from '../services/backup';
 import { shareTrainingReport } from '../services/trainingExport';
 import { MODES, ACCENTS, SURFACES, MOTIONS } from '../services/theme';
 import { DEPTHS, surfaceUsesDepth } from '../services/depth';
@@ -23,6 +23,10 @@ import { Icon } from '../components/ui';
 // is null at the menu; the header back button steps back to the menu first, and
 // only leaves Settings from the menu itself.
 const SECTIONS = [
+  { key:'inbox', label:'Review inbox', sub:'SMS, notifications and statement entries' },
+  { key:'emi', label:'EMI history', sub:'Instalments, evidence and early closure' },
+  { key:'payday', label:'Until payday', sub:'Check cleared funds against commitments' },
+  { key:'orders', label:'Shopping review', sub:'Order imports and recorded payments' },
   { key: 'appearance', label: 'Appearance', sub: 'Themes, accent, haptics & motion' },
   { key: 'money', label: 'Money', sub: 'Display currency & pay cycle' },
   { key: 'backup', label: 'Backup & restore', sub: 'Save a copy and bring it back' },
@@ -34,6 +38,9 @@ const SECTIONS = [
 export default function SettingsScreen() {
   const { state, go, goBack, showToast, setCurrency, setSalaryDay, setImpulseThreshold, setZeroBased, setHapticPref, askNotificationPermission, factoryReset, toggleAccount, toggleAppLock, reloadData, setThemeMode, setThemeAccent, setThemeSurface, setMotionPref, setDepth, setFrameRate, toggleRcsCapture, toggleClipboardCapture, confirmCapture, dismissCapture } = useApp();
   const [section, setSection] = useState(null);
+  const [passphrase, setPassphrase] = useState('');
+  const [pendingRestore, setPendingRestore] = useState(null);
+  const [restoring, setRestoring] = useState(false);
   const restoreRef = useRef(null);
   // { phase, ... } where phase = idle | web | checking | uptodate | available |
   // downloading | ready | error. Drives the App-updates section.
@@ -42,7 +49,12 @@ export default function SettingsScreen() {
 
   const doBackup = async () => {
     try {
-      await backupToDrive();
+      if (passphrase && passphrase.trim().length < 12) {
+        showToast('Use at least 12 characters for a protected backup', 'error');
+        return;
+      }
+      await backupToDrive(passphrase);
+      setPassphrase('');
     } catch (err) {
       if (!/cancel/i.test(err?.message || '')) showToast('Couldn’t start the backup — try again', 'error');
     }
@@ -50,6 +62,7 @@ export default function SettingsScreen() {
 
   const doZipExport = async () => {
     try {
+      const { exportAllAsZip } = await import("../services/zipExport");
       await exportAllAsZip();
     } catch (err) {
       if (!/cancel/i.test(err?.message || '')) showToast('Couldn’t build the export — try again', 'error');
@@ -83,7 +96,20 @@ export default function SettingsScreen() {
     e.target.value = '';
     if (!file) return;
     try {
-      const counts = await restoreFromFile(file);
+      setPendingRestore(await previewBackup(file, passphrase));
+      setPassphrase('');
+    } catch (err) {
+      setPendingRestore(null);
+      showToast(/passphrase|ZIP/.test(err?.message) ? err.message : 'Invalid or damaged backup', 'error');
+    }
+  };
+
+  const confirmRestore = async () => {
+    if (!pendingRestore || restoring) return;
+    setRestoring(true);
+    try {
+      const counts = await mergePreview(pendingRestore);
+      setPendingRestore(null);
       await reloadData();
       // A dropped document is a bill the user can't get back. Reporting the
       // successes and staying quiet about the losses is how a partial restore
@@ -94,8 +120,10 @@ export default function SettingsScreen() {
       } else {
         showToast(`Restored ${counts.transactions} transactions, ${counts.budgets} budgets, ${counts.reminders} reminders`);
       }
-    } catch (err) {
-      showToast(err?.message || 'Couldn’t restore that file', 'error');
+    } catch {
+      showToast('Could not confirm the restore. Check Activity before retrying.', 'error');
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -104,7 +132,7 @@ export default function SettingsScreen() {
     if (!updatesSupported()) { setUpd({ phase: 'web' }); return; }
     setUpd({ phase: 'checking' });
     const manifest = await fetchManifest();
-    if (!manifest) { setUpd({ phase: 'error', error: 'Couldn’t reach the update server. Check your connection and try again.' }); return; }
+    if (!manifest) { setUpd({ phase: 'error', error: 'Couldn’t retrieve a verified update. Check your connection or try again later.' }); return; }
     const current = await getCurrentVersion();
     if (!isNewerVersion(manifest.version, current)) { setUpd({ phase: 'uptodate', version: current }); return; }
     setUpd({ phase: 'available', manifest, version: manifest.version });
@@ -133,12 +161,13 @@ export default function SettingsScreen() {
   return (
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={() => (section ? setSection(null) : goBack())} style={backBtnStyle}>
+        <button onClick={() => (section ? (setPassphrase(''), setPendingRestore(null), setSection(null)) : goBack())} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>{active ? active.label : 'Settings'}</div>
       </div>
 
+      {['inbox','emi','payday','orders'].includes(section) && <PlanningTools key={section} section={section} />}
       {/* Top-level menu */}
       {!section && (
         <div style={{ background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, overflow: 'hidden' }}>
@@ -352,12 +381,19 @@ export default function SettingsScreen() {
       {/* Backup & restore */}
       {section === 'backup' && (
         <div style={card}>
+          <label style={{display:'grid', gap:6, marginBottom:12}}>
+            Backup passphrase (optional)
+            <input type="password" autoComplete="off" value={passphrase}
+              onChange={event => setPassphrase(event.target.value)}
+              style={{padding:12, color:colors.ink, background:colors.bgApp, borderRadius:10}} />
+            <small>Use 12 or more characters to protect a manual JSON export. Enter the same phrase before restoring. A lost phrase cannot be recovered. ZIP and automatic copies stay unencrypted.</small>
+          </label>
           <button
             onClick={doBackup}
             style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', cursor: 'pointer', paddingBottom: 13, borderBottom: `1px solid ${colors.divider}` }}
           >
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>Back up to Google Drive</div>
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{passphrase ? 'Export protected JSON' : 'Export unencrypted JSON'}</div>
               <div style={{ fontSize: 12.5, color: colors.textSecondary }}>Exports your data — pick "Save to Drive" in the share sheet</div>
             </div>
             <div style={{ fontSize: 13, fontWeight: 600, color: colors.primary }}>Back up</div>
@@ -392,14 +428,23 @@ export default function SettingsScreen() {
             </div>
             <div style={{ fontSize: 13, fontWeight: 600, color: colors.primary }}>Import</div>
           </button>
-          <input ref={restoreRef} type="file" accept="application/json,.json" onChange={onRestoreFile} style={{ display: 'none' }} />
+          {pendingRestore && (
+            <div role="region" aria-label="Restore preview" style={{padding:14, background:colors.bgApp, borderRadius:12, lineHeight:1.6}}>
+              <strong>Review before restoring</strong>
+              <div>{pendingRestore.transactions.length} transactions · {pendingRestore.budgets?.length ?? 0} budgets · {pendingRestore.goals?.length ?? 0} goals</div>
+              <div>Matching records and preferences will be replaced. Other records stay on this device.</div>
+              <button disabled={restoring} onClick={confirmRestore} style={{color:colors.primary, padding:12}}>{restoring ? 'Restoring…' : 'Merge backup'}</button>
+              <button disabled={restoring} onClick={() => setPendingRestore(null)} style={{color:colors.ink, padding:12}}>Cancel</button>
+            </div>
+          )}
+          <input disabled={restoring} ref={restoreRef} type="file" accept="application/json,.json,.zip,application/zip" onChange={onRestoreFile} style={{ display: 'none' }} />
           <button
             onClick={() => restoreRef.current?.click()}
             style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', cursor: 'pointer', paddingTop: 13 }}
           >
             <div style={{ flex: 1 }}>
               <div style={{ fontSize: 14.5, fontWeight: 600 }}>Restore from a backup</div>
-              <div style={{ fontSize: 12.5, color: colors.textSecondary }}>Pick a backup file to bring back budgets, reminders &amp; transactions</div>
+              <div style={{ fontSize: 12.5, color: colors.textSecondary }}>Preview a JSON backup or Budget Tracker ZIP</div>
             </div>
             <div style={{ fontSize: 13, fontWeight: 600, color: colors.primary }}>Restore</div>
           </button>
@@ -412,19 +457,19 @@ export default function SettingsScreen() {
                   Last saved {new Date(state.lastAutoBackup.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}
                 </div>
                 <div style={{ fontSize: 12.5, color: colors.successText, marginTop: 4, lineHeight: 1.5 }}>
-                  {state.lastAutoBackup.cloud ? '✓ Included in your Google account backup — comes back on a new phone.' : null}
+                  {state.lastAutoBackup.cloud ? 'Saved locally. Android may include this file in a device backup.' : null}
                 </div>
                 <div style={{ fontSize: 12.5, color: state.lastAutoBackup.durable ? colors.successText : colors.warningDark, marginTop: 2, lineHeight: 1.5 }}>
                   {state.lastAutoBackup.durable
-                    ? '✓ Also saved to your Documents folder — survives reinstalling the app.'
-                    : 'Not saved to Documents on this phone, so a reinstall relies on the Google backup above.'}
+                    ? 'Verified a copy in Documents.'
+                    : 'No verified Documents copy. Export a backup before reinstalling.'}
                 </div>
               </>
             ) : (
               <div style={{ fontSize: 12.5, color: colors.textSecondary, marginTop: 2 }}>Saves by itself a few seconds after your data changes.</div>
             )}
             <div style={{ fontSize: 12, color: colors.textTertiary, marginTop: 6, lineHeight: 1.5 }}>
-              Google’s backup runs on its own schedule (usually overnight, on Wi-Fi while charging). For a copy you control right now, use “Back up to Google Drive” above.
+              JSON backups contain unencrypted financial records. Keep them private. Cloud upload and recovery on another device have not been verified.
             </div>
           </div>
         </div>
@@ -471,14 +516,14 @@ export default function SettingsScreen() {
           <ToggleRow title="App lock" sub="Fingerprint / face / PIN unlock on open" on={state.appLock} onToggle={toggleAppLock} border />
           <ToggleRow
             title="Bank notification capture"
-            sub="Also catches RCS bank alerts, which never reach SMS — needs notification access, granted separately in system settings"
+            sub="Turning this off stops in-app review. To stop background collection, revoke Budget Tracker notification access in Android settings."
             on={state.rcsCaptureEnabled}
             onToggle={toggleRcsCapture}
             border
           />
           <ToggleRow
             title="Clipboard capture"
-            sub="Offers to add a transaction when a payment message is copied to your clipboard"
+            sub="Reads the clipboard on resume or unlock to suggest payments. Turning this off clears pending clipboard suggestions."
             on={state.clipboardCaptureEnabled}
             onToggle={toggleClipboardCapture}
           />

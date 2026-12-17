@@ -1,5 +1,6 @@
-import { fmt } from '../utils/currency';
-import { payCycleWindow, addMonthsClamped } from '../utils/date';
+import { addMoney } from '../domain/money.ts';
+import { fmt } from '../utils/currency.js';
+import { payCycleWindow, addMonthsClamped } from '../utils/date.js';
 
 // Pure derived-value helpers, mirroring the design prototype's renderVals()
 // but split out so screens/tests can call them without a live DB connection.
@@ -114,7 +115,7 @@ export function spendByCategory(txns) {
   txns
     .filter((t) => t.type === 'expense' && t.cat)
     .forEach((t) => {
-      byCat[t.cat] = (byCat[t.cat] || 0) + t.amount;
+      byCat[t.cat] = addMoney(byCat[t.cat] || 0, t.amount);
     });
   return byCat;
 }
@@ -142,8 +143,8 @@ export function topCategories(txns, categories, limit = 4) {
 // the pay-cycle window makes the number mean what the label says.
 export function homeTotals(txns, window) {
   const list = inWindow(txns, window);
-  const spend = list.filter((t) => t.type === 'expense').reduce((a, t) => a + t.amount, 0);
-  const income = list.filter((t) => t.type === 'income').reduce((a, t) => a + t.amount, 0);
+  const spend = list.filter((t) => t.type === 'expense').reduce((a, t) => addMoney(a, t.amount), 0);
+  const income = list.filter((t) => t.type === 'income').reduce((a, t) => addMoney(a, t.amount), 0);
   const spendPct = income ? Math.min(100, Math.round((spend / income) * 100)) : 0;
   return { spend, income, spendPct };
 }
@@ -151,8 +152,8 @@ export function homeTotals(txns, window) {
 export function globalBudgetWarning(txns, budgets, window) {
   if (!budgets || budgets.length === 0) return null;
   const list = inWindow(txns, window);
-  const totalSpend = list.filter((t) => t.type === 'expense').reduce((a, t) => a + t.amount, 0);
-  const totalBudgetLimit = budgets.reduce((a, b) => a + (b.monthly_limit || b.limit || 0), 0);
+  const totalSpend = list.filter((t) => t.type === 'expense').reduce((a, t) => addMoney(a, t.amount), 0);
+  const totalBudgetLimit = budgets.reduce((a, b) => addMoney(a, (b.monthly_limit || b.limit || 0)), 0);
 
   if (totalBudgetLimit <= 0) return null;
 
@@ -204,12 +205,12 @@ export function budgetRows(txns, categories, budgets, { salaryDay = 0, now = new
     // ever recorded was summed, so a budget could never actually reset.
     const spent = inWindow(txns, win)
       .filter((t) => t.type === 'expense' && t.cat === b.cat)
-      .reduce((a, t) => a + t.amount, 0);
+      .reduce((a, t) => addMoney(a, t.amount), 0);
 
     const pct = b.limit ? Math.round((spent / b.limit) * 100) : 0;
     const over = spent > b.limit;
     const near = !over && pct >= 80;
-    const remaining = Math.max(0, b.limit - spent);
+    const remaining = Math.max(0, addMoney(b.limit, -spent));
 
     // Days left counts today as usable, so a budget on its final day still
     // shows what's spendable rather than zero.
@@ -217,9 +218,9 @@ export function budgetRows(txns, categories, budgets, { salaryDay = 0, now = new
     const daysLeft = Math.max(0, Math.ceil((win.end - today) / DAY_MS));
     // Overspending shrinks tomorrow's allowance automatically: less money is
     // divided across fewer days, so the figure self-corrects each day.
-    const perDay = daysLeft > 0 ? Math.floor(remaining / daysLeft) : remaining;
+    const perDay = daysLeft > 0 ? Math.floor(Math.round(remaining * 100) / daysLeft) / 100 : remaining;
     const totalDays = Math.max(1, Math.round((win.end - win.start) / DAY_MS));
-    const idealPace = Math.round((b.limit / totalDays) * Math.max(0, totalDays - daysLeft));
+    const idealPace = Math.round((b.limit * 100 / totalDays) * Math.max(0, totalDays - daysLeft)) / 100;
     const aheadOfPace = spent > idealPace;
 
     return {
@@ -235,7 +236,7 @@ export function budgetRows(txns, categories, budgets, { salaryDay = 0, now = new
       status: over ? 'over' : near ? 'near' : 'ok',
       statusText: over
         ? `Over by ${fmt(spent - b.limit)}`
-        : `${fmt(b.limit - spent)} left${near ? ' — almost there' : ''}`,
+        : `${fmt(addMoney(b.limit, -spent))} left${near ? ' — almost there' : ''}`,
       period: b.period || 'month',
       window: win,
       daysLeft,
@@ -263,7 +264,7 @@ export function suggestedLimit(txns, catId, now = new Date()) {
     const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
     const sum = inWindow(txns, { start, end })
       .filter((t) => t.type === 'expense' && t.cat === catId)
-      .reduce((a, t) => a + t.amount, 0);
+      .reduce((a, t) => addMoney(a, t.amount), 0);
     if (sum > 0) {
       total += sum;
       months += 1;
@@ -285,13 +286,13 @@ const MONTH_MS = 2592000000; // 30 days — an "average" month, good enough for 
 export function goalRow(goal, now = new Date()) {
   const saved = goal.saved_amount || 0;
   const target = goal.target_amount || 0;
-  const remaining = Math.max(0, target - saved);
+  const remaining = Math.max(0, addMoney(target, -saved));
   const pct = target ? Math.min(100, Math.round((saved / target) * 100)) : 0;
   const reached = target > 0 && saved >= target;
 
   // How fast money has actually gone in, on average, since the goal was created.
   const monthsOpen = Math.max(0.5, (now.getTime() - (goal.created_at || now.getTime())) / MONTH_MS);
-  const avgPerMonth = Math.round(saved / monthsOpen);
+  const avgPerMonth = Math.round(saved * 100 / monthsOpen) / 100;
 
   const deadline = goal.target_date ? new Date(goal.target_date) : null;
   let needPerMonth = null;
@@ -303,7 +304,7 @@ export function goalRow(goal, now = new Date()) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     daysLeft = Math.round((deadline - today) / DAY_MS);
     const monthsLeft = (deadline - now) / MONTH_MS;
-    needPerMonth = monthsLeft > 0 ? Math.round(remaining / monthsLeft) : remaining;
+    needPerMonth = monthsLeft > 0 ? Math.ceil(Math.round(remaining * 100) / monthsLeft) / 100 : remaining;
     // On pace if you're already putting away at least what the deadline needs.
     onTrack = reached || (monthsLeft > 0 && avgPerMonth >= needPerMonth);
   }
@@ -358,8 +359,8 @@ export function goalRow(goal, now = new Date()) {
 // Roll-up for the Home card: overall progress across every goal.
 export function goalsSummary(goals, now = new Date()) {
   const rows = goals.map((g) => goalRow(g, now));
-  const totalSaved = rows.reduce((a, r) => a + r.saved, 0);
-  const totalTarget = rows.reduce((a, r) => a + r.target, 0);
+  const totalSaved = rows.reduce((a, r) => addMoney(a, r.saved), 0);
+  const totalTarget = rows.reduce((a, r) => addMoney(a, r.target), 0);
   const pct = totalTarget ? Math.min(100, Math.round((totalSaved / totalTarget) * 100)) : 0;
   return {
     count: rows.length,
@@ -376,7 +377,7 @@ export function goalsSummary(goals, now = new Date()) {
 // ── recurring bills / EMIs / subscriptions ──
 
 // Type-specific derived view of one reminder. For an EMI: how many instalments
-// are paid, how many remain, and the payoff date. For a subscription: the
+// have come due and when the schedule ends. For a subscription: the
 // annualised cost and billing cadence. Plain bills carry no extra info.
 export function billRow(r, now = new Date()) {
   const kind = r.kind || 'bill';
@@ -391,36 +392,33 @@ export function billRow(r, now = new Date()) {
     const total = r.term_count || 0;
     const start = new Date(r.start_at || r.created_at || now.getTime());
     const monthsBetween = (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth());
-    // Instalments whose due date has already arrived, counting this month's only
-    // once its day has passed.
-    let paid = monthsBetween + (now.getDate() >= dueDay ? 1 : 0);
-    paid = Math.max(0, Math.min(total, paid));
-    const remaining = Math.max(0, total - paid);
-    // Last instalment falls (total-1) months after the first. dueDay is
-    // clamped to the start month's own length first (a due day of 31 in a
-    // 30-day month is impossible), then addMonthsClamped carries that
-    // clamping forward for every later month it lands on — the naive
-    // new Date(y, m, dueDay) construction let a loan starting near
-    // month-end silently overflow into the following month and report its
-    // payoff one month too late.
-    const startMonthLastDay = new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate();
-    const firstDue = new Date(start.getFullYear(), start.getMonth(), Math.min(dueDay, startMonthLastDay));
-    const payoff = addMonthsClamped(firstDue, Math.max(0, total - 1));
-    const payoffLabel = payoff.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
-    const pct = total ? Math.round((paid / total) * 100) : 0;
+    // Count scheduled dates only. The database holds a single month marker.
+    const day = Math.min(dueDay, new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate());
+    const scheduled = Math.max(0, Math.min(total, monthsBetween + Number(now.getDate() >= day)));
+    const remaining = total - scheduled;
+    const periodStatus = monthsBetween < 0 ? 'Upcoming' : monthsBetween >= total ? 'Schedule ended' : null;
+    const endMonth = new Date(start.getFullYear(), start.getMonth() + total - 1, 1);
+    const monthLabel = date => date.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+    const payoffLabel = monthLabel(endMonth);
+    const [year, month] = (r.paid_for || '').split('-').map(Number);
+    const marker = new Date(year, month - 1, 1);
+    const valid = periodKeyOf(marker) === r.paid_for && r.paid_for >= periodKeyOf(start) && marker <= endMonth && marker <= now;
+    const paymentNote = valid ? 'Marked paid ' + monthLabel(marker) : 'Payment history unknown';
+    const pct = Math.round(scheduled / total * 100);
     const isEmi = kind === 'emi';
-    const unitDone = isEmi ? 'paid' : 'done';
     return {
       ...base,
       typeLabel: isEmi ? 'EMI' : 'Bill',
       badge: isEmi ? 'EMI' : `${total}MO`,
       hasProgress: true,
       total,
-      paid,
+      scheduled,
+      periodStatus,
+      paymentNote,
       remaining,
       pct,
       payoffLabel,
-      typeText: `${paid} of ${total} ${unitDone} · ${remaining} left · ${isEmi ? 'payoff' : 'ends'} ${payoffLabel}`,
+      typeText: `${scheduled} of ${total} scheduled to date · ${paymentNote}`,
     };
   }
 
@@ -484,7 +482,7 @@ function eventSpend(event, txns) {
       const ts = txnTime(t);
       return ts >= from && ts <= to;
     })
-    .reduce((a, t) => a + t.amount, 0);
+    .reduce((a, t) => addMoney(a, t.amount), 0);
 }
 
 // A same-named event from a strictly earlier year, for year-on-year
@@ -539,8 +537,8 @@ export function eventBudgetRow(event, txns, categories, events = []) {
     limitF: fmt(limit),
     barPct: Math.min(100, pct),
     over,
-    remaining: Math.max(0, limit - spent),
-    remainingF: fmt(Math.max(0, limit - spent)),
+    remaining: Math.max(0, addMoney(limit, -spent)),
+    remainingF: fmt(Math.max(0, addMoney(limit, -spent))),
     status,
     priorLabel: prior ? prior.label : null,
     priorSpent,
@@ -561,8 +559,8 @@ export function categoryDetail(txns, categories, catId, { salaryDay = 0, now = n
   const cycle = payCycleWindow(salaryDay, now);
   // A moment inside the previous cycle = one day before this cycle started.
   const prevCycle = payCycleWindow(salaryDay, new Date(+cycle.start - DAY_MS));
-  const thisTotal = inWindow(catTxns, cycle).reduce((a, t) => a + t.amount, 0);
-  const lastTotal = inWindow(catTxns, prevCycle).reduce((a, t) => a + t.amount, 0);
+  const thisTotal = inWindow(catTxns, cycle).reduce((a, t) => addMoney(a, t.amount), 0);
+  const lastTotal = inWindow(catTxns, prevCycle).reduce((a, t) => addMoney(a, t.amount), 0);
   const delta = thisTotal - lastTotal;
 
   // Last 6 calendar months, oldest → newest, for a small bar chart.
@@ -571,7 +569,7 @@ export function categoryDetail(txns, categories, catId, { salaryDay = 0, now = n
   for (let i = 5; i >= 0; i--) {
     const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-    const total = inWindow(catTxns, { start, end }).reduce((a, t) => a + t.amount, 0);
+    const total = inWindow(catTxns, { start, end }).reduce((a, t) => addMoney(a, t.amount), 0);
     trend.push({ label: start.toLocaleDateString('en-IN', { month: 'short' }), total });
     if (total > maxMonth) maxMonth = total;
   }
@@ -591,7 +589,7 @@ export function categoryDetail(txns, categories, catId, { salaryDay = 0, now = n
     .map((m) => ({ ...m, totalF: fmt(m.total) }));
 
   const list = [...catTxns].sort((a, b) => txnTime(b) - txnTime(a));
-  const allTimeTotal = catTxns.reduce((a, t) => a + t.amount, 0);
+  const allTimeTotal = catTxns.reduce((a, t) => addMoney(a, t.amount), 0);
 
   return {
     kind: 'category',
@@ -627,7 +625,7 @@ export function patternDetail(txns, categories, signature, now = new Date()) {
   const topCatId = Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   const cat = categoryById(categories, topCatId);
 
-  const total = matches.reduce((a, t) => a + t.amount, 0);
+  const total = matches.reduce((a, t) => addMoney(a, t.amount), 0);
   const avg = matches.length ? Math.round(total / matches.length) : 0;
   const times = matches.map(txnTime).filter(Boolean).sort((a, b) => a - b);
   const firstSeen = times[0] ? new Date(times[0]) : null;
@@ -640,7 +638,7 @@ export function patternDetail(txns, categories, signature, now = new Date()) {
   for (let i = 5; i >= 0; i--) {
     const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-    const t = inWindow(matches, { start, end }).reduce((a, x) => a + x.amount, 0);
+    const t = inWindow(matches, { start, end }).reduce((a, x) => addMoney(a, x.amount), 0);
     trend.push({ label: start.toLocaleDateString('en-IN', { month: 'short' }), total: t });
     if (t > maxMonth) maxMonth = t;
   }
@@ -740,8 +738,8 @@ export function businessSummary(txns, window) {
   const list = inWindow(txns, window).filter((t) => t.business);
   const expenses = list.filter((t) => t.type === 'expense');
   const income = list.filter((t) => t.type === 'income');
-  const spend = expenses.reduce((a, t) => a + t.amount, 0);
-  const earned = income.reduce((a, t) => a + t.amount, 0);
+  const spend = expenses.reduce((a, t) => addMoney(a, t.amount), 0);
+  const earned = income.reduce((a, t) => addMoney(a, t.amount), 0);
   const gst = expenses.reduce((a, t) => {
     const rate = Number(t.gst_rate) || 0;
     return rate > 0 ? a + Math.round((t.amount * rate) / (100 + rate)) : a;
@@ -761,8 +759,8 @@ export function netWorthProjection(items, txns, { months = 12, lookbackMonths = 
 
   const from = new Date(now.getFullYear(), now.getMonth() - lookbackMonths, 1).getTime();
   const recent = (txns || []).filter((t) => txnTime(t) >= from);
-  const income = recent.filter((t) => t.type === 'income').reduce((a, t) => a + t.amount, 0);
-  const spend = recent.filter((t) => t.type === 'expense').reduce((a, t) => a + t.amount, 0);
+  const income = recent.filter((t) => t.type === 'income').reduce((a, t) => addMoney(a, t.amount), 0);
+  const spend = recent.filter((t) => t.type === 'expense').reduce((a, t) => addMoney(a, t.amount), 0);
   // Count only months that actually have data, so a new user isn't averaged
   // against empty months and told they save nothing.
   const monthsSeen = Math.max(1, Math.min(lookbackMonths, monthsSpanned(recent, now)));
@@ -864,12 +862,6 @@ export function periodKeyOf(date = new Date()) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
-function prevPeriodKey(key) {
-  const [y, m] = key.split('-').map(Number);
-  const d = new Date(y, m - 2, 1);
-  return periodKeyOf(d);
-}
-
 function monthWindowOf(key) {
   const [y, m] = key.split('-').map(Number);
   return { start: new Date(y, m - 1, 1), end: new Date(y, m, 1) };
@@ -879,48 +871,35 @@ function monthWindowOf(key) {
 // last month, plus what you assigned now, minus what you spent. The rollover is
 // the whole point — unspent money stays yours instead of resetting, and an
 // overspend follows you into next month so it has to be dealt with.
-export function envelopeRows(txns, categories, envelopes, periodKey = periodKeyOf(), { depth = 12 } = {}) {
-  const assignedFor = (catId, key) =>
-    (envelopes || []).find((e) => e.category_id === catId && e.period_key === key)?.assigned ?? 0;
-
-  const spentFor = (catId, key) => {
-    const w = monthWindowOf(key);
-    return inWindow(txns, w)
-      .filter((t) => t.type === 'expense' && t.cat === catId)
-      .reduce((a, t) => a + t.amount, 0);
-  };
-
-  // Walk back a bounded number of months so a long history can't make this
-  // quadratic — anything older is treated as settled.
-  const carriedInto = (catId, key) => {
-    const keys = [];
-    let k = prevPeriodKey(key);
-    for (let i = 0; i < depth; i += 1) { keys.unshift(k); k = prevPeriodKey(k); }
-    let balance = 0;
-    for (const pk of keys) {
-      // Every month in the window contributes, even one with no new
-      // assignment and a currently-zero balance — skipping those (the
-      // previous "if (a === 0 && balance === 0) continue" check) silently
-      // dropped that month's spending from the running total, so an
-      // envelope's balance landing on exactly zero could make a real
-      // overspend the very next month vanish instead of carrying forward
-      // as a debt to cover, which is the entire point of this feature. The
-      // loop is already bounded by `depth` (12 months, fixed), so this
-      // wasn't needed for performance either.
-      balance = balance + assignedFor(catId, pk) - spentFor(catId, pk);
-    }
-    return balance;
-  };
-
-  const active = (categories || []).filter(
-    (c) => c.id !== 'income' && (assignedFor(c.id, periodKey) > 0 || spentFor(c.id, periodKey) > 0 || carriedInto(c.id, periodKey) !== 0),
-  );
+export function envelopeRows(txns, categories, envelopes, periodKey = periodKeyOf()) {
+  // Aggregate recorded history once, including months without an allocation.
+  const { start, end } = monthWindowOf(periodKey);
+  const balances = new Map();
+  function balance(id) {
+    if (!balances.has(id)) balances.set(id, { carried: 0, assigned: 0, spent: 0 });
+    return balances.get(id);
+  }
+  for (const e of envelopes || []) {
+    const row = balance(e.category_id);
+    if (e.period_key < periodKey) row.carried = addMoney(row.carried, e.assigned);
+    else if (e.period_key === periodKey) row.assigned = addMoney(row.assigned, e.assigned);
+  }
+  for (const t of txns) {
+    if (t.type !== 'expense') continue;
+    const date = txnTime(t);
+    if (!date || date >= end) continue;
+    const row = balance(t.cat);
+    if (date < start) row.carried = addMoney(row.carried, -t.amount);
+    else row.spent = addMoney(row.spent, t.amount);
+  }
+  const active = (categories || []).filter(c => {
+    const row = balances.get(c.id);
+    return c.id !== 'income' && row && (row.assigned || row.spent || row.carried);
+  });
 
   return active.map((c) => {
-    const carried = carriedInto(c.id, periodKey);
-    const assigned = assignedFor(c.id, periodKey);
-    const spent = spentFor(c.id, periodKey);
-    const available = carried + assigned - spent;
+    const { carried, assigned, spent } = balances.get(c.id);
+    const available = addMoney(addMoney(carried, assigned), -spent);
     return {
       catId: c.id,
       label: c.label,
@@ -935,16 +914,18 @@ export function envelopeRows(txns, categories, envelopes, periodKey = periodKeyO
   }).sort((a, b) => a.available - b.available);
 }
 
-// The "give every rupee a job" number: money that has arrived but hasn't been
-// assigned to anything yet. Income for the month, less everything assigned,
-// plus whatever rolled over unspent.
+// Rollover already belongs to the envelope. Only new income funds monthly assignments.
 export function toBeAssigned(txns, categories, envelopes, periodKey = periodKeyOf()) {
   const w = monthWindowOf(periodKey);
-  const income = inWindow(txns, w).filter((t) => t.type === 'income').reduce((a, t) => a + t.amount, 0);
+  const income = inWindow(txns, w).filter((t) => t.type === 'income').reduce((a, t) => addMoney(a, t.amount), 0);
   const assigned = (envelopes || [])
     .filter((e) => e.period_key === periodKey)
-    .reduce((a, e) => a + (e.assigned || 0), 0);
+    .reduce((a, e) => addMoney(a, (e.assigned || 0)), 0);
   const rows = envelopeRows(txns, categories, envelopes, periodKey);
-  const carried = rows.reduce((a, r) => a + r.carried, 0);
-  return { income, assigned, carried, unassigned: income + carried - assigned };
+  const carried = rows.reduce((a, r) => addMoney(a, r.carried), 0);
+  return { income, assigned, carried, unassigned: addMoney(income, -assigned) };
+}
+
+export function canAssign(amount, assigned, unassigned) {
+  return Number.isFinite(amount) && amount >= 0 && addMoney(0, amount) === amount && amount <= addMoney(assigned, Math.max(0, unassigned));
 }

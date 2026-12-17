@@ -1,5 +1,7 @@
 # Budget Tracker
 
+**Start here before contributing** — [mandatory project history](docs/history/README.md) · [current status](docs/history/status.md) · [master roadmap](docs/roadmap/product-roadmap.md)
+
 India-focused personal finance tracker. Vite + React "frontend brain" wrapped
 in a Capacitor native Android shell, backed by on-device SQLite. Ported from
 the `Budget Tracker v2` design handoff — see that review's findings for why

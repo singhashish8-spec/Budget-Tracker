@@ -1,6 +1,7 @@
+import { enteredRupees } from '../domain/money.ts';
 import { useState } from 'react';
 import { colors, tint } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { eventBudgetRow } from '../state/selectors';
 import { fmt } from '../utils/currency';
 import Amount from '../components/Amount';
@@ -125,7 +126,7 @@ function EventEditor({ r, categories, onSave, onCancel, onDelete }) {
   const save = () => {
     const startsAt = dateValueToTs(start);
     const endsAt = dateValueToTs(end, true);
-    const budgetAmount = parseInt(String(amount).replace(/[^0-9]/g, ''), 10);
+    const budgetAmount = enteredRupees(amount);
     if (!label.trim() || !startsAt || !endsAt || !budgetAmount) return;
     onSave({ label: label.trim(), startsAt, endsAt, budgetAmount, categoryId: catId || null });
   };
@@ -137,7 +138,7 @@ function EventEditor({ r, categories, onSave, onCancel, onDelete }) {
         <input type="date" value={start} onChange={(e) => setStart(e.target.value)} style={{ ...inputStyle, flex: 1 }} />
         <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} style={{ ...inputStyle, flex: 1 }} />
       </div>
-      <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Budget ₹" style={inputStyle} />
+      <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" placeholder="Budget ₹" style={inputStyle} />
       <select value={catId} onChange={(e) => setCatId(e.target.value)} style={inputStyle}>
         <option value="">All categories</option>
         {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -164,7 +165,7 @@ function AddEventBudget({ onAdd, categories }) {
   const submit = () => {
     const startsAt = dateValueToTs(start);
     const endsAt = dateValueToTs(end, true);
-    const budgetAmount = parseInt(String(amount).replace(/[^0-9]/g, ''), 10);
+    const budgetAmount = enteredRupees(amount);
     if (!label.trim() || !startsAt || !endsAt || !budgetAmount) return;
     onAdd({ label: label.trim(), startsAt, endsAt, budgetAmount, categoryId: catId || null });
     reset();
@@ -188,7 +189,7 @@ function AddEventBudget({ onAdd, categories }) {
           <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} style={{ ...inputStyle, flex: 1 }} />
         </div>
       </div>
-      <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Budget ₹" style={inputStyle} />
+      <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" placeholder="Budget ₹" style={inputStyle} />
       <select value={catId} onChange={(e) => setCatId(e.target.value)} style={inputStyle}>
         <option value="">All categories (any spending counts)</option>
         {categories.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { colors, tint } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { parseQuickEntry } from '../services/quickAdd';
 import * as haptics from '../services/haptics';
 
@@ -57,7 +57,7 @@ export default function QuickAddBar() {
       {pending && (
         <div style={{ background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ fontSize: 12.5, color: colors.textSecondary }}>
-            {pending.item ? `“${pending.item}” · ` : ''}₹{Math.round(pending.amount).toLocaleString('en-IN')} — which category?
+            {pending.item ? `“${pending.item}” · ` : ''}₹{pending.amount.toLocaleString('en-IN')} — which category?
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
             {cats.map((c) => (

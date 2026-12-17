@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 
 // Full-screen "please wait" for operations that take real time — reading the
 // SMS inbox, importing a file, removing duplicates, restoring a backup. Shows a

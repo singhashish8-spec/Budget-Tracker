@@ -10,17 +10,20 @@
     "test": "node --test 'src/**/*.test.js'",
     "preview": "vite preview",
     "release:web": "node scripts/release-web.mjs",
-    "release:apk": "node scripts/release-apk.mjs"
+    "release:apk": "node scripts/release-apk.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "check": "npm run typecheck && npm run lint -- --deny-warnings && npm test && python3 scripts/check-android-backup.py",
+    "verify": "npm run check && npm run build"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^10.0.0",
     "@capacitor-community/sqlite": "^8.1.0",
-    "@capacitor/android": "^8.4.1",
+    "@capacitor/android": "^8.7.1",
     "@capacitor/app": "^8.1.0",
     "@capacitor/camera": "^8.2.1",
-    "@capacitor/cli": "^8.4.1",
+    "@capacitor/cli": "^8.7.1",
     "@capacitor/clipboard": "^8.0.1",
-    "@capacitor/core": "^8.4.1",
+    "@capacitor/core": "^8.7.1",
     "@capacitor/filesystem": "^8.1.2",
     "@capacitor/haptics": "^8.0.2",
     "@capacitor/local-notifications": "^8.2.1",
@@ -37,8 +40,8 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
-    "archiver": "^8.0.0",
     "oxlint": "^1.71.0",
+    "typescript": "5.9.3",
     "vite": "^8.1.1"
   }
 }

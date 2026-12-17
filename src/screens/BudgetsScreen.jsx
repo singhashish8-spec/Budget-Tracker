@@ -1,7 +1,8 @@
+import { enteredRupees, addMoney } from '../domain/money.ts';
 import { useMemo, useState } from 'react';
 import { colors, tint } from '../theme/tokens';
 import { fmt } from '../utils/currency';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { budgetRows, suggestedLimit, categoryDetail } from '../state/selectors';
 import { salaryDayLabel } from '../utils/date';
 import Amount from '../components/Amount';
@@ -80,8 +81,8 @@ export default function BudgetsScreen() {
     () => (expandedBudget ? categoryDetail(txns, categories, expandedBudget, { salaryDay: state.salaryDay }) : null),
     [expandedBudget, txns, categories, state.salaryDay],
   );
-  const overallLimit = budgets.reduce((a, b) => a + b.limit, 0);
-  const overallSpent = rows.reduce((a, r) => a + r.spent, 0);
+  const overallLimit = budgets.reduce((a, b) => addMoney(a, b.limit), 0);
+  const overallSpent = rows.reduce((a, r) => addMoney(a, r.spent), 0);
   const overallPct = overallLimit ? Math.min(100, Math.round((overallSpent / overallLimit) * 100)) : 0;
   const overallPerDay = rows.reduce((a, r) => a + r.perDay, 0);
   const soonestDaysLeft = rows.length ? Math.min(...rows.map((r) => r.daysLeft)) : 0;
@@ -225,7 +226,7 @@ function EditBudgetSheet({ row, onSave, onRemove, onClose, salaryDay }) {
   const [period, setPeriod] = useState(row?.period || 'month');
   const [endsAt, setEndsAt] = useState(row?.window?.kind === 'custom' ? dateInputValue(+row.window.end) : '');
   if (!row) return null;
-  const n = parseInt(String(amt).replace(/[^0-9]/g, ''), 10);
+  const n = enteredRupees(amt);
 
   return (
     <Sheet
@@ -265,8 +266,8 @@ function EditBudgetSheet({ row, onSave, onRemove, onClose, salaryDay }) {
         <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 20, fontWeight: 700 }}>₹</span>
         <input
           value={amt}
-          onChange={(e) => setAmt(e.target.value.replace(/[^\d]/g, ''))}
-          inputMode="numeric"
+          onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ''))}
+          inputMode="decimal"
           autoFocus
           style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700, color: colors.ink, minWidth: 0 }}
         />
@@ -292,7 +293,7 @@ function NewBudgetSheet({ availableCats, onSave, onClose, txns, salaryDay }) {
   const suggestion = cat ? suggestedLimit(txns, cat) : 0;
 
   const save = () => {
-    const n = parseInt(String(amt).replace(/[^0-9]/g, ''), 10);
+    const n = enteredRupees(amt);
     if (!cat || !n) return;
     if (period === 'custom' && !endsAt) return;
     onSave(cat, n, {
@@ -316,8 +317,8 @@ function NewBudgetSheet({ availableCats, onSave, onClose, txns, salaryDay }) {
           <div style={{ display: 'flex', gap: 8 }}>
             <input
               value={amt}
-              onChange={(e) => setAmt(e.target.value.replace(/[^\d]/g, ''))}
-              inputMode="numeric"
+              onChange={(e) => setAmt(e.target.value.replace(/[^\d.]/g, ''))}
+              inputMode="decimal"
               placeholder="Limit e.g. 3000"
               style={{ flex: 1, minWidth: 0, background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: 100, padding: '11px 16px', fontSize: 14, color: colors.ink }}
             />

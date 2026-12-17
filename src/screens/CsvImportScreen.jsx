@@ -1,7 +1,8 @@
+import { enqueueReview } from '../db/repo';
 import { useRef, useState } from 'react';
 import { colors, tint } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
-import { detectDelimiter, parseCsv, rowsToTransactions, headerMatchesRememberedProfile } from '../services/csvImport';
+import { useApp } from '../state/useApp';
+import { stageStatement, detectDelimiter, parseCsv, rowsToTransactions, headerMatchesRememberedProfile } from '../services/csvImport';
 import Amount from '../components/Amount';
 import { fmt } from '../utils/currency';
 import Sheet from '../components/Sheet';
@@ -84,7 +85,7 @@ export default function CsvImportScreen() {
       const headerLabels = mapping.hasHeader ? rows[0] : null;
       await saveCsvProfile(profileName.trim(), { ...mapping, headerLabels });
     }
-    setStaged(txns);
+    setStaged(stageStatement(txns, state.txns));
     setStagedSource(profileName.trim() || fileName);
   };
 
@@ -92,17 +93,40 @@ export default function CsvImportScreen() {
     return (
       <CsvReviewStep
         imported={staged}
+        skipped={rows.length - Number(mapping.hasHeader) - staged.length}
+        onToggle={id => setStaged(list => list.map(t => t.id === id ? { ...t, included: !t.included } : t))}
         source={stagedSource}
         categories={state.categories}
         editingId={editingId}
         setEditingId={setEditingId}
         onPick={(txnId, catId) => setStaged((list) => list.map((t) => (t.id === txnId ? { ...t, cat: catId } : t)))}
         onBack={() => setStaged(null)}
-        onConfirm={async () => {
-          await addManualTransactions(staged);
-          const stillFlagged = staged.some((t) => !t.cat);
+        onConfirm={async (defer) => {
+          const selected = staged.filter(t => t.included);
+          if (!selected.length) return;
+          try {
+            if (defer) {
+              await enqueueReview(selected);
+              set({screen:'settings'});
+              showToast('Saved to Review inbox');
+              return;
+            }
+            await addManualTransactions(selected);
+          } catch (error) {
+            if (error.code === 'CSV_CHANGED') {
+              const refreshed = stageStatement(staged, error.current);
+              setStaged(refreshed.map((row, i) => ({
+                ...row, included: staged[i].included && row.reviewedMatches === staged[i].reviewedMatches,
+              })));
+              showToast('Activity changed. Check the unchecked rows before importing again.', 'error');
+              return;
+            }
+            showToast('Could not confirm import. Check Activity before retrying.', 'error');
+            return;
+          }
+          const stillFlagged = selected.some((t) => !t.cat);
           set({ screen: 'transactions', filter: stillFlagged ? 'review' : 'all' });
-          showToast(`${staged.length} transaction${staged.length === 1 ? '' : 's'} added`);
+          showToast(`${selected.length} transaction${selected.length === 1 ? '' : 's'} added`);
         }}
       />
     );
@@ -223,8 +247,10 @@ export default function CsvImportScreen() {
 
 // A lightweight staging list — the imported rows aren't in the database yet,
 // so anything uncategorised can be fixed here before they're added for real.
-function CsvReviewStep({ imported, source, categories, editingId, setEditingId, onPick, onBack, onConfirm }) {
-  const needCount = imported.filter((t) => !t.cat).length;
+function CsvReviewStep({ imported, skipped, onToggle, source, categories, editingId, setEditingId, onPick, onBack, onConfirm }) {
+  const [saving, setSaving] = useState(false);
+  const selected = imported.filter(t => t.included);
+  const needCount = selected.filter(t => !t.cat).length;
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 120px', display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', minHeight: 0 }}>
@@ -240,6 +266,10 @@ function CsvReviewStep({ imported, source, categories, editingId, setEditingId, 
         <span style={{ color: colors.successText }}> in {source || 'your file'}</span>
       </div>
 
+      <div role="status" style={{ color: colors.textSecondary, fontSize: 13 }}>
+        {selected.length} selected. Similar entries start unchecked. Select them only for separate purchases.
+        {skipped > 0 && <strong> {skipped} unreadable rows excluded. Check your file and columns.</strong>}
+      </div>
       {needCount > 0 && (
         <div style={{ background: colors.dangerTint, border: `1px solid ${colors.dangerBorder}`, borderRadius: 12, padding: '13px 15px', fontSize: 14 }}>
           <span style={{ fontWeight: 600, color: colors.danger }}>{needCount} need your help</span>
@@ -253,8 +283,11 @@ function CsvReviewStep({ imported, source, categories, editingId, setEditingId, 
           const uncat = !t.cat;
           const income = t.type === 'income';
           return (
+            <div key={t.id} style={{display:'flex', gap:10, alignItems:'center'}}>
+            <input type="checkbox" disabled={saving} checked={t.included} onChange={() => onToggle(t.id)}
+              aria-label={`Include ${t.merchant} ${t.date} ${fmt(t.amount)}`} />
             <button
-              key={t.id}
+              disabled={saving}
               onClick={() => setEditingId(t.id)}
               style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 0', cursor: 'pointer', borderBottom: `1px solid ${colors.divider}`, textAlign: 'left', width: '100%' }}
             >
@@ -277,6 +310,7 @@ function CsvReviewStep({ imported, source, categories, editingId, setEditingId, 
                 {uncat ? '?' : cat.mono}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
+                {t.reason && <div style={{color: colors.warning, fontSize:12}}>{t.reason}</div>}
                 <div style={{ fontSize: 14.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.merchant}</div>
                 <div style={{ fontSize: 12.5, color: uncat ? colors.danger : colors.textSecondary, fontWeight: uncat ? 600 : 400 }}>
                   {uncat ? 'Needs review — tap to categorise' : `${t.date} · ${cat.label}`}
@@ -286,13 +320,23 @@ function CsvReviewStep({ imported, source, categories, editingId, setEditingId, 
                 {income ? '+' : '−'}{fmt(t.amount)}
               </Amount>
             </button>
+            </div>
           );
         })}
       </div>
 
       <div style={{ position: 'fixed', left: 16, right: 16, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)' }}>
+        <button disabled={saving || !selected.length} style={{background:colors.cardSurface,color:colors.primary,padding:10,width:'100%'}}
+          onClick={async () => {
+            setSaving(true);
+            try { await onConfirm(true); } finally { setSaving(false); }
+          }}>Review selected later</button>
         <button
-          onClick={onConfirm}
+          disabled={saving || !selected.length}
+          onClick={async () => {
+            setSaving(true);
+            try { await onConfirm(); } finally { setSaving(false); }
+          }}
           style={{
             background: needCount > 0 ? colors.textSecondary : colors.primary,
             color: colors.onPrimary,
@@ -306,7 +350,7 @@ function CsvReviewStep({ imported, source, categories, editingId, setEditingId, 
             boxShadow: '0 8px 24px rgba(16,36,28,0.25)',
           }}
         >
-          {needCount > 0 ? `Add anyway (${needCount} still flagged)` : 'Add to my transactions'}
+          {saving ? 'Saving…' : !selected.length ? 'Select entries to import' : needCount > 0 ? `Add anyway (${needCount} still flagged)` : 'Add to my transactions'}
         </button>
       </div>
 

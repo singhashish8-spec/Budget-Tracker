@@ -1,7 +1,8 @@
+import { enteredRupees, addMoney } from '../domain/money.ts';
 import { useMemo, useState } from 'react';
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
-import { envelopeRows, toBeAssigned, periodKeyOf } from '../state/selectors';
+import { useApp } from '../state/useApp';
+import { canAssign, envelopeRows, toBeAssigned, periodKeyOf } from '../state/selectors';
 import { fmt } from '../utils/currency';
 import Amount from '../components/Amount';
 import Sheet from '../components/Sheet';
@@ -73,7 +74,7 @@ export default function EnvelopesScreen() {
         </div>
         <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <Mini label="Income" value={fmt(pool.income)} />
-          <Mini label="Rolled over" value={fmt(pool.carried)} />
+          <Mini label="In envelopes · prior" value={fmt(pool.carried)} />
           <Mini label="Assigned" value={fmt(pool.assigned)} />
         </div>
       </div>
@@ -165,9 +166,10 @@ export default function EnvelopesScreen() {
 
 function AssignSheet({ row, monthLabel, unassigned, onClose, onSave }) {
   const [value, setValue] = useState(row.assigned ? String(row.assigned) : '');
-  const amount = parseInt(String(value).replace(/[^0-9]/g, ''), 10) || 0;
+  const amount = enteredRupees(value) || 0;
   // What the envelope will hold once this assignment lands.
-  const after = row.carried + amount - row.spent;
+  const allowed = (amount > 0 || /^0+(?:\.0{0,2})?$/.test(value)) && canAssign(amount, row.assigned, unassigned);
+  const after = addMoney(addMoney(row.carried, amount), -row.spent);
 
   return (
     <Sheet
@@ -176,12 +178,13 @@ function AssignSheet({ row, monthLabel, unassigned, onClose, onSave }) {
       footer={
         <div style={{ display: 'flex', gap: 8 }}>
           <button onClick={onClose} style={{ flex: 1, background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, color: colors.textSecondary, borderRadius: 100, padding: 13, fontSize: 14.5, fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
-          <button onClick={() => onSave(amount)} style={{ flex: 2, background: colors.primary, color: colors.onPrimary, borderRadius: 100, padding: 13, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', border: 'none' }}>Assign</button>
+          <button disabled={!allowed} onClick={() => onSave(amount)} style={{ opacity: allowed ? 1 : 0.45, flex: 2, background: colors.primary, color: colors.onPrimary, borderRadius: 100, padding: 13, fontSize: 14.5, fontWeight: 600, cursor: 'pointer', border: 'none' }}>Assign</button>
         </div>
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ fontSize: 13, color: colors.textSecondary }}>
+          {!allowed && <div role="alert">Reduce the amount. Rollover stays in its original envelope.</div>}
           For {monthLabel}. You have <strong style={{ color: unassigned >= 0 ? colors.primary : colors.danger }}>{fmt(unassigned)}</strong> still to assign.
         </div>
 
@@ -189,8 +192,8 @@ function AssignSheet({ row, monthLabel, unassigned, onClose, onSave }) {
           <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 24, fontWeight: 700 }}>₹</span>
           <input
             value={value}
-            onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ''))}
-            inputMode="numeric"
+            onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, ''))}
+            inputMode="decimal"
             autoFocus
             placeholder="0"
             style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', fontFamily: "'Space Grotesk', sans-serif", fontSize: 28, fontWeight: 700, color: colors.ink, minWidth: 0 }}
@@ -198,7 +201,7 @@ function AssignSheet({ row, monthLabel, unassigned, onClose, onSave }) {
         </div>
 
         {unassigned > 0 && (
-          <button onClick={() => setValue(String(row.assigned + unassigned))} style={{ background: colors.primaryTint, color: colors.primary, border: `1px solid ${colors.primary}`, borderRadius: 100, padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+          <button onClick={() => setValue(String(addMoney(row.assigned, unassigned)))} style={{ background: colors.primaryTint, color: colors.primary, border: `1px solid ${colors.primary}`, borderRadius: 100, padding: '10px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
             Assign all {fmt(unassigned)} that's left
           </button>
         )}

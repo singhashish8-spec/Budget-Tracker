@@ -1,3 +1,5 @@
+import { buildReportHtml } from './reportHtml.js';
+import { encodeSnapshot } from './snapshot.js';
 import { zipSync, strToU8 } from 'fflate';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -20,20 +22,6 @@ const CSV_BOM = String.fromCharCode(0xfeff);
 // exportReport.js at once, unnoticed in either place. Now shared.
 function buildCsvText(txns, categories) {
   return buildTransactionsCsv(txns, categories, CSV_BOM);
-}
-
-function escHtml(x) {
-  return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-}
-
-function buildReportHtml(txns, categories) {
-  const catLabel = (id) => categories.find((c) => c.id === id)?.label ?? 'Uncategorised';
-  const spend = txns.filter((t) => t.type === 'expense').reduce((a, t) => a + t.amount, 0);
-  const income = txns.filter((t) => t.type === 'income').reduce((a, t) => a + t.amount, 0);
-  const rows = txns
-    .map((t) => `<tr><td>${escHtml(t.date)}</td><td>${escHtml(t.merchant)}</td><td>${escHtml(catLabel(t.cat))}</td><td style="text-align:right">${t.type === 'income' ? '+' : '−'}${escHtml(t.amount)}</td></tr>`)
-    .join('');
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Budget Tracker report</title><style>body{font-family:sans-serif;color:#1B1F23;padding:32px;max-width:720px;margin:0 auto}table{width:100%;border-collapse:collapse;font-size:13px;margin-top:16px}td,th{padding:8px 6px;border-bottom:1px solid #E7E2D9;text-align:left}</style></head><body><h1>Budget Tracker</h1><div>Income ${income} · Spent ${spend} · Net ${income - spend}</div><table><tr><th>Date</th><th>Merchant</th><th>Category</th><th style="text-align:right">Amount</th></tr>${rows}</table></body></html>`;
 }
 
 const EXT_BY_MIME = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -63,7 +51,7 @@ export async function exportAllAsZip() {
   const data = await gatherData();
   const csv = buildCsvText(data.transactions, data.categories);
   const html = buildReportHtml(data.transactions, data.categories);
-  const json = JSON.stringify(data, null, 2);
+  const json = await encodeSnapshot(data);
 
   const stamp = new Date().toISOString().slice(0, 10);
   const files = {

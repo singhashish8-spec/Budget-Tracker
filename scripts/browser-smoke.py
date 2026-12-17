@@ -1,0 +1,91 @@
+"""Run after npm run build using Playwright and a fresh Chromium profile."""
+import http.server
+import os
+from pathlib import Path
+import threading
+from playwright.sync_api import sync_playwright
+
+os.chdir(Path(__file__).resolve().parents[1] / 'dist')
+
+
+class Silent(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_playwright() as pw:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_BIN'))
+    page = browser.new_page(viewport={'width': 360, 'height': 800})
+    errors = []
+    page.on('pageerror', lambda error: errors.append(error))
+    page.set_default_timeout(10000)
+    page.goto(f'http://127.0.0.1:{server.server_port}')
+    for action in ('Get started', 'Continue', 'Start tracking', 'Add a transaction'):
+        page.get_by_role('button', name=action, exact=True).click()
+    page.get_by_text('Add manually', exact=True).click()
+    page.get_by_placeholder('0', exact=True).fill('123.45')
+    page.get_by_placeholder('What was it for? (optional)').fill('Sample Store')
+    page.get_by_role('button', name='Add spend', exact=True).click()
+    for attempt in range(2):
+        page.get_by_text('Sample Store', exact=True).first.wait_for()
+        page.get_by_text('123.45').first.wait_for()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if not attempt:
+            page.reload()
+    def open_tool(name):
+        page.get_by_role('button', name='Open menu').click()
+        page.get_by_text('Settings', exact=True).first.click()
+        page.get_by_text(name, exact=True).first.click()
+
+    open_tool('Until payday')
+    from datetime import date, timedelta
+    page.locator('input[type=date]').fill((date.today()+timedelta(days=15)).isoformat())
+    for label, value in [('Cleared spendable','42000'),('Protected savings','5000'),('Safety buffer','3000'),('Other unpaid','24000'),('Uncertain payments','0')]:
+        page.get_by_label(label).fill(value)
+    page.get_by_text('I verified',exact=False).click()
+    page.get_by_text('Available ₹10,000',exact=False).wait_for()
+    page.get_by_label('Uncertain payments').fill('1')
+    assert not page.get_by_text('Available ₹10,000').count()
+    page.reload()
+    open_tool('Shopping review')
+    page.get_by_label('Amazon').click()
+    page.get_by_label('Order CSV').set_input_files({'name':'test.csv','mimeType':'text/csv','buffer':b'merchant,reference,date,amount,status,refund\nAmazon,A1,2026-12-01,123.45,delivered,0'})
+    page.get_by_text('Import new orders only').click()
+    page.get_by_label('Review an order').select_option('Amazon/A1')
+    page.get_by_label('Recorded payment').select_option(index=1)
+    page.get_by_text('Link without posting again').click()
+    page.get_by_text('Net ₹123.45',exact=False).wait_for()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.reload()
+    open_tool('Review inbox')
+    page.get_by_text('No pending items').wait_for()
+    page.get_by_label('Review future SMS').click()
+    from playwright.sync_api import expect
+    expect(page.get_by_label('Review future SMS')).to_be_checked()
+    page.reload()
+    open_tool('EMI history')
+    page.get_by_text('Create a Loan',exact=False).wait_for()
+    page.reload()
+    page.get_by_role('button', name='Open menu').click()
+    page.get_by_text('Bill reminders',exact=True).first.click()
+    page.get_by_text('Loan / EMI',exact=True).click()
+    page.get_by_placeholder('e.g. Car loan').fill('Sample Loan')
+    page.get_by_placeholder('Monthly instalment ₹').fill('6000.50')
+    page.locator('input[type=date]').fill(date.today().isoformat())
+    page.get_by_text('Add EMI',exact=True).click()
+    page.get_by_text('Sample Loan',exact=True).first.wait_for()
+    page.reload()
+    open_tool('EMI history')
+    page.get_by_label('Payment amount').fill('3000.25')
+    page.get_by_text('Record payment',exact=True).click()
+    page.get_by_text('Partial',exact=False).first.wait_for()
+    page.reload()
+    open_tool('EMI history')
+    page.get_by_text('Recorded ₹3,000.25 of ₹6,000.5',exact=False).wait_for()
+    page.get_by_text('Remove evidence only').click()
+    page.get_by_text('No confirmed payments recorded.').wait_for()
+    assert not errors, errors
+    browser.close()
+    server.shutdown()
+    print('Mobile entry and reload passed')

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 
 export default function LockScreen() {
   const { unlockApp } = useApp();

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { colors, tint } from '../../theme/tokens';
-import { useApp } from '../../state/AppContext';
+import { useApp } from '../../state/useApp';
 import { ProgressBar } from '../../components/ui';
 
 const ACCOUNT_TYPES = [
@@ -67,11 +67,11 @@ function StepSignIn() {
         </div>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 30, fontWeight: 700, lineHeight: 1.15 }}>Budget Tracker</div>
         <div style={{ fontSize: 15, color: colors.textSecondary, lineHeight: 1.45 }}>
-          Link what you use. We'll read your bank & UPI SMS to log spends automatically, and sort everything into categories.
+          Start with manual entries or a bank statement. SMS tracking is optional and requires Android permission.
         </div>
       </div>
       <div style={{ fontSize: 13, color: colors.textSecondary, lineHeight: 1.5, background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: '13px 14px' }}>
-        Your data stays on this device — nothing is sent anywhere unless you choose to back it up to Google Drive from Settings.
+        Records are stored locally. Automatic backups can include unencrypted JSON files in Documents and Android backup storage. Keep these files private.
       </div>
       <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         <button

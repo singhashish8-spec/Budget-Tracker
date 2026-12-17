@@ -298,6 +298,16 @@ export const MIGRATIONS = [
       );`,
     ],
   },
+  {
+    version: 14,
+    statements: [
+      // Keep amount in rupees for old app versions. Never rescale it in place.
+      `ALTER TABLE transactions ADD COLUMN amount_paise INTEGER;`,
+      `UPDATE transactions SET amount_paise = amount * 100
+       WHERE amount_paise IS NULL AND typeof(amount) = 'integer'
+       AND amount BETWEEN 0 AND 90071992547409;`,
+    ],
+  },
 ];
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
@@ -318,3 +328,17 @@ export const BUILTIN_CATEGORIES = [
   { id: 'transfer', label: 'Transfers', mono: 'TF', color: '#6B7280' },
   { id: 'other', label: 'Others', mono: 'OT', color: '#8A8577' },
 ];
+
+// Only an absent metadata table on a new database means version zero.
+// A failed query must propagate instead of replaying old migrations.
+export async function pendingMigrations(db) {
+  const tables = await db.query("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('schema_meta','transactions')");
+  const names = tables.values?.map(row => row.name) ?? [];
+  if (!names.length) return MIGRATIONS;
+  if (!names.includes('schema_meta')) throw new Error('Database version information is missing');
+  const result = await db.query("SELECT value FROM schema_meta WHERE key = 'schema_version'");
+  const version = String(result.values?.[0]?.value ?? '');
+  if (!/^[1-9]\d*$/.test(version)) throw new Error('Database version information is invalid');
+  if (Number(version) > LATEST_SCHEMA_VERSION) throw new Error('Update Budget Tracker to open this newer database');
+  return MIGRATIONS.filter(m => m.version > Number(version));
+}

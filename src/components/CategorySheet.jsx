@@ -1,7 +1,8 @@
+import { enteredRupees } from '../domain/money.ts';
 import { useEffect, useState } from 'react';
 import { colors, tint, CATEGORIES } from '../theme/tokens';
 import { fmt } from '../utils/currency';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { listSmsForTxn } from '../db/repo';
 import * as haptics from '../services/haptics';
 import Amount from './Amount';
@@ -72,7 +73,7 @@ export default function CategorySheet() {
   };
 
   const saveEdit = async () => {
-    const amount = Math.round(parseFloat(String(draft.amount).replace(/,/g, '')) || 0);
+    const amount = enteredRupees(draft.amount);
     if (amount <= 0) return;
     const picked = new Date(`${draft.when}T12:00:00`).getTime();
     const originalDay = dateInputValue(txn.occurred_at || txn.sms_date || txn.created_at);

@@ -521,3 +521,22 @@ Both `RemindersScreen.jsx` call sites likewise always supply a numeric
 a `||`/`??` chain ending in `Date.now()`). No path in the app can reach
 `repo.js` with either field missing. No code changed — the guard would be
 dead defensive code for a state that cannot occur.
+
+## 2026-12-16 · Session 19
+A broad startup catch could treat temporary read failures as an encrypted database and reset before validating recovery. Removed automatic deletion. A second issue allowed partial financial merges. Injected a late foreign-key failure to verify rollback. See [Session 19](sessions/2026-12-16-session-19.md).
+
+## Session 21 · Recovery
+A timeout race could expose retry while the previous restore kept writing. Cancel at write boundaries and await rollback. Verify filesystem read-back before treating an automatic snapshot as saved. See [session 21](sessions/2026-12-16-session-21.md).
+
+## Session 22 · Capture consent
+Disabling the JS reader did not prevent native queue writes. Check consent at the Android listener before reading and while writing. Deliver the APK change before relying on this behaviour. See [session 22](sessions/2026-12-16-session-22.md).
+
+## 2026-12-17 · BT-23-01 · Decimal separators and duplicate export logic
+
+A numeric keyboard does not prevent pasted decimals. Digit-only cleanup could multiply a pasted reminder or warranty by 100. Validate the original value through the money module. Test UI entry and restored amounts independently. The two HTML report generators also duplicated arithmetic. Both now use the same formatter and paise addition. Historical digit loss cannot be corrected reliably without the original evidence. [Session 23](sessions/2026-12-17-session-23.md).
+
+## 17 December 2026 · BT-26-01 and BT-26-02
+Recheck possible duplicates when saving because captures may arrive during preview. Validate grouping before removing commas. See [Session 26](sessions/2026-12-17-session-26.md).
+
+## 17 December 2026 · Session 27 · Closure and consent
+An early closure can lose its evidence when a linked expense changes or disappears. Require review before excluding later payments. A general money-text filter could also collect alerts from unselected shopping apps. Route the four recognised package IDs through a separate native gate before any bank heuristic.

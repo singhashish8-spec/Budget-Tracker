@@ -1,6 +1,7 @@
+import { enteredRupees } from '../domain/money.ts';
 import { useState } from 'react';
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { goalsSummary } from '../state/selectors';
 import Amount from '../components/Amount';
 import { Icon, ProgressBar } from '../components/ui';
@@ -92,14 +93,14 @@ function GoalCard({ r, onContribute, onEdit, onDelete }) {
       <div style={{ display: 'flex', gap: 10, marginTop: 3, alignItems: 'center' }}>
         <input
           value={addAmt}
-          onChange={(e) => setAddAmt(e.target.value.replace(/[^\d]/g, ''))}
+          onChange={(e) => setAddAmt(e.target.value.replace(/[^\d.]/g, ''))}
           placeholder="Add ₹"
-          inputMode="numeric"
+          inputMode="decimal"
           style={{ width: 100, background: colors.bgApp, border: `1px solid ${colors.cardBorder}`, borderRadius: 100, padding: '8px 13px', fontSize: 13, color: colors.ink }}
         />
         <button
           onClick={() => {
-            const n = parseInt(addAmt || '', 10);
+            const n = enteredRupees(addAmt);
             if (!n) return;
             onContribute(r.id, n);
             setAddAmt('');
@@ -122,8 +123,10 @@ function GoalEditor({ r, onSave, onCancel, onDelete }) {
   const [month, setMonth] = useState(tsToMonthValue(r.deadline));
 
   const save = () => {
-    const targetAmount = parseInt(String(target).replace(/[^0-9]/g, ''), 10);
-    const savedAmount = parseInt(String(saved).replace(/[^0-9]/g, ''), 10);
+    const targetAmount = enteredRupees(target);
+    if (saved && !/^\d*(?:\.\d{0,2})?$/.test(saved)) return;
+    const savedAmount = saved ? enteredRupees(saved) : r.saved;
+    if (savedAmount === 0 && !/^0*(?:\.0{0,2})?$/.test(saved)) return;
     if (!label.trim() || !targetAmount) return;
     onSave({
       label: label.trim(),
@@ -137,8 +140,8 @@ function GoalEditor({ r, onSave, onCancel, onDelete }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 9, background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16 }}>
       <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Goal name" style={inputStyle} />
       <div style={{ display: 'flex', gap: 8 }}>
-        <input value={saved} onChange={(e) => setSaved(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Saved ₹" style={{ ...inputStyle, flex: 1 }} />
-        <input value={target} onChange={(e) => setTarget(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Target ₹" style={{ ...inputStyle, flex: 1 }} />
+        <input value={saved} onChange={(e) => setSaved(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" placeholder="Saved ₹" style={{ ...inputStyle, flex: 1 }} />
+        <input value={target} onChange={(e) => setTarget(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" placeholder="Target ₹" style={{ ...inputStyle, flex: 1 }} />
       </div>
       <div>
         <div style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 5 }}>Target date (optional)</div>
@@ -163,7 +166,7 @@ function AddGoal({ onAdd, txns }) {
   const [month, setMonth] = useState('');
 
   const submit = () => {
-    const targetAmount = parseInt(String(target).replace(/[^0-9]/g, ''), 10);
+    const targetAmount = enteredRupees(target);
     if (!label.trim() || !targetAmount) return;
     onAdd({ label: label.trim(), targetAmount, targetDate: month ? monthValueToTs(month) : null });
     setLabel('');
@@ -198,7 +201,7 @@ function AddGoal({ onAdd, txns }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 9, background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, padding: 16 }}>
       <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. Goa trip, new phone, rainy day" style={inputStyle} />
-      <input value={target} onChange={(e) => setTarget(e.target.value.replace(/[^\d]/g, ''))} inputMode="numeric" placeholder="Target ₹" style={inputStyle} />
+      <input value={target} onChange={(e) => setTarget(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" placeholder="Target ₹" style={inputStyle} />
       <div>
         <div style={{ fontSize: 12, color: colors.textSecondary, marginBottom: 5 }}>Target date (optional — enables pace tracking)</div>
         <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} style={inputStyle} />

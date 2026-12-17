@@ -1,5 +1,5 @@
 import { colors, fonts } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import * as haptics from '../services/haptics';
 
 const ITEMS = [

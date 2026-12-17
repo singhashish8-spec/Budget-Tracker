@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { colors, fonts, radii, tint, tracking, type } from '../theme/tokens';
 import { fmt } from '../utils/currency';
 import { txnWhen } from '../utils/date';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import { alertCount, filterTransactions } from '../state/selectors';
 import { listSmsTextByTxn } from '../db/repo';
 import * as haptics from '../services/haptics';

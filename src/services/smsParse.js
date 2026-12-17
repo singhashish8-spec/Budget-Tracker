@@ -205,7 +205,7 @@ export function smsSignature(body) {
 export function extractAmount(body) {
   const picked = pickAmount(body);
   if (!picked) return 0;
-  const n = Math.round(picked.value);
+  const n = picked.value;
   return n > 0 ? n : 0;
 }
 
@@ -282,7 +282,7 @@ export function parseSms(body) {
 
   const picked = pickAmount(s);
   if (!picked) return null;
-  const amount = Math.round(picked.value);
+  const amount = picked.value;
   if (!amount || amount <= 0) return null;
 
   const debits = completedVerbs(s, DEBIT_VERBS);

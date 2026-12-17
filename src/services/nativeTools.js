@@ -32,7 +32,8 @@ export async function getCapturedNotifications() {
   if (!onAndroid()) return [];
   try {
     const res = await NativeTools.getCaptured();
-    return res?.items ?? [];
+    const stores = new Set(['in.amazon.mShop.android.shopping','com.flipkart.android','com.zeptoconsumerapp','com.grofers.customerapp']);
+    return (res?.items ?? []).filter(item => !stores.has(item.package));
   } catch {
     return [];
   }
@@ -49,4 +50,10 @@ export async function printHtmlAsPdf(html, jobName = 'Budget Tracker report') {
 export async function addToCalendar({ title, notes = '', at }) {
   if (!onAndroid()) throw new Error('Calendar needs the Android app');
   await NativeTools.addToCalendar({ title, notes, at });
+}
+
+// The original Android listener is controlled by the system permission.
+// Drain old alerts on explicit toggle so they cannot enter a new review session.
+export async function clearCapturedNotifications() {
+  if (onAndroid()) await NativeTools.getCaptured();
 }

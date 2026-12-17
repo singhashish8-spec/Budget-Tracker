@@ -1,6 +1,7 @@
+import { enteredRupees } from '../domain/money.ts';
 import { useState } from 'react';
 import { colors, tint } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import Sheet from './Sheet';
 import { globalBudgetWarning, largePurchaseWarning } from '../state/selectors';
 import { fmt } from '../utils/currency';
@@ -41,7 +42,7 @@ export default function AddTransactionSheet() {
   if (!state.addSheetOpen) return null;
 
   const close = () => set({ addSheetOpen: false });
-  const amountNum = Math.round(parseFloat(amount.replace(/,/g, '')) || 0);
+  const amountNum = enteredRupees(amount);
   const valid = amountNum > 0;
   const income = type === 'income';
 

@@ -20,7 +20,7 @@ never edited after the fact).
   2026-08-15).
 - **`roadmap/`** — `decisions.md` (every real decision made, one row each),
   `architecture.md` (the technical reference — stack, data flow, invariants),
-  `phases.md` (the build plan).
+  [product roadmap](roadmap/product-roadmap.md) (forward plan) and `phases.md` (historical plan).
 - **`features/`** — one file per major shipped feature: what it does, why it
   exists, what's actually built.
 - **`engineering/`** — tech stack, folder structure, git workflow,

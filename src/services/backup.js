@@ -1,3 +1,5 @@
+import { protectBackup, readPortableFile } from './portable.js';
+import { encodeSnapshot, decodeSnapshot } from './snapshot.js';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import * as repo from '../db/repo';
@@ -29,7 +31,8 @@ export async function gatherData() {
   ]);
   return {
     app: 'Budget Tracker',
-    backupVersion: 3,
+    backupVersion: 4,
+    transactionUnit: 'INR_PAISA',
     exportedAt: new Date().toISOString(),
     categories,
     transactions,
@@ -53,10 +56,11 @@ export async function gatherData() {
   };
 }
 
-export async function backupToDrive() {
+export async function backupToDrive(password = '') {
   const data = await gatherData();
-  const json = JSON.stringify(data, null, 2);
-  const filename = `budget-tracker-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const plain = await encodeSnapshot(data);
+  const json = password ? await protectBackup(plain, password) : plain;
+  const filename = `budget-tracker-${password ? 'protected' : 'backup'}-${new Date().toISOString().slice(0, 10)}.json`;
   const result = await Filesystem.writeFile({
     path: filename,
     data: json,
@@ -70,19 +74,16 @@ export async function backupToDrive() {
   });
 }
 
-// Restore from a backup JSON File (picked via a file input). Validates the
-// file looks like our backup, then merges it into the local database.
-// Returns the per-table counts so the UI can confirm what came back.
-export async function restoreFromFile(file) {
-  const text = await file.text();
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    throw new Error('That file isn’t a valid backup');
-  }
-  if (!data || data.app !== 'Budget Tracker' || !Array.isArray(data.transactions)) {
-    throw new Error('That doesn’t look like a Budget Tracker backup');
-  }
+// Decode and validate before showing the merge preview.
+export async function previewBackup(file, password) {
+  const text = await readPortableFile(file, password);
+  return (await decodeSnapshot(text)).data;
+}
+
+export async function restoreFromFile(file, password) {
+  return repo.importBackup(await previewBackup(file, password));
+}
+
+export async function mergePreview(data) {
   return repo.importBackup(data);
 }

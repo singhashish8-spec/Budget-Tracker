@@ -1,3 +1,7 @@
+import { stageStatement } from '../services/csvImport.js';
+import { atomic } from './atomic.js';
+import { transactionPaise, exactRupees } from '../domain/money.ts';
+import { restoreBackup } from './restore.js';
 import { getDb, persist } from './sqlite';
 import { newId } from '../utils/id';
 import { logError } from '../services/errorLog';
@@ -30,20 +34,25 @@ export async function listTransactions() {
   // back to when it was recorded, so backdated or re-imported entries land in
   // the right place rather than jumping to the top.
   const res = await db.query(`SELECT * FROM transactions ORDER BY COALESCE(occurred_at, sms_date, created_at) DESC`);
-  return (res.values ?? []).map((t) => ({ ...t, cat: t.category_id }));
+  return (res.values ?? []).map((t) => ({
+    ...t, cat: t.category_id,
+    // An older bundle may have edited only amount after the migration.
+    amount_paise: transactionPaise(t.amount),
+  }));
 }
 
 async function insertTransactionRow(db, txn) {
   const id = txn.id || newId('txn');
   await db.run(
-    `INSERT INTO transactions (id, merchant, account, date, amount, category_id, type, source, created_at, note, sms_address, sms_date, method, occurred_at, warranty_months, business, gst_rate)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO transactions (id, merchant, account, date, amount, amount_paise, category_id, type, source, created_at, note, sms_address, sms_date, method, occurred_at, warranty_months, business, gst_rate)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       id,
       txn.merchant,
       txn.account ?? null,
       txn.date,
-      Math.round(Math.abs(txn.amount)),
+      Math.abs(txn.amount),
+      transactionPaise(Math.abs(txn.amount)),
       txn.cat ?? null,
       txn.type === 'income' ? 'income' : 'expense',
       txn.source ?? 'manual',
@@ -106,7 +115,7 @@ export async function setTransactionNote(id, note) {
 // `source` is deliberately not editable — it records where the row came from.
 const EDITABLE_TXN_FIELDS = {
   merchant: (v) => String(v),
-  amount: (v) => Math.round(Math.abs(Number(v) || 0)),
+  amount: (v) => Math.abs(v),
   type: (v) => (v === 'income' ? 'income' : 'expense'),
   method: (v) => (v == null ? null : String(v)),
   business: (v) => (v ? 1 : 0),
@@ -123,6 +132,10 @@ export async function updateTransaction(id, patch) {
   const values = [];
   for (const [key, coerce] of Object.entries(EDITABLE_TXN_FIELDS)) {
     if (patch[key] === undefined) continue;
+    if (key === 'amount') {
+      sets.push('amount_paise = ?');
+      values.push(transactionPaise(coerce(patch[key])));
+    }
     sets.push(`${key} = ?`);
     values.push(coerce(patch[key]));
   }
@@ -142,13 +155,44 @@ export async function deleteTransaction(id) {
 }
 
 export async function addTransactions(txns, onProgress) {
-  const db = await getDb();
-  let done = 0;
-  for (const t of txns) {
-    await insertTransactionRow(db, t);
-    done += 1;
-    onProgress?.(done, txns.length);
-  }
+  await atomic(await getDb(), async db => {
+    const statement = txns.filter(t => t.source === 'csv');
+    if (statement.length) {
+      const result = await db.query('SELECT id, occurred_at, sms_date, created_at, type, amount FROM transactions');
+      const current = result.values ?? [];
+      const refreshed = stageStatement(statement, current);
+      if (refreshed.some((row, i) => row.reviewedMatches !== statement[i].reviewedMatches)) {
+        throw Object.assign(new Error('Statement matches changed'), { code: 'CSV_CHANGED', current });
+      }
+    }
+    let done = 0;
+    for (const t of txns) {
+      await insertTransactionRow(db, t);
+      onProgress?.(++done, txns.length);
+    }
+  });
+  await persist();
+}
+
+// Read the original inside the write transaction. A stale double tap cannot
+// split the same posted amount twice. Odd paise stay with the original.
+export async function splitPostedTransaction(id, expectedPaise) {
+  await atomic(await getDb(), async db => {
+    const result = await db.query('SELECT * FROM transactions WHERE id = ?', [id]);
+    const original = result.values?.[0];
+    if (!original || transactionPaise(original.amount) !== expectedPaise || expectedPaise < 2) {
+      throw new Error('Transaction changed. Refresh before splitting.');
+    }
+    const half = Math.floor(expectedPaise / 2);
+    const rest = expectedPaise - half;
+    await insertTransactionRow(db, {
+      ...original, merchant: original.merchant + ' (Split)', id: undefined,
+      amount: half / 100, cat: original.category_id, source: 'manual',
+      note: 'Split from original transaction',
+      occurredAt: original.occurred_at ?? original.sms_date ?? original.created_at,
+    });
+    await db.run('UPDATE transactions SET amount = ?, amount_paise = ? WHERE id = ?', [rest / 100, rest, id]);
+  });
   await persist();
 }
 
@@ -181,7 +225,7 @@ export async function upsertBudget(categoryId, monthlyLimit, { period = 'month',
        period = excluded.period,
        starts_at = excluded.starts_at,
        ends_at = excluded.ends_at`,
-    [categoryId, Math.round(monthlyLimit), period, startsAt, endsAt],
+    [categoryId, exactRupees(monthlyLimit), period, startsAt, endsAt],
   );
   await persist();
 }
@@ -213,7 +257,7 @@ export async function setSetting(key, value) {
 // can never lock the user out on a device whose biometrics aren't set up.
 export async function listSettingsForBackup() {
   const db = await getDb();
-  const res = await db.query(`SELECT key, value FROM settings WHERE key != 'appLock'`);
+  const res = await db.query(`SELECT key, value FROM settings WHERE key NOT GLOB 'local.*' AND key NOT IN ('appLock', 'rcsCaptureEnabled', 'clipboardCaptureEnabled')`);
   return res.values ?? [];
 }
 
@@ -230,7 +274,7 @@ export async function addReminder({ label, amount, dueDay, kind = null, cadence 
   const id = newId('rem');
   await db.run(
     `INSERT INTO reminders (id, label, amount, due_day, paid_for, created_at, kind, cadence, term_count, start_at) VALUES (?,?,?,?,NULL,?,?,?,?,?)`,
-    [id, label, Math.round(amount), dueDay, Date.now(), kind, cadence, termCount ? Math.round(termCount) : null, startAt ? Math.round(startAt) : null],
+    [id, label, exactRupees(amount), dueDay, Date.now(), kind, cadence, termCount ? Math.round(termCount) : null, startAt ? Math.round(startAt) : null],
   );
   await persist();
   return id;
@@ -241,7 +285,7 @@ export async function addReminder({ label, amount, dueDay, kind = null, cadence 
 export async function updateReminder(id, patch) {
   const cols = {
     label: (v) => String(v),
-    amount: (v) => Math.round(v),
+    amount: exactRupees,
     dueDay: (v) => Math.round(v),
     kind: (v) => (v == null ? null : String(v)),
     cadence: (v) => (v == null ? null : String(v)),
@@ -288,7 +332,7 @@ export async function addGoal({ label, targetAmount, targetDate = null }) {
   const id = newId('goal');
   await db.run(
     `INSERT INTO goals (id, label, target_amount, saved_amount, created_at, target_date) VALUES (?,?,?,0,?,?)`,
-    [id, label, Math.round(targetAmount), Date.now(), targetDate ? Math.round(targetDate) : null],
+    [id, label, exactRupees(targetAmount), Date.now(), targetDate ? Math.round(targetDate) : null],
   );
   await persist();
   return id;
@@ -296,7 +340,7 @@ export async function addGoal({ label, targetAmount, targetDate = null }) {
 
 export async function addToGoal(id, amount) {
   const db = await getDb();
-  await db.run(`UPDATE goals SET saved_amount = saved_amount + ? WHERE id = ?`, [Math.round(amount), id]);
+  await db.run(`UPDATE goals SET saved_amount = (CAST(ROUND(saved_amount * 100) AS INTEGER) + ?) / 100.0 WHERE id = ?`, [transactionPaise(amount), id]);
   await persist();
 }
 
@@ -311,11 +355,11 @@ export async function updateGoal(id, { label, targetAmount, savedAmount, targetD
   }
   if (targetAmount !== undefined) {
     sets.push('target_amount = ?');
-    values.push(Math.round(targetAmount));
+    values.push(exactRupees(targetAmount));
   }
   if (savedAmount !== undefined) {
     sets.push('saved_amount = ?');
-    values.push(Math.max(0, Math.round(savedAmount)));
+    values.push(Math.max(0, exactRupees(savedAmount)));
   }
   // Passing null clears the deadline; a number sets it.
   if (targetDate !== undefined) {
@@ -347,7 +391,7 @@ export async function addNetWorthItem({ kind, label, amount, category = null, qu
   const id = newId('nw');
   await db.run(
     `INSERT INTO net_worth_items (id, kind, label, amount, created_at, category, quantity, unit) VALUES (?,?,?,?,?,?,?,?)`,
-    [id, kind, label, Math.round(amount), Date.now(), category, quantity == null || quantity === '' ? null : Number(quantity), unit],
+    [id, kind, label, exactRupees(amount), Date.now(), category, quantity == null || quantity === '' ? null : Number(quantity), unit],
   );
   await persist();
   return id;
@@ -370,7 +414,7 @@ export async function listWarranties() {
 const WARRANTY_FIELDS = {
   product: (v) => String(v),
   brand: (v) => (v == null || v === '' ? null : String(v)),
-  amount: (v) => (v == null || v === '' ? null : Math.round(Number(v))),
+  amount: (v) => (v == null || v === '' ? null : exactRupees(v)),
   purchaseAt: (v) => Math.round(Number(v)),
   warrantyMonths: (v) => Math.round(Number(v)),
   extendedMonths: (v) => (v == null || v === '' ? null : Math.round(Number(v))),
@@ -478,7 +522,7 @@ export async function addWarrantyClaim({ warrantyId, raisedAt, kind, issue, stat
   await db.run(
     `INSERT INTO warranty_claims (id, warranty_id, raised_at, kind, issue, status, cost, note, created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
     [id, warrantyId, Math.round(raisedAt || Date.now()), kind || 'claim', String(issue), status || 'open',
-     cost == null || cost === '' ? null : Math.round(Number(cost)), note || null, Date.now()],
+     cost == null || cost === '' ? null : exactRupees(cost), note || null, Date.now()],
   );
   await persist();
   return id;
@@ -492,7 +536,7 @@ export async function updateWarrantyClaim(id, patch) {
     if (patch[key] !== undefined) {
       sets.push(`${col} = ?`);
       const v = patch[key];
-      values.push(key === 'cost' || key === 'raisedAt' ? (v == null || v === '' ? null : Math.round(Number(v))) : v == null ? null : String(v));
+      values.push(key === 'cost' ? (v == null || v === '' ? null : exactRupees(v)) : key === 'raisedAt' ? (v == null || v === '' ? null : Math.round(Number(v))) : v == null ? null : String(v));
     }
   }
   if (!sets.length) return;
@@ -518,7 +562,7 @@ export async function listEnvelopes() {
 // One row per category per month. Assigning again just overwrites the amount.
 export async function setEnvelope(categoryId, periodKey, assigned) {
   const db = await getDb();
-  const amt = Math.max(0, Math.round(Number(assigned) || 0));
+  const amt = exactRupees(assigned);
   await db.run(
     `INSERT INTO envelopes (id, category_id, period_key, assigned, created_at) VALUES (?,?,?,?,?)
      ON CONFLICT(category_id, period_key) DO UPDATE SET assigned = excluded.assigned`,
@@ -686,7 +730,7 @@ export async function addEventBudget({ label, startsAt, endsAt, budgetAmount, ca
   const id = newId('evt');
   await db.run(
     `INSERT INTO event_budgets (id, label, starts_at, ends_at, budget_amount, category_id, created_at) VALUES (?,?,?,?,?,?,?)`,
-    [id, label, Math.round(startsAt), Math.round(endsAt), Math.round(budgetAmount), categoryId, Date.now()],
+    [id, label, Math.round(startsAt), Math.round(endsAt), exactRupees(budgetAmount), categoryId, Date.now()],
   );
   await persist();
   return id;
@@ -696,7 +740,7 @@ const EVENT_BUDGET_FIELDS = {
   label: (v) => String(v),
   startsAt: (v) => Math.round(v),
   endsAt: (v) => Math.round(v),
-  budgetAmount: (v) => Math.round(v),
+  budgetAmount: exactRupees,
   categoryId: (v) => (v == null ? null : String(v)),
 };
 const EVENT_BUDGET_COLS = { label: 'label', startsAt: 'starts_at', endsAt: 'ends_at', budgetAmount: 'budget_amount', categoryId: 'category_id' };
@@ -749,158 +793,75 @@ export async function deleteCsvProfile(name) {
 // Idempotent: uses each row's original id with INSERT OR REPLACE, so restoring
 // merges into whatever is already there (re-running a restore won't duplicate).
 // This is the real recovery path after a reinstall wipes the local database.
-export async function importBackup(data) {
+export async function importBackup(data, signal) {
   const db = await getDb();
-  const counts = { categories: 0, transactions: 0, budgets: 0, reminders: 0, goals: 0, netWorthItems: 0, eventBudgets: 0, csvProfiles: 0, warranties: 0, warrantyClaims: 0, envelopes: 0, merchantRules: 0 };
-  // Kept so the document loop can report a representative cause once at the
-  // end rather than logging an entry per failed row.
-  let lastDocumentError = null;
-
-  for (const c of data.categories ?? []) {
-    await db.run(
-      `INSERT OR REPLACE INTO categories (id, label, mono, color, is_builtin, sort_order) VALUES (?,?,?,?,?,?)`,
-      [c.id, c.label, c.mono, c.color, c.is_builtin ?? 0, c.sort_order ?? 999],
-    );
-    counts.categories++;
-  }
-  for (const t of data.transactions ?? []) {
-    await db.run(
-      `INSERT OR REPLACE INTO transactions (id, merchant, account, date, amount, category_id, type, source, created_at, note, sms_address, sms_date, method, occurred_at, warranty_months, business, gst_rate)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [t.id, t.merchant, t.account ?? null, t.date, Math.round(Math.abs(t.amount)), t.category_id ?? t.cat ?? null, t.type === 'income' ? 'income' : 'expense', t.source ?? 'manual', t.created_at ?? Date.now(), t.note ?? null, t.sms_address ?? null, t.sms_date ?? null, t.method ?? null, t.occurred_at ?? null, t.warranty_months ?? null, t.business ?? 0, t.gst_rate ?? null],
-    );
-    counts.transactions++;
-  }
-  for (const b of data.budgets ?? []) {
-    // Backup rows come from listBudgets()'s mapped shape (cat/limit/period/
-    // startsAt/endsAt), not raw column names — accept both so an older backup
-    // (raw columns) still restores.
-    await db.run(
-      `INSERT OR REPLACE INTO budgets (category_id, monthly_limit, period, starts_at, ends_at) VALUES (?,?,?,?,?)`,
-      [
-        b.category_id ?? b.cat ?? null,
-        Math.round(b.monthly_limit ?? b.limit),
-        b.period ?? null,
-        b.starts_at ?? b.startsAt ?? null,
-        b.ends_at ?? b.endsAt ?? null,
-      ],
-    );
-    counts.budgets++;
-  }
-  for (const r of data.reminders ?? []) {
-    await db.run(
-      `INSERT OR REPLACE INTO reminders (id, label, amount, due_day, paid_for, created_at, kind, cadence, term_count, start_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      [r.id, r.label, Math.round(r.amount), r.due_day, r.paid_for ?? null, r.created_at ?? Date.now(), r.kind ?? null, r.cadence ?? null, r.term_count ?? null, r.start_at ?? null],
-    );
-    counts.reminders++;
-  }
-  for (const g of data.goals ?? []) {
-    await db.run(
-      `INSERT OR REPLACE INTO goals (id, label, target_amount, saved_amount, created_at, target_date) VALUES (?,?,?,?,?,?)`,
-      [g.id, g.label, Math.round(g.target_amount), Math.round(g.saved_amount ?? 0), g.created_at ?? Date.now(), g.target_date ?? null],
-    );
-    counts.goals++;
-  }
-  for (const n of data.netWorthItems ?? []) {
-    await db.run(
-      `INSERT OR REPLACE INTO net_worth_items (id, kind, label, amount, created_at, category, quantity, unit) VALUES (?,?,?,?,?,?,?,?)`,
-      [n.id, n.kind, n.label, Math.round(n.amount), n.created_at ?? Date.now(), n.category ?? null, n.quantity ?? null, n.unit ?? null],
-    );
-    counts.netWorthItems++;
-  }
-  for (const w of data.warranties ?? []) {
-    if (!w.id || !w.product) continue;
-    await db.run(
-      `INSERT OR REPLACE INTO warranties (id, product, brand, amount, purchase_at, warranty_months, extended_months, store, serial, photo, txn_id, reminder_id, note, created_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [w.id, w.product, w.brand ?? null, w.amount ?? null, w.purchase_at ?? Date.now(), w.warranty_months ?? 0, w.extended_months ?? null, w.store ?? null, w.serial ?? null, w.photo ?? null, w.txn_id ?? null, w.reminder_id ?? null, w.note ?? null, w.created_at ?? Date.now()],
-    );
-    counts.warranties++;
-  }
-  for (const c of data.warrantyClaims ?? []) {
-    if (!c.id || !c.warranty_id) continue;
-    await db.run(
-      `INSERT OR REPLACE INTO warranty_claims (id, warranty_id, raised_at, kind, issue, status, cost, note, created_at) VALUES (?,?,?,?,?,?,?,?,?)`,
-      [c.id, c.warranty_id, c.raised_at ?? Date.now(), c.kind ?? 'claim', c.issue ?? '', c.status ?? 'open', c.cost ?? null, c.note ?? null, c.created_at ?? Date.now()],
-    );
-    counts.warrantyClaims++;
-  }
-  for (const e of data.envelopes ?? []) {
-    if (!e.category_id || !e.period_key) continue;
-    await db.run(
-      `INSERT OR REPLACE INTO envelopes (id, category_id, period_key, assigned, created_at) VALUES (?,?,?,?,?)`,
-      [e.id ?? newId('env'), e.category_id, e.period_key, Math.round(e.assigned ?? 0), e.created_at ?? Date.now()],
-    );
-    counts.envelopes++;
-  }
-  for (const m of data.merchantRules ?? []) {
-    if (!m.signature || !m.category_id) continue;
-    await db.run(
-      `INSERT OR REPLACE INTO merchant_rules (signature, category_id) VALUES (?,?)`,
-      [m.signature, m.category_id],
-    );
-    counts.merchantRules++;
-  }
-  for (const e of data.eventBudgets ?? []) {
-    await db.run(
-      `INSERT OR REPLACE INTO event_budgets (id, label, starts_at, ends_at, budget_amount, category_id, created_at) VALUES (?,?,?,?,?,?,?)`,
-      [e.id, e.label, Math.round(e.starts_at), Math.round(e.ends_at), Math.round(e.budget_amount), e.category_id ?? null, e.created_at ?? Date.now()],
-    );
-    counts.eventBudgets++;
-  }
-  for (const p of data.csvProfiles ?? []) {
-    if (!p.name || !p.mapping) continue;
-    const mapping = typeof p.mapping === 'string' ? p.mapping : JSON.stringify(p.mapping);
-    await db.run(
-      `INSERT OR REPLACE INTO csv_bank_profiles (name, mapping, created_at) VALUES (?,?,?)`,
-      [p.name, mapping, p.created_at ?? Date.now()],
-    );
-    counts.csvProfiles++;
-  }
-  // Note: sms_log is intentionally NOT restored. It could be hundreds of rows
-  // (which made restore freeze), and de-dup no longer depends on it — the SMS
-  // import guard skips any message whose time+amount+direction already exists.
-  for (const s of data.smsIgnores ?? []) {
-    const sig = s.signature ?? s;
-    if (!sig) continue;
-    await db.run(`INSERT OR IGNORE INTO sms_ignores (signature, created_at) VALUES (?,?)`, [sig, Date.now()]);
-  }
-  // Documents last: they are by far the largest rows, and a restore that
-  // dropped every transaction because one photo failed would be the worst
-  // possible trade. Each is isolated so a bad one costs only itself.
-  counts.documents = 0;
-  counts.documentsSkipped = 0;
-  for (const d of data.warrantyDocuments ?? []) {
-    if (!d.id || !d.data) continue;
-    try {
-      await db.run(
-      `INSERT OR REPLACE INTO warranty_documents (id, warranty_id, name, mime, data, created_at) VALUES (?,?,?,?,?,?)`,
-      [d.id, d.warranty_id, d.name ?? 'Document', d.mime ?? 'image/jpeg', d.data, d.created_at ?? Date.now()],
-      );
-      counts.documents++;
-    } catch (err) {
-      // A dropped document is a bill or warranty card the user can't get back.
-      // Isolating the failure is right; hiding it is not — this count is now
-      // reported by every restore path, and the failure is logged so there is a
-      // record of WHY beyond a number. No document content is logged.
-      counts.documentsSkipped++;
-      lastDocumentError = err;
-    }
-  }
-  if (counts.documentsSkipped > 0) {
-    logError('importBackup.documents', lastDocumentError || new Error('Document could not be restored'), `${counts.documentsSkipped} of ${counts.documentsSkipped + counts.documents} skipped`);
-  }
-
-  // Restore settings (salary day, currency, theme, and crucially smsLastRead —
-  // the scan high-water mark). appLock is intentionally excluded on export.
-  for (const kv of data.settings ?? []) {
-    if (!kv.key) continue;
-    await db.run(
-      `INSERT INTO settings (key, value) VALUES (?,?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      [kv.key, String(kv.value ?? '')],
-    );
-  }
+  const counts = await restoreBackup(db, data, logError, signal);
   await persist();
   return counts;
+}
+
+// Local inbox entries never contain raw notifications or SMS bodies.
+export async function reviewRows(prefix) {
+  const db = await getDb();
+  return (await db.query('SELECT key, value FROM settings WHERE key GLOB ?', [prefix+'*'])).values
+    .map(r => ({key:r.key, ...JSON.parse(r.value)}));
+}
+
+export async function enqueueReview(items) {
+  await atomic(await getDb(), async db => {
+    for (const t of items) {
+      const {id,merchant,amount,type,source,account,cat,reason} = t;
+      const occurredAt = t.occurredAt ?? t.postedAt ?? t.smsDate;
+      const item = {id,merchant,amount,type,source,account,cat,reason,occurredAt};
+      await db.run('INSERT OR IGNORE INTO settings(key,value) VALUES (?,?)',
+        ['local.review.'+id, JSON.stringify(item)]);
+    }
+  });
+  await persist();
+}
+
+export async function decideReview(item, action, link) {
+  const key = 'local.review.'+item.id;
+  await atomic(await getDb(), async db => {
+    const old = (await db.query('SELECT value FROM settings WHERE key=?',[key])).values[0];
+    if (!old) throw Error('Refresh inbox');
+    const entry = JSON.parse(old.value);
+    if (action==='undo') {
+      if (!entry.action) throw Error('Already undone');
+      if (entry.action==='post') {
+        const row = (await db.query('SELECT * FROM transactions WHERE id=?',[entry.link])).values[0];
+        if (!row || JSON.stringify(row)!==entry.snapshot) throw Error('Transaction changed. Review Activity.');
+        await db.run('DELETE FROM transactions WHERE id=?',[entry.link]);
+      }
+      delete entry.action;
+      delete entry.snapshot;
+      delete entry.link;
+    } else {
+      if (entry.action || !['post','merge','ignore'].includes(action)) throw Error('Review already handled');
+      entry.action=action;
+      if (action!=='ignore') {
+        if (!item.merchant.trim() || !transactionPaise(item.amount)) throw Error('Check merchant and amount');
+        entry.amount=item.amount;
+        entry.merchant=item.merchant.trim();
+        if (action==='post') {
+          entry.link=newId('txn');
+          await insertTransactionRow(db,{...entry,id:entry.link,date:new Date(entry.occurredAt).toLocaleDateString('en-IN'),
+            smsDate:entry.source==='sms'?entry.occurredAt:null});
+          entry.snapshot=JSON.stringify((await db.query('SELECT * FROM transactions WHERE id=?',[entry.link])).values[0]);
+        } else {
+          const row=(await db.query('SELECT amount,type FROM transactions WHERE id=?',[link])).values[0];
+          if (!row || row.type!==entry.type || row.amount!==entry.amount) throw Error('Payment changed');
+          entry.link=link;
+        }
+      }
+    }
+    await db.run('UPDATE settings SET value=? WHERE key=?',[JSON.stringify(entry),key]);
+  });
+  await persist();
+}
+
+export async function removeReviewKey(key) {
+  if (!key.startsWith('emi.payment.') && !key.startsWith('local.')) throw Error('Invalid record');
+  await (await getDb()).run('DELETE FROM settings WHERE key=?',[key]);
+  await persist();
 }

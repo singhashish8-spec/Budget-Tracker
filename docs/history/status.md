@@ -2,9 +2,68 @@
 
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
+## Current work · 17 December 2026
 
-Last updated: **2026-08-31**, Session 14 (full codebase audit, then fixing
-every one of the 36 findings it turned up).
+[Session 31](sessions/2026-12-17-session-31.md) · Original 1.7.2 web source ready for automatic publication from main. Verify workflow and public feed after push.
+
+[Session 30](sessions/2026-12-17-session-30.md) · Budget-Tracker missing from GitHub installation selection. Original OTA publication pending repository access.
+
+[Session 29](sessions/2026-12-17-session-29.md) · Confirmed live 1.7.1 and automatic OTA after PR 63. GitHub integration write still denied. No new publish.
+
+[Session 28](sessions/2026-12-17-session-28.md) · Original app OTA 1.7.2 prepared. GitHub integration denied writes. Confirm the live latest.json before treating as published. No new Android installation required for the web features.
+
+[Session 27](sessions/2026-12-17-session-27.md) · Local branch work/qa-tools-27. Inbox, EMI history, payday and order review added. 116 tests and mobile web smoke pass. Native QA feed pending Android build and device validation. Replaces earlier Windows kit.
+
+[Session 26](sessions/2026-12-17-session-26.md) · Local CSV corrections, 110 tests passed. Kit 735038d predates these changes. No push run found for that commit.
+
+[Session 25](sessions/2026-12-17-session-25.md) · QA upload authorised but blocked by GitHub integration permissions. Windows Git bundle prepared. No hosted artifact yet.
+
+[Session 24](sessions/2026-12-17-session-24.md) · Local QA branch work/budget-android-qa adds an isolated debug package and CI artifact. 108 tests passed. Hosted run and device checks pending.
+
+
+[Session 23](sessions/2026-12-17-session-23.md) · Local candidate web 1.7.2, Android 1.5 (8), schema 14, backup v4. No release. Baseline 6229dae remains published. See [foundation review](../roadmap/foundation-review.md) for the 20 areas, owner and next evidence. Local checkpoint branch `work/budget-foundation-23`.
+
+108 tests pass in both India time and UTC. Verified mobile browser manual entry, replay of synthetic protected JSON and ZIP in SQLite, package digest and Android sync. New financial and shopping modules are isolated tests and source, with no live integration. Capture is opt-in for new users. Subscriptions remain deferred.
+
+Next gate is Android build and two-device testing. This environment lacks an SDK and Gradle distribution access. Run the quality workflow in an Android-capable environment, verify the signed upgrade separately and keep legacy OTA untouched. Collect redacted shopping samples only with consent. No merchant data or pilot outcomes are assumed.
+
+## Earlier checkpoints
+
+Current work · [Session 22](sessions/2026-12-16-session-22.md) · Lock, native capture consent, log filtering and OTA checksum changes local. 93 automated tests passed. Requires a new APK and device checks before release.
+
+## Prior work
+
+Current work · [Session 21](sessions/2026-12-16-session-21.md) · Verified automatic snapshot fallback and SQLite rollback locally. 90 tests passed. Source Android rules checked. Native upgrade, cloud recovery and physical transfer unverified.
+
+## Previous session
+
+Current work · [Session 20](sessions/2026-12-16-session-20.md) · Budget, envelope and goal precision verified locally. 86 tests pass. Automatic recovery and Android verification pending.
+
+## Previous session
+
+Current work · [Session 19](sessions/2026-12-16-session-19.md) · Local schema 14 and JSON v4 transaction precision, transactional restore and safer startup. 84 tests passed. Published baseline unchanged. Android recovery and compatibility checks pending.
+
+## Earlier work
+
+Current work · [Session 18](sessions/2026-12-16-session-18.md) · Rollover cutoff removed and EMI display corrected locally. 77 tests passed. FIN-03 remains open pending recovery and migration tests. Subscriptions deferred.
+
+## Previous scope
+
+
+Current scope · [Session 17](sessions/2026-12-16-session-17.md) · Subscriptions deferred. Next address the rollover cutoff, EMI accuracy and decimal precision.
+
+Last updated 16 December 2026 · [Session 16](sessions/2026-12-16-session-16.md) · FIN-01 duplicate allocation corrected locally. 70 tests passed. Android verification and historical cutoff remain open.
+
+## Previous planning handoff
+
+
+Last updated 16 December 2026 · [Session 15](sessions/2026-12-16-session-15.md)
+
+**Current work** — Web 1.7.1, Android 1.4 (7), schema 13 remain the baseline. [Master plan](../roadmap/product-roadmap.md) now starts with a 20-area foundation review. [Shopping review](../roadmap/shopping.md) is proposed only. Follow the [mandatory history workflow](README.md) for every step. Local history check and GitHub workflow added. Remote enforcement unverified.
+
+**Next** — Reproduce FIN-01 through FIN-03 and REM-01, trace decimal accuracy across imports and restore, and assess merchant samples and consent. No application changes or new on-device verification this session.
+
+## Previous engineering baseline · Session 14
 
 Web bundle is **1.7.1** (not yet re-bumped for this session's fixes — see
 "still pending" below); native APK is **versionCode 7 / versionName 1.4**,
@@ -15,7 +74,7 @@ warranty tracking, net worth with holdings, goals, nine visual "skins," and
 JSON/ZIP backup. No AI/cloud parsing (removed in 1.1.9 — see
 `roadmap/decisions.md`).
 
-## Right now, in one paragraph
+### Previous implementation summary
 
 The app was scaffolded 2026-07-14 as a Vite+React+Capacitor MVP and built
 out through direct pushes to `main` for its first ~9 versions before a
@@ -103,4 +162,12 @@ working on a real device" as different claims — the PR history itself does.
 | 11 | 2026-08-02/03 | `sessions/2026-08-02-session-11.md` — Scroll fixes, SMS engine rewrite, parser-feedback export (PRs #59–62) |
 | 12 | 2026-08-15 | `sessions/2026-08-15-session-12.md` — Documentation restructure |
 | 13 | 2026-08-15 | `sessions/2026-08-15-session-13.md` — Closing every loose end from Session 12 |
-| 14 | 2026-08-31 | `sessions/2026-08-31-session-14.md` — Full 36-item codebase audit, then fixing every finding (this session) |
+| 14 | 2026-08-31 | `sessions/2026-08-31-session-14.md` — Full 36-item codebase audit, then fixing every finding |
+| 15 | 2026-12-15/16 | [Foundation, shopping and mandatory history](sessions/2026-12-16-session-15.md) |
+| 16 | 2026-12-16 | [Envelope regression](sessions/2026-12-16-session-16.md) |
+| 17 | 2026-12-16 | [Subscription deferral](sessions/2026-12-16-session-17.md) |
+| 18 | 2026-12-16 | [Rollover, EMI and decimal audit](sessions/2026-12-16-session-18.md) |
+| 19 | 2026-12-16 | [Transaction precision and SQLite recovery](sessions/2026-12-16-session-19.md) |
+| 20 | 2026-12-16 | [Budget and savings precision](sessions/2026-12-16-session-20.md) |
+| 21 | 2026-12-16 | [Automatic recovery and upgrade safeguards](sessions/2026-12-16-session-21.md) |
+| 22 | 2026-12-16 | [Privacy and update integrity](sessions/2026-12-16-session-22.md) |

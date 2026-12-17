@@ -1,5 +1,5 @@
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 
 // The haptic tied to `tone` already tells your hand whether something
 // succeeded or failed (see showToast in AppContext.jsx); the pill itself used

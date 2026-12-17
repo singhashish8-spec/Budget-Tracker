@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
-import { MIGRATIONS, LATEST_SCHEMA_VERSION, BUILTIN_CATEGORIES } from './schema';
+import { pendingMigrations, MIGRATIONS, LATEST_SCHEMA_VERSION, BUILTIN_CATEGORIES } from './schema';
 
 // Financial transaction history lives here. On native this is a real SQLite
 // file; in the browser (dev / `npm run dev`) it's backed by jeep-sqlite +
@@ -14,8 +14,8 @@ import { MIGRATIONS, LATEST_SCHEMA_VERSION, BUILTIN_CATEGORIES } from './schema'
 // Android sandboxes the app's private storage, and the ONLY thing ever copied
 // off the device is the JSON auto-backup (never the raw database file). When an
 // old encrypted database from a previous build is still on disk, opening it
-// plaintext fails; the app then rebuilds a clean database and silently restores
-// the latest auto-backup (see AppContext bootstrap).
+// plaintext fails. Recovery now requires an explicit reset before offering
+// the latest available auto-backup.
 
 const DB_NAME = 'budget_tracker';
 const sqlite = new SQLiteConnection(CapacitorSQLite);
@@ -97,16 +97,7 @@ async function runMigrations(db) {
   // Guard every migration up front — never partially apply then fail.
   MIGRATIONS.forEach(assertNonDestructive);
 
-  let current = 0;
-  try {
-    const res = await db.query(`SELECT value FROM schema_meta WHERE key = 'schema_version'`);
-    const row = res?.values?.[0];
-    if (row) current = Number(row.value);
-  } catch {
-    // schema_meta doesn't exist yet on a brand new database — current stays 0
-  }
-
-  const pending = MIGRATIONS.filter((m) => m.version > current);
+  const pending = await pendingMigrations(db);
   if (!pending.length) return;
 
   // The whole batch runs as one transaction. Without this, a process killed
@@ -131,7 +122,7 @@ async function runMigrations(db) {
       [String(LATEST_SCHEMA_VERSION)],
       false,
     );
-    if (current === 0) await seedCategories(db);
+    if (pending[0].version === 1) await seedCategories(db);
     await db.commitTransaction();
   } catch (err) {
     try { await db.rollbackTransaction(); } catch { /* connection may already be dead — best effort */ }
@@ -156,8 +147,7 @@ async function openDb() {
   // Always open the database in plaintext ('no-encryption'). If a database
   // file left over from a previous, ENCRYPTED build is still on disk, this
   // open() will reject (SQLCipher header isn't valid plaintext SQLite). We let
-  // that error propagate: the app's bootstrap catches it and recovers by
-  // rebuilding the database from the JSON auto-backup.
+  // that error propagate: bootstrap offers retry and a user-confirmed reset.
   const isConn = (await sqlite.isConnection(DB_NAME, false)).result;
   const db = isConn
     ? await sqlite.retrieveConnection(DB_NAME, false)

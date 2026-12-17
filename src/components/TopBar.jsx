@@ -1,5 +1,5 @@
 import { colors } from '../theme/tokens';
-import { useApp } from '../state/AppContext';
+import { useApp } from '../state/useApp';
 import * as haptics from '../services/haptics';
 
 // Only the menu button floats over the screens now. The camera shortcut that

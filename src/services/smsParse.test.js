@@ -198,9 +198,10 @@ test('never picks the balance as the amount', () => {
   assert.equal(extractAmount('Available limit Rs.48,701. Rs.1,299 spent'), 1299);
 });
 
-test('parses paise-bearing amounts to whole rupees', () => {
-  assert.equal(extractAmount('Rs.1,234.56 debited'), 1235);
-  assert.equal(extractAmount('INR 99.49 debited'), 99);
+test('preserves paise in extracted and posted SMS amounts', () => {
+  assert.equal(extractAmount('Rs.1,234.56 debited'), 1234.56);
+  assert.equal(extractAmount('INR 99.49 debited'), 99.49);
+  assert.equal(parseSms('Rs.123.45 debited from A/c XX1234 via UPI to SHOP').amount, 123.45);
 });
 
 // ── Guards on the supporting helpers ───────────────────────────────────────

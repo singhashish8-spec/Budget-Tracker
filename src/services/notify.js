@@ -98,11 +98,7 @@ function buildWarrantyNotifications(warranties, now) {
 function buildBillNotifications(reminders, now) {
   const out = [];
   for (const r of reminders || []) {
-    // A termed EMI or fixed-run bill that's already fully paid off has
-    // nothing left to remind about. billRow's own paid/remaining math (the
-    // same figure the Reminders screen shows as "0 left") is the source of
-    // truth for "finished" — this loop never checked it before, so a
-    // completed loan kept getting a new monthly alarm scheduled forever.
+    // Schedule exhaustion says nothing about actual payments.
     const row = billRow(r, now);
     if (row.hasProgress && row.remaining <= 0) continue;
 
