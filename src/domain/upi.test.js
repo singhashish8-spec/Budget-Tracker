@@ -33,3 +33,17 @@ test('past bank SMS and statement replay match references without guessing payer
   assert.equal(upiMatches({...t,type:'income'},rows).length,0);
   assert.throws(()=>upiCsv(head+line.replace('450.25','450.255')));
 });
+
+test('history supports reordered statement columns and rejects ambiguous or unsuccessful rows',()=>{
+  const head='Description,Date,Debit,Credit,Status,UTR\n';
+  const row='Market,2026-12-01,99.50,0.00,Completed,123456789012';
+  const [sent,received]=upiCsv(head+row+'\nRefund,2026-12-02,,30,Success,123456789013');
+  assert.equal(sent.amount,99.5);
+  assert.equal(sent.type,'expense');
+  assert.equal(received.type,'income');
+  assert.equal(received.ref,'123456789013');
+  assert.equal(upiCsv('Date,Merchant,Amount\n2026-12-01,Store,-10')[0].type,'expense');
+  for(const invalid of ['99,88',',','text,2','-12,','1.123,'])assert.throws(()=>upiCsv(head+row.replace('99.50,0.00',invalid)));
+  assert.throws(()=>upiCsv(head+row.replace('Completed','Pending')));
+  assert.throws(()=>upiCsv(head.replace('Status','Debit')+row));
+});

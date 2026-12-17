@@ -1,4 +1,4 @@
-import { paired, acknowledge, selectSources } from '../services/shell.js';
+import { paired, acknowledge, shellStatus } from '../services/shell.js';
 import { useEffect, useState } from 'react';
 import { useApp } from '../state/useApp';
 import { colors } from '../theme/tokens';
@@ -44,7 +44,7 @@ function Review({item,history,txns,save,skip,busy,editing}){
 }
 
 export default function UpiScreen(){
-  const {state,set,goBack,showToast,reloadData,toggleRcsCapture,checkCaptures}=useApp();
+  const {state,set,go,goBack,showToast,reloadData,toggleRcsCapture,checkCaptures}=useApp();
   const [history,load]=useState([]);
   const [apps,enable]=useState([]);
   const [rows,stage]=useState([]);
@@ -55,7 +55,7 @@ export default function UpiScreen(){
   const [limit,more]=useState(50);
   useEffect(()=>{
     let active=true;
-    Promise.all([repo.listSmsTextByTxn(),repo.reviewRows('upi.label.'),repo.getSetting('local.upiApps','[]')])
+    Promise.all([repo.listSmsTextByTxn(),repo.reviewRows('upi.label.'),paired()?shellStatus().then(h=>JSON.stringify(h.sources)):repo.getSetting('local.upiApps','[]')])
       .then(([texts,labels,prefs])=>{if(active){load(upiHistory(state.txns,texts,labels));enable(JSON.parse(prefs));}})
       .catch(()=>showToast('Could not read UPI history','error'));
     return ()=>{active=false;};
@@ -90,26 +90,22 @@ export default function UpiScreen(){
       <div style={{display:'flex',alignItems:'center',gap:14}}><button style={button} onClick={goBack}>Back</button><h2>UPI activity</h2></div>
       {state.privacy?<p>Turn off Hide balances to see payments.</p>:<>
         <small>Confirmed records on this device. Some apps and banks omit payment details. Unknown labels can be edited.</small>
-        <details style={card}><summary>Connect payment alerts</summary>
-          <p>Android notification access exposes all notifications. Only selected apps are checked for UPI payments here. Check new payments here before they count. Alerts refresh while this screen is open and on resume. {paired() ? 'Selected payment alerts are encrypted on this phone for review for up to 7 days (300 alerts). Google Messages payments go to Review inbox. Turning a source off deletes its queued alerts. Android may miss alerts.' : 'Unconfirmed alerts can be lost on restart. Revoke access in Android settings to stop background collection.'}</p>
-          <fieldset disabled={busy} style={{...grid,border:0}}>
-            {(paired()?[...upiApps,"Google Messages"]:upiApps).map(a=><label key={a}><input type="checkbox" checked={apps.includes(a)} onChange={()=>run(async()=>{
-              const next=apps.includes(a)?apps.filter(x=>x!==a):[...apps,a];
-              await repo.setSetting('local.upiApps',JSON.stringify(next));
-              if(paired() && state.rcsCaptureEnabled) {
-                try { await selectSources(next); }
-                catch(e){await repo.setSetting('local.upiApps',JSON.stringify(apps));throw e;}
-                if(!next.length) set({rcsCaptureEnabled:false});
-              }
-              enable(next);
-              set({captureQueue:state.captureQueue.filter(t=>!t.app||next.includes(t.app))});
-            })}/> {a}</label>)}
-            <button style={button} onClick={toggleRcsCapture}>{state.rcsCaptureEnabled?'Turn off bank and UPI alerts':'Enable bank and UPI alerts'}</button>
-            {state.rcsCaptureEnabled && <button style={button} onClick={()=>checkCaptures(true)}>Check new alerts</button>}
-          </fieldset>
-        </details>
+        {paired()?<>
+          <button style={button} onClick={()=>go('connections')}>Manage connected apps</button>
+          {!!apps.length&&<button style={button} onClick={()=>checkCaptures(true)}>Check new alerts</button>}
+        </>:<details style={card}><summary>Connect payment alerts</summary>
+          <p>Only selected payment apps appear here. Revoke notification access in Android settings to stop background collection.</p>
+          {upiApps.map(a=><label key={a}><input type="checkbox" disabled={busy} checked={apps.includes(a)} onChange={()=>run(async()=>{
+            const next=apps.includes(a)?apps.filter(x=>x!==a):[...apps,a];
+            await repo.setSetting('local.upiApps',JSON.stringify(next));
+            enable(next);
+            set({captureQueue:state.captureQueue.filter(t=>!t.app||next.includes(t.app))});
+          })}/> {a}</label>)}
+          <button style={button} onClick={toggleRcsCapture}>{state.rcsCaptureEnabled?'Turn off bank and UPI alerts':'Enable bank and UPI alerts'}</button>
+          {state.rcsCaptureEnabled&&<button style={button} onClick={()=>checkCaptures(true)}>Check new alerts</button>}
+        </details>}
         <details style={card}><summary>Import UPI history</summary>
-          <p>Choose a CSV of successful payments only. Use negative amounts for money sent and positive amounts for money received. App, bank and reference may be blank.</p>
+          <p>Choose a CSV of completed payments. Include Date, Merchant and either signed Amount (negative for spending) or separate Debit and Credit columns. App, Bank, Reference and Status are optional. Review each row before saving. No notification access needed.</p>
           <code>Date,Merchant,Amount,App,Bank,Reference<br/>2026-12-01,Store,-450,PhonePe,HDFC Bank,123456789012</code>
           <input aria-label="UPI statement" type="file" accept=".csv" disabled={busy||!!rows.length||!!edit} onChange={e=>{
             const file=e.target.files[0];e.target.value='';

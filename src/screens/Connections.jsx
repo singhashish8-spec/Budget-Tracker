@@ -1,0 +1,85 @@
+import {useEffect,useState,useRef} from 'react';
+import {useApp} from '../state/useApp';
+import {colors} from '../theme/tokens';
+import {shellStatus,selectSources,forgetSource} from '../services/shell.js';
+import {openNotificationSettings} from '../services/nativeTools.js';
+
+const stack={display:'grid',gridTemplateColumns:'minmax(0,1fr)',gap:12};
+const card={...stack,padding:16,borderRadius:18,background:colors.cardSurface};
+const action={minHeight:48,borderRadius:14,padding:10,fontWeight:600,color:colors.primary,border:'1px solid currentColor'};
+const time=n=>new Date(n).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
+
+export default function Connections(){
+  const {state,set,go,goBack}=useApp();
+  const latest=useRef(state);
+  latest.current=state;
+  const [info,update]=useState(null);
+  const [busy,block]=useState(false);
+  const [error,warn]=useState('');
+  async function refresh(){
+    const next=await shellStatus();
+    if(!next?.history)throw Error();
+    update(next);
+    set({rcsCaptureEnabled:next.sources.length>0,captureQueue:latest.current.captureQueue.filter(c=>!c.eventId||next.sources.includes(c.app))});
+    warn('');
+  }
+  const failure=()=>warn('Unable to verify settings. Refresh or turn off notification access in Android settings.');
+  useEffect(()=>{
+    let live=true;
+    const resume=()=>{if(live&&!document.hidden)refresh().catch(failure);};
+    resume();
+    window.addEventListener('focus',resume);
+    document.addEventListener('visibilitychange',resume);
+    return ()=>{live=false;window.removeEventListener('focus',resume);document.removeEventListener('visibilitychange',resume);};
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
+  async function change(task){
+    if(busy)return;
+    block(true);
+    try{await task();await refresh();}catch{failure();}finally{block(false);}
+  }
+  function toggle(name,on){
+    if(!on&&!window.confirm('Allow Budget Tracker to review payment notification text from '+name+' on this phone?')) return;
+    change(async()=>{
+      const current=await shellStatus();
+      if(!on&&(!current.granted||!current.installed.includes(name)))throw Error();
+      await selectSources(on?current.sources.filter(x=>x!==name):[...new Set([...current.sources,name])]);
+    });
+  }
+  return <div style={{flex:1,overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 76px) 16px 110px'}}>
+    <div style={stack}>
+      <button style={{...action,justifySelf:'start'}} onClick={goBack}>Back</button>
+      <h2>Connected apps</h2>
+      {error&&<p role="alert">{error}</p>}
+      <div style={card}>
+        <b>{info?.decided?'Notification access':'Choose your sources · off by default'}</b>
+        <span>Android can send notifications from all apps. Only the sources you allow below are checked for payments. No sign-in or access to private payment history.</span>
+        <span>Eligible titles and text are encrypted on this device for review for up to 7 days, with a 300-alert limit. Disconnecting pauses capture. Reconnecting can show retained alerts.</span>
+        {info&&<b>Android access {info.granted?'on':'off'} · Listener {info.connected?'connected':'disconnected'}</b>}
+        <button style={action} onClick={()=>openNotificationSettings().catch(failure)}>Manage Android access</button>
+        <small>To revoke system access, turn off Budget Tracker there. Granting access alone never selects an app.</small>
+        <button style={action} disabled={busy} onClick={()=>change(async()=>{})}>Refresh status</button>
+        {info&&<button style={action} disabled={busy} onClick={()=>change(async()=>{await selectSources([]);goBack();})}>
+          {info.sources.length?'Disconnect all':'Continue without capture'}</button>}
+      </div>
+      {info?.available.map(name=>{
+        const on=info.sources.includes(name);
+        return <section style={card} key={name}>
+          <b>{name} · {on?'Allowed':'Off'}</b>
+          <small>{info.installed.includes(name)?'Installed':'Not detected on this profile'} · {name==='Google Messages'?'Payment messages go to Review inbox. SMS inbox access is separate.':'Payment alerts go to UPI activity.'}</small>
+          <span>Last alert saved · {info.last[name]?time(info.last[name]):'None recorded'}</span>
+          <button style={action} disabled={busy||(!on&&(!info.granted||!info.installed.includes(name)))} onClick={()=>toggle(name,on)}>{on?'Disconnect':'Allow'} {name}</button>
+          <button style={{...action,color:colors.danger}} disabled={busy} onClick={()=>{
+            if(window.confirm('Disconnect '+name+' and delete its pending native alerts and last capture time? Review inbox, saved transactions and permission history stay.'))change(()=>forgetSource(name));
+          }}>Disconnect and delete pending alerts</button>
+        </section>;
+      })}
+      <div style={card}>
+        <b>Permission history</b>
+        <small>Last 100 events on this phone. Android access times show when the app noticed a change. Earlier permission dates are unknown.</small>
+        {info?.history.slice().reverse().map((e,i)=><div key={i}>{e.source} · {e.action}<br/><small>{time(e.at)}</small></div>)}
+      </div>
+      <button style={action} onClick={()=>go('upi')}>Review alerts or import UPI history</button>
+    </div>
+  </div>;
+}

@@ -1,8 +1,10 @@
+import { paired } from '../services/shell.js';
 import { colors, fonts } from '../theme/tokens';
 import { useApp } from '../state/useApp';
 import * as haptics from '../services/haptics';
 
 const ITEMS = [
+  ...(paired()?[{key:'connections',label:'Connected apps',mono:'CA',color:colors.primary,tintBg:colors.primaryTint}]:[]),
   { key: 'upi', label: 'UPI activity', mono: 'UP', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'settings', label: 'Settings', mono: 'ST', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'goals', label: 'Savings goals', mono: 'SG', color: colors.primary, tintBg: colors.primaryTint },

@@ -2,6 +2,17 @@
 
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
+## Current work · 18 December 2026
+[Session 43](sessions/2026-12-18-session-43.md) · RC2 consent and historical statement improvements. Awaiting upgrade checks.
+
+[Session 42](sessions/2026-12-18-session-42.md) · Explained listener approval and local source selection.
+
+[Session 41](sessions/2026-12-18-session-41.md) · RC1 listener connected on device. UI-41 fixed locally, device retest pending. Next check real alert and ledger continuity.
+
+[Session 40](sessions/2026-12-18-session-40.md) · Owner reports installation successful. Ledger continuity and first device alert pending.
+
+[Session 39](sessions/2026-12-18-session-39.md) · Verified signed APK via browser and saved a private copy after empty folder report.
+
 ## Current work · 17 December 2026
 [Session 38](sessions/2026-12-17-session-38.md) · Signed test APK available in unpublished draft. Run 50077191547 verified certificate against 1.4. Phone test pending.
 

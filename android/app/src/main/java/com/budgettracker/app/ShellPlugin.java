@@ -28,7 +28,10 @@ public class ShellPlugin extends Plugin {
                 CaptureStore store=new CaptureStore(ctx);
                 JSObject out=new JSObject();
                 switch(action) {
-                    case "select": store.select(strings(call,"sources")); break;
+                    case "select":
+                        if(!Boolean.TRUE.equals(call.getBoolean("confirmed"))) throw new SecurityException();
+                        store.select(strings(call,"sources")); break;
+                    case "forget": store.forget(call.getString("source")); break;
                     case "ack": store.ack(strings(call,"ids")); break;
                     case "read":
                         if (!store.granted) throw new SecurityException();
@@ -36,6 +39,17 @@ public class ShellPlugin extends Plugin {
                         break;
                     case "status":
                         android.content.pm.PackageInfo info=ctx.getPackageManager().getPackageInfo(ctx.getPackageName(),0);
+                        JSONArray installed=new JSONArray();
+                        for(Map.Entry<String,String> entry:CapturePolicy.SOURCES.entrySet()) {
+                            try {
+                                if(ctx.getPackageManager().getApplicationInfo(entry.getKey(),0).enabled)
+                                    installed.put(entry.getValue());
+                            } catch(android.content.pm.PackageManager.NameNotFoundException ignored) {}
+                        }
+                        out.put("installed",installed);
+                        out.put("history",store.history);
+                        out.put("last",store.last);
+                        out.put("decided",store.decided);
                         out.put("bridge",2);
                         out.put("version",info.versionName);
                         out.put("code",info.versionCode);
@@ -58,6 +72,7 @@ public class ShellPlugin extends Plugin {
     }
     @PluginMethod public void getCapabilities(PluginCall c){ run(c,"status"); }
     @PluginMethod public void selectSources(PluginCall c){ run(c,"select"); }
+    @PluginMethod public void forgetSource(PluginCall c){ run(c,"forget"); }
     @PluginMethod public void readBatch(PluginCall c){ run(c,"read"); }
     @PluginMethod public void acknowledge(PluginCall c){ run(c,"ack"); }
     @PluginMethod public void resetCapture(PluginCall c){ run(c,"reset"); }

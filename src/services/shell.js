@@ -17,10 +17,11 @@ export async function selectSources(sources){
   if(!paired()) return;
   const state=await shellStatus();
   if(!sources.every(x=>state.available.includes(x))) throw Error('Check selected sources');
-  await shell.selectSources({sources});
+  await shell.selectSources({sources,confirmed:true});
 }
 export const resetCapture=()=>shell.resetCapture();
 export const readBatch=()=>shell.readBatch();
 export async function acknowledge(eventId){
   if(eventId) await shell.acknowledge({ids:[eventId]});
 }
+export const forgetSource=source=>shell.forgetSource({source});

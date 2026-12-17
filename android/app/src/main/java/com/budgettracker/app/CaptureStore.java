@@ -23,6 +23,13 @@ final class CaptureStore {
     final boolean granted;
     final JSONArray queue = new JSONArray();
     int dropped;
+    boolean decided;
+    final JSONArray history;
+    final JSONObject last;
+    void record(String action,String source) throws Exception {
+        history.put(new JSONObject().put("at",System.currentTimeMillis()).put("action",action).put("source",source));
+        while(history.length()>100) history.remove(0);
+    }
     static boolean granted(Context context) {
         String raw = Settings.Secure.getString(context.getContentResolver(), "enabled_notification_listeners");
         ComponentName ours = new ComponentName(context, BankNotificationListenerService.class);
@@ -33,28 +40,51 @@ final class CaptureStore {
     CaptureStore(Context context) throws Exception {
         prefs = context.getSharedPreferences("bt_notification_capture", Context.MODE_PRIVATE);
         granted = granted(context);
-        sources = new HashSet<>(prefs.getStringSet("sources", Collections.emptySet()));
-        if (!granted) sources.clear();
+        history=new JSONArray(prefs.getString("history","[]"));
+        last=new JSONObject(prefs.getString("last","{}"));
+        decided=prefs.getBoolean("consentV3",false);
+        sources=new HashSet<>();
+        if(decided) sources.addAll(prefs.getStringSet("chosenV3",Collections.emptySet()));
+        boolean observed=!prefs.contains("grantObserved") || prefs.getBoolean("grantObserved",false)!=granted;
+        if(observed) record(granted?"Access observed on":"Access observed off","Android");
+        if(!granted && !sources.isEmpty()) {
+            for(String source:sources) record("Disconnected",source);
+            sources.clear();
+            decided=false;
+        }
         dropped = prefs.getInt("dropped",0);
         JSONArray rows = new JSONArray(prefs.getString("v2","[]"));
         for (int i=0; i<rows.length(); i++) {
             JSONObject row = rows.getJSONObject(i);
             if (!CapturePolicy.active(row.getLong("postedAt"),System.currentTimeMillis())) dropped++;
-            else if (CapturePolicy.allowed(row.getString("package"),sources)) queue.put(row);
+            else queue.put(row);
         }
-        if (rows.length()!=queue.length() || !granted) save();
+        if (observed || rows.length()!=queue.length() || prefs.contains("sources")) save();
     }
     void save() throws Exception {
-        if (!prefs.edit().putStringSet("sources",new HashSet<>(sources)).putString("v2",queue.toString())
+        if (!prefs.edit().remove("sources").putStringSet("chosenV3",new HashSet<>(sources))
+                .putBoolean("consentV3",decided).putBoolean("grantObserved",granted)
+                .putString("history",history.toString()).putString("last",last.toString()).putString("v2",queue.toString())
                 .putInt("dropped",dropped).commit()) throw new java.io.IOException();
     }
     void select(Set<String> selected) throws Exception {
         if (!CapturePolicy.SOURCES.values().containsAll(selected) || (!granted && !selected.isEmpty()))
             throw new IllegalArgumentException();
+        for(String source:sources) if(!selected.contains(source)) record("Disconnected",source);
+        for(String source:selected) if(!sources.contains(source)) record("Allowed",source);
+        if(selected.isEmpty()) record("Capture off","All sources");
+        decided=true;
         sources.clear();
         sources.addAll(selected);
+        save();
+    }
+    void forget(String source) throws Exception {
+        if(!CapturePolicy.SOURCES.containsValue(source)) throw new IllegalArgumentException();
+        sources.remove(source);
+        last.remove(source);
+        record("Disconnected and cleared",source);
         for (int i=queue.length()-1;i>=0;i--)
-            if (!CapturePolicy.allowed(queue.getJSONObject(i).getString("package"),sources)) queue.remove(i);
+            if (source.equals(CapturePolicy.SOURCES.get(queue.getJSONObject(i).getString("package")))) queue.remove(i);
         save();
     }
     private SecretKey key(boolean create) throws Exception {
@@ -84,14 +114,17 @@ final class CaptureStore {
         row.put("data",Base64.encodeToString(cipher.doFinal(bytes),Base64.NO_WRAP));
         if (queue.length()>=CapturePolicy.LIMIT) { queue.remove(0); dropped++; }
         queue.put(row);
+        last.put(CapturePolicy.SOURCES.get(pkg),System.currentTimeMillis());
         save();
     }
     JSONArray read() throws Exception {
         JSONArray result = new JSONArray();
         if (queue.length()==0) return result;
-        SecretKey secret = key(false);
+        SecretKey secret = null;
         for (int i=0;i<queue.length();i++) {
             JSONObject row = queue.getJSONObject(i);
+            if(!CapturePolicy.allowed(row.getString("package"),sources)) continue;
+            if(secret==null) secret=key(false);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE,secret,new GCMParameterSpec(128,Base64.decode(row.getString("iv"),0)));
             cipher.updateAAD(aad(row));

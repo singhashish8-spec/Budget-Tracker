@@ -46,13 +46,35 @@ export function upiHistory(txns,texts,labels) {
 }
 export function upiCsv(text){
   const [head,...rows]=parseCsv(text.trim(),detectDelimiter(text));
-  if (head?.map(x=>x.trim().toLowerCase()).join(',')!=='date,merchant,amount,app,bank,reference') throw Error('Check the six CSV column names');
+  const aliases={description:'merchant',payee:'merchant',narration:'merchant',utr:'reference',
+    'upi reference':'reference','transaction date':'date','bank name':'bank','app name':'app',
+    'debit amount':'debit','credit amount':'credit',withdrawal:'debit',deposit:'credit'};
+  const columns=(head||[]).map(x=>{
+    const key=x.trim().toLowerCase();
+    return Object.hasOwn(aliases,key)?aliases[key]:key;
+  });
+  const has=k=>columns.includes(k);
+  const split=has('credit')&&has('debit');
+  if(new Set(columns).size!==columns.length || !has('merchant') || !has('date') ||
+      (has('amount')?(has('debit')||has('credit')):!split) ||
+      columns.some(k=>!['date','merchant','amount','app','bank','reference','debit','credit','status'].includes(k)))
+    throw Error('Check CSV headers. Use Date, Merchant and signed Amount or Debit and Credit.');
   if (!rows.length || rows.length>5000) throw Error('Choose 1–5000 payments');
   return rows.map((row,i)=>{
-    const [day,merchant,value,app,bank,ref]=row.map(x=>x.trim());
-    const occurredAt=parseDateFlexible(day),amount=parseAmount(value);
-    if (row.length!==6 || !occurredAt || !merchant || merchant.length>120 || !amount ||
-        (app && !upiApps.includes(app)) || bank.length>60 || (ref && !/^\d{12}$/.test(ref))) throw Error('Check CSV row '+(i+2));
+    const get=k=>row[columns.indexOf(k)]?.trim()||'';
+    const merchant=get('merchant'),app=get('app'),bank=get('bank'),ref=get('reference');
+    const occurredAt=parseDateFlexible(get('date'));
+    const error=()=>Error('Check CSV row '+(i+2)+'. Only completed payments with one clear direction are supported.');
+    if(has('status')&&!/^(success|successful|completed|settled)$/i.test(get('status'))) throw error();
+    let amount=parseAmount(get('amount'));
+    if(split){
+      const side=k=>!get(k)||/^0(?:\.0{1,2})?$/.test(get(k))?0:parseAmount(get(k));
+      const debit=side('debit'),credit=side('credit');
+      if(debit==null||credit==null||debit<0||credit<0||!!debit===!!credit) throw error();
+      amount=credit||-debit;
+    }
+    if (row.length!==columns.length || !occurredAt || !merchant || merchant.length>120 || !amount ||
+        (app && !upiApps.includes(app)) || bank.length>60 || (ref && !/^\d{12}$/.test(ref))) throw error();
     return {merchant,amount:Math.abs(amount),type:amount<0?'expense':'income',occurredAt,app,bank,ref,source:'csv'};
   });
 }

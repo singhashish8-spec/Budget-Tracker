@@ -69,6 +69,9 @@ wait("document.body.innerText.includes('Fixture Merchant')",'prior expense')
 stop()
 for apk in [sys.argv[2],None]:
     ws=launch(apk)
+    if apk:
+        wait("document.body.innerText.includes('Choose your sources') && document.body.innerText.includes('Permission history')",'fresh consent')
+        click('Continue without capture')
     wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'expense survives')
     for action in ('Open menu','Settings','App updates'):
         click(action)

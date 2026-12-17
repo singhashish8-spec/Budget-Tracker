@@ -1,3 +1,4 @@
+import Connections from './screens/Connections';
 import UpiScreen from './screens/UpiScreen';
 import { useState } from 'react';
 import { colors, fonts, type } from './theme/tokens';
@@ -34,7 +35,7 @@ const TAB_SCREENS = ['home', 'transactions', 'budgets', 'insights'];
 // Screens reached by drilling in animate differently from the top-level tabs:
 // deep screens slide in from the right (a sense of "going in"), tabs cross-fade
 // up (siblings, not a hierarchy).
-const DEEP_SCREENS = new Set(['upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
+const DEEP_SCREENS = new Set(['connections','upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
 
 function Shell() {
   const { state } = useApp();
@@ -85,6 +86,7 @@ function Shell() {
         {state.screen === 'csvImport' && <CsvImportScreen />}
         {state.screen === 'patterns' && <PatternsScreen />}
         {state.screen === 'sms' && <SmsScreen />}
+        {state.screen === 'connections' && <Connections />}
         {state.screen === 'upi' && <UpiScreen />}
         {state.screen === 'settings' && <SettingsScreen />}
       </div>

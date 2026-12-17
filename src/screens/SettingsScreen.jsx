@@ -524,13 +524,13 @@ export default function SettingsScreen() {
             <div style={{ color: colors.textTertiary, fontWeight: 600 }}>›</div>
           </button>
           <ToggleRow title="App lock" sub="Fingerprint / face / PIN unlock on open" on={state.appLock} onToggle={toggleAppLock} border />
-          <ToggleRow
+          {paired()?<button style={{padding:16,color:colors.primary}} onClick={()=>go('connections')}>Manage connected apps and permissions</button>:<ToggleRow
             title="Bank notification capture"
             sub="Turning this off stops in-app review. To stop background collection, revoke Budget Tracker notification access in Android settings."
             on={state.rcsCaptureEnabled}
             onToggle={toggleRcsCapture}
             border
-          />
+          />}
           <ToggleRow
             title="Clipboard capture"
             sub="Reads the clipboard on resume or unlock to suggest payments. Turning this off clears pending clipboard suggestions."
@@ -591,11 +591,15 @@ export default function SettingsScreen() {
           {health.failed && <p>Capture failed. Check permissions and import missing records manually.</p>}
           {health.legacy && <p>Older alerts are isolated. Clearing capture removes them too.</p>}
         </>}
-        <button onClick={()=>shellStatus().then(report).catch(()=>report({error:true}))}>Refresh</button>
-        <button onClick={async()=>{
-          if(!window.confirm('Disable capture and erase all queued alerts including legacy alerts?'))return;
-          try { await resetCapture(); window.location.reload(); } catch { report({error:true}); }
-        }}>Clear and disable capture</button>
+        <div style={{ display: 'grid', gap: 16, marginTop: 20 }}>
+          <button type="button" style={{ minHeight: 48, padding: 12, borderRadius: 16, background: colors.primary, color: colors.onPrimary }}
+            onClick={()=>shellStatus().then(report).catch(()=>report({error:true}))}>Refresh</button>
+          <button type="button" style={{ minHeight: 48, padding: 12, borderRadius: 16, background: colors.dangerTint, color: colors.danger, border: `1px solid ${colors.dangerBorder}` }}
+            onClick={async()=>{
+              if(!window.confirm('Disable capture and erase all queued alerts, legacy alerts and permission history? Saved transactions and Review inbox stay.'))return;
+              try { await resetCapture(); window.location.reload(); } catch { report({error:true}); }
+            }}>Clear and disable capture</button>
+        </div>
       </div>}
       {section === 'updates' && !paired() && (
         <div style={card}>

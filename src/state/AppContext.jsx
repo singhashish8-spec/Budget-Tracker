@@ -1,4 +1,4 @@
-import { paired, shellStatus, selectSources, acknowledge } from '../services/shell.js';
+import { paired, shellStatus, acknowledge } from '../services/shell.js';
 import { upiNotification, upiPackage, sourceBank, isUpi, upiRef, upiHistory, upiMatches } from '../domain/upi.js';
 import { AppStateContext } from './useApp.js';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
@@ -255,7 +255,9 @@ export function AppProvider({ children }) {
         ]);
         const onboarded = onboardedFlag === '1';
         const appLock = appLockFlag === '1';
-        const captureEnabled = paired() ? !!(await shellStatus().catch(()=>null))?.sources.length : rcsCaptureEnabledStr === '1' && await isNotificationAccessEnabled();
+        const nativeState=paired()?await shellStatus().catch(()=>null):null;
+        const consent=onboarded && nativeState?.decided===false;
+        const captureEnabled = paired() ? !!nativeState?.sources.length : rcsCaptureEnabledStr === '1' && await isNotificationAccessEnabled();
         // First run on this device picks the effects tier by sniffing the
         // hardware, then stores it so the guess is made once rather than
         // re-litigated on every launch — and so a later manual choice sticks.
@@ -282,7 +284,8 @@ export function AppProvider({ children }) {
           merchantRules: Object.fromEntries((merchantRulesList || []).map((r) => [r.signature, r.category_id])),
           onboarded,
           accounts: accountsJson ? JSON.parse(accountsJson) : DEFAULT_ACCOUNTS,
-          screen: onboarded ? 'home' : 'onboarding',
+          screen: consent?'connections':onboarded?'home':'onboarding',
+          navStack:consent?['home']:[],
           appLock,
           locked: onboarded && appLock,
           currency,
@@ -847,7 +850,7 @@ export function AppProvider({ children }) {
   const finishOnboarding = useCallback(async () => {
     await repo.setSetting('onboarded', '1');
     await repo.setSetting('accounts', JSON.stringify(state.accounts));
-    set({ onboarded: true, screen: 'home' });
+    set({ onboarded: true, screen: paired()?'connections':'home', navStack:paired()?['home']:[] });
   }, [state.accounts, set]);
 
   const addCategory = useCallback(
@@ -1405,6 +1408,7 @@ export function AppProvider({ children }) {
   const lastClipboardSigRef = useRef('');
 
   const toggleRcsCapture = useCallback(async () => {
+    if(paired()){go('connections');return;}
     const next = !backStateRef.current.rcsCaptureEnabled;
     try {
       if (next) {
@@ -1415,22 +1419,18 @@ export function AppProvider({ children }) {
           return;
         }
       }
-      if (paired()) {
-        const choices=next ? JSON.parse(await repo.getSetting('local.upiApps','[]')) : [];
-        if (next && !choices.length) return showToast('Choose sources in UPI activity first','error');
-        await selectSources(choices);
-      } else await clearCapturedNotifications();
+      await clearCapturedNotifications();
       await repo.setSetting('rcsCaptureEnabled', next ? '1' : '0');
       set({ rcsCaptureEnabled: next, captureQueue: backStateRef.current.captureQueue.filter(c => next || c.source !== 'notification') });
       showToast(next ? 'Bank notification capture turned on' : 'Bank notification capture turned off');
     } catch {
-      await (paired() ? selectSources([]) : clearCapturedNotifications()).catch(() => {});
+      await clearCapturedNotifications().catch(() => {});
       await repo.setSetting('rcsCaptureEnabled', '0').catch(() => {});
       set({ rcsCaptureEnabled: false, captureQueue: backStateRef.current.captureQueue.filter(c => c.source !== 'notification') });
       // Most likely an APK that predates this feature's native plugin.
       showToast('Could not save capture settings. Turn off notification access in Android settings.', 'error');
     }
-  }, [set, showToast]);
+  }, [set, showToast, go]);
 
   const toggleClipboardCapture = useCallback(async () => {
     const next = !backStateRef.current.clipboardCaptureEnabled;
