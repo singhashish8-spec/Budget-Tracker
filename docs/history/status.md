@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 17 December 2026
-[Session 38](sessions/2026-12-17-session-38.md) · Preparing owner-only testing via unpublished draft, subject to prior signer verification.
+[Session 38](sessions/2026-12-17-session-38.md) · Signed test APK available in unpublished draft. Run 50077191547 verified certificate against 1.4. Phone test pending.
 
 [Session 37](sessions/2026-12-17-session-37.md) · No retained candidate APK in the three checked runs. Original-signer build and verification remain necessary for phone installation.
 
