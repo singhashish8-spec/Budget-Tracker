@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 17 December 2026
-[Session 36](sessions/2026-12-17-session-36.md) · Android 2.0.0-rc1 development, code 8 reserved locally. Unpublished. Signed upgrade and device verification outstanding.
+[Session 36](sessions/2026-12-17-session-36.md) · Android 2.0.0-rc1 development, code 8 reserved locally. Branch work/android-foundation-36. Unpublished. Signed upgrade and device verification outstanding.
 
 [Session 35](sessions/2026-12-17-session-35.md) · [Paired roadmap](../roadmap/product-roadmap.md) proposed. Next is P0 offline upgrade and recovery rehearsal. No implementation or release.
 

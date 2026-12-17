@@ -12,6 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -31,6 +32,11 @@ jobs:
       - run: cd android && bash gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest
       - run: python3 scripts/check-pair.py android/app/build/outputs/apk/debug/app-debug.apk
       - run: python3 scripts/check-pair.py android/app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Rehearse offline debug upgrade on API 35
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/bt-previous" 9ccc46484f5c9c053d0e3567fdc587b891c26b59
+          sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
+          bash scripts/rehearse-upgrade.sh
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10
