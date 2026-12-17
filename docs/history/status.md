@@ -4,7 +4,7 @@
 > not appended to.
 ## Current work · 17 December 2026
 
-[Session 31](sessions/2026-12-17-session-31.md) · Original 1.7.2 web source ready for automatic publication from main. Verify workflow and public feed after push.
+[Session 31](sessions/2026-12-17-session-31.md) · Original OTA 1.7.2 pushed at 499b2b3. Workflow 63 succeeded at f9a7f0e. Check Pages separately.
 
 [Session 30](sessions/2026-12-17-session-30.md) · Budget-Tracker missing from GitHub installation selection. Original OTA publication pending repository access.
 

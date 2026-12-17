@@ -48,3 +48,4 @@ history in one screen.
 | Which work continues before the PC test? | Session 27 · Inbox, EMI evidence, payday estimate and shopping review via existing Settings. Skip card reconciliation and redesign. Keep subscriptions deferred. |
 | What do order notifications prove? | Session 27 · QA-only per-store opt-in shows possible status updates. Never post money from a merchant notification. Link confirmed payments separately. |
 | Which app receives the web features? | Session 28 · Original app via latest.json. No QA distribution. Native shopping alerts excluded. Preserve the previous archive. |
+| How should requested updates be delivered? | Session 31 · Use the existing original-app OTA workflow directly. No download kits. Verify Pages delivery separately from the automated commit. |
