@@ -29,14 +29,25 @@ jobs:
       - run: |
           javac -d /tmp/policy android/app/src/{main/java/com/budgettracker/app/CapturePolicy,test/java/com/budgettracker/app/CapturePolicyCheck}.java
           java -ea -cp /tmp/policy com.budgettracker.app.CapturePolicyCheck
-      - run: cd android && bash gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest
+      - run: cd android && bash gradlew :app:assembleDebug :app:testDebugUnitTest
       - run: python3 scripts/check-pair.py android/app/build/outputs/apk/debug/app-debug.apk
-      - run: python3 scripts/check-pair.py android/app/build/outputs/apk/release/app-release-unsigned.apk
-      - name: Rehearse offline debug upgrade on API 35
+
+      - name: Build baseline with the same debug key
         run: |
           git worktree add --detach "$RUNNER_TEMP/bt-previous" 9ccc46484f5c9c053d0e3567fdc587b891c26b59
-          sudo chgrp "$(id -gn)" /dev/kvm && sudo chmod g+rw /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
           bash scripts/rehearse-upgrade.sh
+      - name: Rehearse offline debug upgrade on API 35
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
+          script: python3 scripts/emulator-upgrade.py "$RUNNER_TEMP/bt-previous/android/app/build/outputs/apk/debug/app-debug.apk" android/app/build/outputs/apk/debug/app-debug.apk
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

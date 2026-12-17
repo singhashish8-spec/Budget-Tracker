@@ -321,3 +321,20 @@ test('UPI SMS, notification and CSV link once, survive restore and keep distinct
   assert.equal((await repo.listTransactions()).length,2);
   await assert.rejects(repo.applyUpi(entry),/already recorded/);
 });
+
+test('native replay after commit cannot post twice, failed decisions can retry and receipts stay local', async t=>{
+  const {repo,fresh,gatherData}=await platform(t);
+  fresh();
+  const payment={eventId:'event-1',merchant:'Market',type:'expense',amount:123.45,
+    occurredAt:1700000000000,source:'notification',app:'PhonePe'};
+  await assert.rejects(repo.applyUpi(payment,'missing'),/Check amount/);
+  assert.equal((await repo.reviewRows('local.capture.')).length,0);
+  await repo.applyUpi(payment);
+  await assert.rejects(repo.applyUpi(payment),/UNIQUE/);
+  await repo.skipAlert('event-2');
+  await assert.rejects(repo.applyUpi({...payment,eventId:'event-2'}),/UNIQUE/);
+  await repo.applyUpi({...payment,eventId:'event-3'});
+  assert.equal((await repo.listTransactions()).length,2);
+  assert.equal((await repo.reviewRows('local.capture.')).length,3);
+  assert.equal((await gatherData()).settings.some(s=>s.key.startsWith('local.capture.')),false);
+});
