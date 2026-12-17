@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
-[Session 43](sessions/2026-12-18-session-43.md) · RC2 consent and historical statement improvements. Awaiting upgrade checks.
+[Session 43](sessions/2026-12-18-session-43.md) · [RC2 consent and statement guide](../roadmap/connected-apps.md). Android upgrade passed on 0f0a263. Personal signing pending.
 
 [Session 42](sessions/2026-12-18-session-42.md) · Explained listener approval and local source selection.
 
