@@ -3,6 +3,7 @@ import { useApp } from '../state/useApp';
 import * as haptics from '../services/haptics';
 
 const ITEMS = [
+  { key: 'upi', label: 'UPI activity', mono: 'UP', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'settings', label: 'Settings', mono: 'ST', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'goals', label: 'Savings goals', mono: 'SG', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'reminders', label: 'Bill reminders', mono: 'BR', color: colors.warning, tintBg: colors.warningTint },

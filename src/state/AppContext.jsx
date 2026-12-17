@@ -1,3 +1,5 @@
+import { paired, shellStatus, selectSources, acknowledge } from '../services/shell.js';
+import { upiNotification, upiPackage, sourceBank, isUpi, upiRef, upiHistory, upiMatches } from '../domain/upi.js';
 import { AppStateContext } from './useApp.js';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -253,7 +255,7 @@ export function AppProvider({ children }) {
         ]);
         const onboarded = onboardedFlag === '1';
         const appLock = appLockFlag === '1';
-        const captureEnabled = rcsCaptureEnabledStr === '1' && await isNotificationAccessEnabled();
+        const captureEnabled = paired() ? !!(await shellStatus().catch(()=>null))?.sources.length : rcsCaptureEnabledStr === '1' && await isNotificationAccessEnabled();
         // First run on this device picks the effects tier by sniffing the
         // hardware, then stores it so the guess is made once rather than
         // re-litigated on every launch — and so a later manual choice sticks.
@@ -368,7 +370,8 @@ export function AppProvider({ children }) {
   // Recovery when the database can't be opened (e.g. a restored-but-
   // undecryptable DB): wipe it and reload the app to start clean.
   const resetApp = useCallback(async () => {
-    await clearCapturedNotifications().catch(() => {});
+    if (paired()) await clearCapturedNotifications();
+    else await clearCapturedNotifications().catch(()=>{});
     await resetDatabase();
     window.location.reload();
   }, []);
@@ -378,7 +381,8 @@ export function AppProvider({ children }) {
   // offers back the very data the user asked to be rid of.
   const factoryReset = useCallback(async () => {
     try { await clearAutoBackup(); } catch { /* best effort — the DB wipe matters more */ }
-    await clearCapturedNotifications().catch(() => {});
+    if (paired()) await clearCapturedNotifications();
+    else await clearCapturedNotifications().catch(()=>{});
     await resetDatabase();
     window.location.reload();
   }, []);
@@ -1296,6 +1300,8 @@ export function AppProvider({ children }) {
         const ruleMap = Object.fromEntries((await repo.listMerchantRules()).map((r) => [r.signature, r.category_id]));
         const reviewSms = await repo.getSetting('local.reviewSms') === '1';
         const pendingSms = [];
+        const upiRows=found.some(t=>isUpi(t.rawSms))
+          ? upiHistory(await repo.listTransactions(),await repo.listSmsTextByTxn(),await repo.reviewRows('upi.label.')) : [];
         const reviewed = new Set((await repo.reviewRows('local.review.sms-')).map(x=>x.id));
         let added = 0;
         let processed = 0;
@@ -1326,13 +1332,22 @@ export function AppProvider({ children }) {
             ? null
             : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? t.autoCat ?? null;
           if (reviewed.has('sms-'+key)) continue;
-          if (reviewSms || t.bnpl) {
-            pendingSms.push({id:'sms-'+key, source:'sms', merchant:t.merchant, account:t.address || 'SMS',
-              amount:t.amount, type:t.type, smsDate:t.date, cat:autoCat, reason:t.bnpl?'Pay later':'Verify payment'});
+          const ref=isUpi(t.rawSms)?upiRef(t.rawSms):'';
+          const upiInfo=isUpi(t.rawSms)?{app:'',ref,bank:sourceBank(t.address,t.rawSms)}:undefined;
+          const matches=isUpi(t.rawSms)?upiMatches({...t,ref,occurredAt:t.date},upiRows):[];
+          const same=matches.find(x=>ref && x.ref===ref && x.amount===t.amount);
+          if (same) {
+            if (!same.bank && upiInfo.bank) await repo.applyUpi({...same,occurredAt:t.date,bank:upiInfo.bank},same.id);
+            continue;
+          }
+          if (reviewSms || t.bnpl || matches.length) {
+            pendingSms.push({upiInfo,id:'sms-'+key, source:'sms', merchant:t.merchant, account:t.address || 'SMS',
+              amount:t.amount, type:t.type, smsDate:t.date, cat:autoCat, reason:matches.length?'Possible UPI overlap':t.bnpl?'Pay later':'Verify payment'});
             continue;
           }
           const id = await repo.addTransaction({
             merchant: t.merchant,
+            upiInfo,
             account: t.address || 'SMS · auto-tracked',
             date: dayLabel,
             amount: t.amount,
@@ -1345,6 +1360,7 @@ export function AppProvider({ children }) {
             smsAddress: t.address || null,
             smsDate: t.date || null,
           });
+          if (upiInfo) upiRows.push({id,...upiInfo,amount:t.amount,type:t.type,merchant:t.merchant,occurredAt:t.date});
           await repo.addSmsLog({ rawSms: t.rawSms, txnId: id });
           // Messages folded in as duplicates are logged against the same
           // transaction, so the detail sheet can show them and offer to split
@@ -1399,12 +1415,16 @@ export function AppProvider({ children }) {
           return;
         }
       }
-      await clearCapturedNotifications();
+      if (paired()) {
+        const choices=next ? JSON.parse(await repo.getSetting('local.upiApps','[]')) : [];
+        if (next && !choices.length) return showToast('Choose sources in UPI activity first','error');
+        await selectSources(choices);
+      } else await clearCapturedNotifications();
       await repo.setSetting('rcsCaptureEnabled', next ? '1' : '0');
       set({ rcsCaptureEnabled: next, captureQueue: backStateRef.current.captureQueue.filter(c => next || c.source !== 'notification') });
       showToast(next ? 'Bank notification capture turned on' : 'Bank notification capture turned off');
     } catch {
-      await clearCapturedNotifications().catch(() => {});
+      await (paired() ? selectSources([]) : clearCapturedNotifications()).catch(() => {});
       await repo.setSetting('rcsCaptureEnabled', '0').catch(() => {});
       set({ rcsCaptureEnabled: false, captureQueue: backStateRef.current.captureQueue.filter(c => c.source !== 'notification') });
       // Most likely an APK that predates this feature's native plugin.
@@ -1428,7 +1448,7 @@ export function AppProvider({ children }) {
   // enabled) checks the clipboard once, turning anything that parses as a
   // transaction into a captureQueue entry the user can confirm or ignore.
   // Never prompts and never throws — called on every app resume.
-  const checkCaptures = useCallback(async () => {
+  const checkCaptures = useCallback(async (notificationsOnly=false) => {
     const s = backStateRef.current;
     if (s.locked || (!s.rcsCaptureEnabled && !s.clipboardCaptureEnabled)) return;
     try {
@@ -1437,8 +1457,32 @@ export function AppProvider({ children }) {
       const next = [];
 
       if (s.rcsCaptureEnabled && await isNotificationAccessEnabled()) {
-        const items = await getCapturedNotifications();
+        const enabled=paired() ? (await shellStatus()).sources : JSON.parse(await repo.getSetting('local.upiApps','[]'));
+        const items = await getCapturedNotifications(enabled.includes('Amazon Pay'));
+        const receipts=new Set(paired() ? (await repo.reviewRows('local.capture.')).map(r=>r.key) : []);
         for (const it of items) {
+          if (it.eventId && receipts.has('local.capture.'+it.eventId)) {
+            await acknowledge(it.eventId);
+            continue;
+          }
+          const app=upiPackage(it.package);
+          if (app && enabled.includes(app)) {
+            const parsed=upiNotification(it);
+            if (!parsed) { await acknowledge(it.eventId); continue; }
+            const signature=it.eventId || JSON.stringify([app,it.postedAt,parsed.ref,parsed.amount,parsed.type,parsed.merchant]);
+            if (!queued.has(signature)) {
+              queued.add(signature);
+              next.push({...parsed,eventId:it.eventId,source:'notification',postedAt:it.postedAt,occurredAt:it.postedAt,id:'upi-'+signature,signature});
+            }
+            continue;
+          }
+          if (app) continue;
+          if (it.eventId) {
+            const message=parseSms(it.text);
+            if (message) await repo.enqueueReview([{...message,id:'alert-'+it.eventId,source:'notification',postedAt:it.postedAt}]);
+            await acknowledge(it.eventId);
+            continue;
+          }
           const sig = smsSignature(it.text);
           if (ignores.has(sig) || queued.has(sig)) continue;
           const parsed = parseSms(it.text);
@@ -1448,7 +1492,7 @@ export function AppProvider({ children }) {
         }
       }
 
-      if (!backStateRef.current.locked && backStateRef.current.clipboardCaptureEnabled) {
+      if (!notificationsOnly && !backStateRef.current.locked && backStateRef.current.clipboardCaptureEnabled) {
         const text = await readClipboardText();
         const sig = text ? smsSignature(text) : '';
         if (text && sig !== lastClipboardSigRef.current && !ignores.has(sig) && !queued.has(sig)) {
@@ -1463,7 +1507,8 @@ export function AppProvider({ children }) {
       const current = backStateRef.current;
       if (current.locked) return;
       const approved = next.filter(c => c.source === 'clipboard' ? current.clipboardCaptureEnabled : current.rcsCaptureEnabled);
-      if (approved.length) set({ captureQueue: [...current.captureQueue, ...approved] });
+      const fresh=approved.filter(c=>!current.captureQueue.some(old=>old.id===c.id));
+      if (fresh.length) set({ captureQueue: [...current.captureQueue, ...fresh] });
     } catch {
       /* best-effort — never interrupt the user */
     }

@@ -3,8 +3,18 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 17 December 2026
+[Session 36](sessions/2026-12-17-session-36.md) · Android 2.0.0-rc1 development, code 8 reserved locally. Unpublished. Signed upgrade and device verification outstanding.
 
-[Session 31](sessions/2026-12-17-session-31.md) · Original OTA 1.7.2 pushed at 499b2b3. Workflow 63 succeeded at f9a7f0e. Check Pages separately.
+[Session 35](sessions/2026-12-17-session-35.md) · [Paired roadmap](../roadmap/product-roadmap.md) proposed. Next is P0 offline upgrade and recovery rehearsal. No implementation or release.
+
+
+[Session 34](sessions/2026-12-17-session-34.md) · [APK and web feature inventory](../roadmap/apk-web-inventory.md) reviewed against production and local UPI changes. No release.
+
+[Session 33](sessions/2026-12-17-session-33.md) · UPI activity local candidate. 120 tests and Chromium smoke passed. Android coverage pending. Production remains 1.7.2.
+
+[Session 32](sessions/2026-12-17-session-32.md) · Next milestone is device validation and reconciliation of 1.7.2.
+
+[Session 31](sessions/2026-12-17-session-31.md) · Original OTA 1.7.2 pushed at 499b2b3. Workflow 63 succeeded at f9a7f0e. Pages manifest and artifact verified.
 
 [Session 30](sessions/2026-12-17-session-30.md) · Budget-Tracker missing from GitHub installation selection. Original OTA publication pending repository access.
 

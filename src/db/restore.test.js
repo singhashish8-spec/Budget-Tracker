@@ -301,3 +301,23 @@ test('malformed early closure markers cannot enter via backup',async t=>{
     key:'emi.payment.bad',value:JSON.stringify({closed:true,loan:'sample',month:'2026-12'})
   }]}),/Invalid instalment/);
 });
+
+test('UPI SMS, notification and CSV link once, survive restore and keep distinct references',async t=>{
+  const {repo,fresh,gatherData,restoreFromFile}=await platform(t);
+  fresh();
+  const entry={merchant:'Market',type:'expense',amount:450.25,occurredAt:1700000000000,source:'notification',app:'PhonePe',bank:'',ref:'123456789012'};
+  await repo.addTransaction({...entry,source:'sms',date:'Nov',id:'sms1',smsAddress:'AX-HDFCBK'});
+  await repo.addSmsLog({rawSms:'INR 450.25 debited via UPI Ref 123456789012',txnId:'sms1'});
+  await assert.rejects(repo.applyUpi(entry),/already recorded/);
+  await repo.applyUpi(entry,'sms1');
+  await assert.rejects(repo.applyUpi({...entry,source:'csv'}),/already recorded/);
+  await assert.rejects(repo.applyUpi({...entry,ref:'999999999999'},'sms1'),/Different/);
+  await repo.applyUpi({...entry,ref:'999999999999'});
+  const backup=await gatherData();
+  fresh();
+  await restoreFromFile({text:async()=>JSON.stringify(backup)});
+  const labels=await repo.reviewRows('upi.label.');
+  assert.equal(labels.find(l=>l.key==='upi.label.sms1').bank,'HDFC Bank');
+  assert.equal((await repo.listTransactions()).length,2);
+  await assert.rejects(repo.applyUpi(entry),/already recorded/);
+});

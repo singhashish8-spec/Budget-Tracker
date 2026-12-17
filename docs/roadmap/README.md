@@ -14,7 +14,7 @@ The "what's true now and where this is headed" layer — as opposed to
   the real history rather than a single canonical document (none existed
   before this session).
 
-- [Product roadmap to 2.0](product-roadmap.md) — proposed release sequence, acceptance tests and launch scorecard.
+- [Android-first paired releases to 2.0](product-roadmap.md) — proposed release sequence, acceptance tests and launch scorecard.
 
 - [Base architecture](base-architecture.md) — proposed module boundaries, financial records and migration order.
 

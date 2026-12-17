@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppIntegrationPlugin.class);
         registerPlugin(NativeToolsPlugin.class);
+        registerPlugin(ShellPlugin.class);
         super.onCreate(savedInstanceState);
         // Material You: tint the app's colours from the user's wallpaper on
         // Android 12+. A no-op on older versions or devices without it.

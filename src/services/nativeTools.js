@@ -1,3 +1,4 @@
+import { paired, readBatch, resetCapture } from './shell.js';
 import { registerPlugin, Capacitor } from '@capacitor/core';
 
 // Bridges NativeToolsPlugin.java (bank/UPI notification capture, native PDF
@@ -25,15 +26,12 @@ export async function openNotificationSettings() {
   await NativeTools.openNotificationSettings();
 }
 
-// Drains whatever bank/UPI/RCS notifications have been captured since the
-// last call. Each item comes back exactly once (read-and-clear on the native
-// side), so there's no separate high-water mark to track here.
-export async function getCapturedNotifications() {
+export async function getCapturedNotifications(amazonPay=false) {
   if (!onAndroid()) return [];
   try {
-    const res = await NativeTools.getCaptured();
+    const res = paired() ? await readBatch() : await NativeTools.getCaptured();
     const stores = new Set(['in.amazon.mShop.android.shopping','com.flipkart.android','com.zeptoconsumerapp','com.grofers.customerapp']);
-    return (res?.items ?? []).filter(item => !stores.has(item.package));
+    return (res?.items ?? []).filter(item => !stores.has(item.package) || (amazonPay && item.package==='in.amazon.mShop.android.shopping'));
   } catch {
     return [];
   }
@@ -55,5 +53,6 @@ export async function addToCalendar({ title, notes = '', at }) {
 // The original Android listener is controlled by the system permission.
 // Drain old alerts on explicit toggle so they cannot enter a new review session.
 export async function clearCapturedNotifications() {
-  if (onAndroid()) await NativeTools.getCaptured();
+  if (paired()) await resetCapture();
+  else if (onAndroid()) await NativeTools.getCaptured();
 }

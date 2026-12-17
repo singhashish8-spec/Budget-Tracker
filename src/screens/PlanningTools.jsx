@@ -51,9 +51,10 @@ export default function PlanningTools({section}) {
     {section==='inbox' && <>
       <label><input type="checkbox" checked={data.sms} onChange={()=>run(()=>repo.setSetting('local.reviewSms',data.sms?'0':'1'))}/> Review future SMS before posting</label>
       <small>SMS access is separate. Pay-later messages always need review. Pending items and undo history stay on this device and are excluded from backups.</small>
+      <Button onClick={()=>go('upi')}>UPI activity · {state.captureQueue.filter(x=>x.app).length} app alerts</Button>
       <Button onClick={()=>go('csvImport')}>Import statement</Button>
       {!state.captureQueue.length && !data.rows.some(r=>!r.action) && <p>No pending items</p>}
-      {[...state.captureQueue,...data.rows.filter(r=>!r.action)].map(r=><Candidate key={r.id} row={r} txns={state.txns} decide={(item,action,link)=>run(async()=>{
+      {[...state.captureQueue.filter(x=>!x.app),...data.rows.filter(r=>!r.action)].map(r=><Candidate key={r.id} row={r} txns={state.txns} decide={(item,action,link)=>run(async()=>{
         if (!r.key) await repo.enqueueReview([r]);
         await repo.decideReview(item,action,link);
         if (!r.key) set({captureQueue:state.captureQueue.filter(x=>x.id!==r.id)});

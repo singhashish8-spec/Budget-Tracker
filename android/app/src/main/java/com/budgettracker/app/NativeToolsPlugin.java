@@ -42,9 +42,7 @@ public class NativeToolsPlugin extends Plugin {
 
     @PluginMethod
     public void isNotificationAccessEnabled(PluginCall call) {
-        String pkg = getContext().getPackageName();
-        String enabled = Settings.Secure.getString(getContext().getContentResolver(), "enabled_notification_listeners");
-        boolean granted = !TextUtils.isEmpty(enabled) && enabled.contains(pkg);
+        boolean granted = CaptureStore.granted(getContext());
         JSObject ret = new JSObject();
         ret.put("enabled", granted);
         call.resolve(ret);
@@ -62,35 +60,11 @@ public class NativeToolsPlugin extends Plugin {
         }
     }
 
-    // Drains the capture queue BankNotificationListenerService has been
-    // writing to — each item is returned exactly once (read-and-clear), so the
-    // JS side treats them like a one-shot inbox rather than needing its own
-    // high-water mark.
-    @PluginMethod
-    public void getCaptured(PluginCall call) {
-        SharedPreferences prefs = getContext().getSharedPreferences(
-                BankNotificationListenerService.PREFS_NAME, android.content.Context.MODE_PRIVATE);
-        synchronized (BankNotificationListenerService.class) {
-            try {
-                JSONArray arr = new JSONArray(prefs.getString(BankNotificationListenerService.KEY_ITEMS, "[]"));
-                prefs.edit().putString(BankNotificationListenerService.KEY_ITEMS, "[]").apply();
-                JSArray out = new JSArray();
-                for (int i = 0; i < arr.length(); i++) {
-                    JSONObject src = arr.getJSONObject(i);
-                    JSObject item = new JSObject();
-                    item.put("package", src.optString("package", ""));
-                    item.put("title", src.optString("title", ""));
-                    item.put("text", src.optString("text", ""));
-                    item.put("postedAt", src.optLong("postedAt", 0));
-                    out.put(item);
-                }
-                JSObject ret = new JSObject();
-                ret.put("items", out);
-                call.resolve(ret);
-            } catch (Exception e) {
-                call.reject("Couldn't read captured notifications", e);
-            }
-        }
+    // A legacy web bundle must never consume a v2 queue.
+    @PluginMethod public void getCaptured(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("items",new JSArray());
+        call.resolve(result);
     }
 
     // Loads the given HTML into a hidden WebView and hands it to Android's

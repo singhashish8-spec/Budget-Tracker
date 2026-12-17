@@ -1,175 +1,68 @@
-# Budget Tracker | Product roadmap to 2.0
+# Budget Tracker 2.0 | Android-first paired releases
 
-16 December 2026 · Planning baseline 6229dae · Web 1.7.1 · Android 1.4 (7) · Schema 13
+17 December 2026 · Proposed delivery plan · No release or version bump
 
-**Product promise** — A person paid monthly in India can see what is left until payday, understand every deduction and recover their records after changing phones. The core experience works offline, even without SMS access.
+**One app, one tested pair per milestone.** Each candidate installs offline with a complete web experience inside the original Android app. Each demo starts with an Android capability and ends with a visible result in the ledger. Internal candidates can move quickly. Aim for one public in-place upgrade after validation, followed by compatible air updates on request.
 
-Proposed sequence for one full-time developer with part-time design and Android testing. Weeks are estimates. Reserve one day a week for testing and corrections. Release only after the evidence listed below exists. The versions are planning labels.
+## Starting point
 
-[Current foundation review and device checklist](foundation-review.md)
+| Component | Baseline | Target |
+| --- | --- | --- |
+| Original Android | com.budgettracker.app · 1.4 (7) | Preserve identity, data and signing lineage. Reserve the next unused higher code for each candidate. |
+| Web | Published 1.7.2 · UPI work local at a76a44f | Bundle the exact tested snapshot. Record independent web and shell versions. |
+| Bridge | Existing Capacitor plugins, no negotiated contract | Versioned capabilities with a legacy fallback |
+| Storage | SQLite schema 14, backup format 4 | Keep readable through migration, verify restore before changing storage |
+| Updates | Original latest.json, version-driven publishing | Protect legacy clients and stage new pairs separately |
 
-## Delivery plan
+[Current APK and web inventory](apk-web-inventory.md) · [Architecture](base-architecture.md) · [Foundation checklist](foundation-review.md)
 
-The first decision is whether a user can trust the current records after a correction, upgrade or restore. Start urgent fixes immediately. Defer new feature work and visual redesign until the foundation review. Keep the manual, offline path available at every milestone.
+## Delivery order
 
-| Stage | Estimated effort | Proposed release | Decision to advance |
-|---|---|---|---|
-| A · Foundation | 5–9 weeks | 1.7.2 corrections, 1.8 recovery | Pass the foundation review below |
-| B · Financial intelligence | 2–4 weeks | Internal candidate | Reconcile money, obligations and spending projections across all inputs |
-| C · Features | 2–3 weeks | 1.9 candidate | Capture, correction and payment workflows pass end to end |
-| D · UI and usability | 3 weeks | 2.0 beta | Users complete the four core tasks independently |
-| E · Production | 4+ weeks | 2.0 stable | Complete a full pilot cycle and meet the release criteria |
+Proposed 14–18 engineering weeks for one developer with device testing available. Allow separate time for provider approval, Play review and failed gates. At the end of each week, show one working journey on a phone and one failure scenario. Record evidence in project history. Advance on passing tests.
 
-Allow roughly 16–23 weeks through a first four-week pilot, longer if evidence is incomplete. The patch is included in A. Re-estimate after the first audit and again after the recovery rehearsal. This replaces the earlier 13-week plan. The [architecture plan](base-architecture.md) supplies engineering detail. [Historical phases](phases.md) describe past work.
+| Pair | Effort | APK first | Web delivered alongside | Demo and release gate |
+| --- | --- | --- | --- | --- |
+| P0 · Upgrade rehearsal | 1–2 weeks | Verify signer and backup paths. Build an unpublished candidate with embedded assets and a read-only capability report. | Show shell, web, bridge and database versions, offline state and fallback reason in Settings. | Upgrade a seeded 1.4 installation offline. Compare balances, links, counts and settings. Restore on a clean device. Missing bridge still allows manual entry. |
+| P1 · Source controls | 2 weeks | Enforce default-off package and event-type choices before persistence. Handle system revocation and purge pending items. | Connections screen shows independent access, active source, last event, pause and delete controls. | Allow PhonePe only. A different app and an OTP leave zero stored payloads. Revoke, reboot and verify capture stays off. |
+| P2 · Reliable capture | 2–3 weeks | Minimise events, protect the pending queue, add stable IDs, acknowledgement, expiry and capacity handling. | Review Inbox imports atomically, displays missed coverage and supports retry. | Kill the process before commit and after commit before acknowledgement. Replay yields one inbox item and zero automatic expenses. |
+| P3 · Unified UPI | 2–3 weeks | Deliver verified package provenance and selected statement imports. Gate SMS separately. | Extend local UPI work with app, bank, account suffix, reference, source evidence, confirm, separate and undo. | One payment seen three ways counts once. Two real equal payments survive. Missing bank stays unknown. |
+| P4 · Shopping and refunds | 2 weeks | Separate merchant adapters, Android sharing and scoped file intake. | Timeline joins orders, deliveries, returns and actual credits to reviewed payments. | ₹800 paid, ₹150 refund requested still shows ₹800 spent. Confirmed linked credit changes net spend to ₹650. |
+| P5 · Money and recovery | 3 weeks | Test reminders, device lock, backup recovery, storage pressure and interrupted migrations. | Explain payday balance, EMI corrections, transfers and forecast exclusions. Preview restore differences. | Edit a linked early closure, reconcile the forecast, then restore on another phone and compare totals to the rupee and paise. |
+| P6 · Public candidate | 2–3 weeks | Verify signatures, update eligibility, offline fallback, permissions and real upgrade path. | Add release diagnostics, accessible recovery instructions and compatibility messages. | Pass the device matrix and launch scorecard. Stage to testers, then release the same verified pair on owner instruction. |
 
-## Cross-stage commitments
+The [earlier test catalogue](acceptance-baseline-2026-12-16.md) retains the detailed controls. Apply A throughout, starting with money and restore checks in P0. Apply B in P5, C in P1–P4, D usability checks throughout and E at P6. Carry forward the 90-day review. Card reconciliation, a broad visual redesign and paid plans remain deferred. Do not block launch on optional providers.
 
-**Project history is mandatory throughout.** Follow the [recording protocol](../history/README.md) after every discussion, idea, change, error, test and handoff. Include a dated session and current status in every review. This applies from day one.
+## Connecting apps
 
-**Shopping review** — [Detailed plan and merchant tests](shopping.md). A covers permission boundaries and source availability. B links orders, payments and refunds. C pilots historical imports and near-real-time alerts for one validated merchant before expanding to Amazon India, Flipkart, Zepto and Blinkit. D adds personal spending review. E verifies each source separately. The estimate above excludes this additional scope pending sample and device testing. Keep unverified sources disabled.
+Each row is a validation target. A provider is supported only after redacted fixtures and a device test establish what it actually supplies. Show coverage dates, gaps and the evidence behind each field. No promise of universal access or complete real-time history.
 
-## A · Foundation
+| Target | New activity | Older records and limits |
+| --- | --- | --- |
+| BHIM, Google Pay, PhonePe, Paytm | Test one adapter per app, beginning with PhonePe. Use eligible posted alerts after consent. | User-selected exports where available or bank statements. A bank entry alone may leave the payment app unknown. |
+| Amazon Pay and Amazon India | Distinguish payment evidence from shopping events even when the package is shared. Require separate choices. | Review exported records and receipts. Ambiguous alerts stay unclassified. |
+| Flipkart, Zepto, Blinkit | Opt-in order and refund status events | Selected order files or shared receipts. An order status never authorises a ledger entry. |
+| Bank and other apps | Supported alerts or documented provider API with scoped, revocable consent | CSV first, supported PDF templates next, preview unrecognised formats or enter manually. |
 
-### First ten working days
+Android notification access is broader than the app's internal selection. Explain this before opening system settings. Filter locally before writing anything. Never collect private app databases, credentials, OTPs or screen content. Keep statement import and manual tracking available with all optional permissions denied. Exclude restricted SMS permissions from Play builds unless eligibility, declaration and approval are established. Review merged manifests including dependencies.
 
-| When | Action | Evidence to keep |
-|---|---|---|
-| Days 1–2 | Record the baseline build, tests, known bugs and available devices. Trace ₹123.45 from manual entry, SMS and CSV through export and restore. | Reproduction steps, actual stored values and redacted test data |
-| Days 3–4 | Write the product brief, posting rules and acceptance cases. Add pull-request checks and regression tests for the active financial defects. | Reviewed rules, failing examples and blocked failed build |
-| Days 5–8 | Fix the defects independently. Extract only the shared rules needed for each fix. | Before/after results on old and new records |
-| Days 9–10 | Rehearse the patch on a copy, test on Android and review release compatibility. | Release or hold decision per fix, updated estimates and remaining risks |
+## How to ship a pair
 
-### Foundation readiness register
+1. Freeze one revision. Confirm the signing certificate matches the installed app before promising an upgrade. If it differs, stop and recover the authorised signing path. Never ask users to uninstall to solve a signing mismatch.
+2. Run npm ci --legacy-peer-deps, npm run verify and npx cap sync android in clean CI. Build the signed APK for the original distribution route and an AAB if targeting Play. Extract and compare the embedded web file hashes against the tested output. Test the delivered install on each intended channel.
+3. Generate a signed release record containing revision, package, signer fingerprint, channel, shell code, web version, bridge range, required capabilities, schema read/write ranges, backup formats, asset hashes, expiry and monotonic release number. Keep immutable current and previous artifacts. Store signing keys outside the repository.
+4. Keep the original latest.json restricted to builds tested on code 7. Current main publishing removes older ZIPs. Archive old files and introduce a separate candidate feed before merging incompatible web changes. Never rely on an old client enforcing new manifest fields. Keep Play builds on embedded assets pending channel review.
+5. For eligible air updates, native code verifies the signature, digest, channel, compatibility and replay protection before activation. Reject tampering, expired releases and unsupported combinations. Boot the last compatible local bundle offline. Require successful bridge, database and first-screen checks before marking healthy.
+6. Pilot on a Samsung S24 and a lower-memory supported device. Cover minimum and target Android versions in emulators, denied permissions, reboot, force-stop and reopen, interrupted import, low storage, screen reader and large text. Record build IDs, redacted evidence, actual results and unresolved defects.
+7. Stop rollout on any data loss, unauthorised capture, duplicate posting or repeat boot failure. Roll back assets only when the previous reader and writer support the current schema. Otherwise preserve data, enter recovery and ship a forward repair. Never automatically clear the database.
 
-This is a proposed work register. The starting observations reflect the repository review. An evidence gap means verification remains open. For each row record **open, in progress, verified or blocked**, an owner, a build ID and a link to results. The developer may cover multiple roles.
+## First sprint backlog
 
-| ID | Area | Starting point | Evidence required to close |
-|---|---|---|---|
-| 01 | Vision and scope | India-first offline tracker | Product owner confirms primary user, payday problem, manual fallback, exclusions and success measures in a short PRD |
-| 02 | Architecture | Large shared context and selectors | Trace one full workflow through the proposed boundaries and test its rules without React |
-| 03 | Money | SMS rounds decimal values | Document units, scale, date boundaries and rounding. Demonstrate exact decimal handling in a test harness and flag any remaining legacy loss |
-| 04 | Data integrity | Schema 13, historical records | Reconcile balances, stable identifiers, linked records and interrupted writes on a copy |
-| 05 | Security and privacy | Local SQLite and app lock | Review access, logs, backups, signing and data deletion. Document actual protections and resolve critical exposures |
-| 06 | Recovery | JSON and ZIP paths exist | Pass the recovery matrix in A2 |
-| 07 | Failure handling | Recovery paths need device evidence | Simulate full storage, interrupted import and restart. Show actionable errors and safe retries |
-| 08 | QA | Existing tests missed money errors | Add regression, real SQLite, migration and device suites. Record pass counts and uncovered cases |
-| 09 | Coding standards | JavaScript, lint | Check types on new money contracts, document module boundaries and enforce lint |
-| 10 | Git and releases | Automated OTA publication on main | Demonstrate failed checks prevent publication and incompatible updates are refused |
-| 11 | Performance | Device baseline pending | Measure cold start, save, search and dashboard on S24 and mid-range Android with 10 years and 100,000 synthetic rows |
-| 12 | Android behaviour | Native capture and alarms | Test reboot, restricted background, offline mode, revoked access and return from force-stop |
-| 13 | Automation | Parser and CSV paths exist | Define labelled fixtures, matching rules and review thresholds. Reproduce duplicate and failed-payment risks |
-| 14 | Consent | SMS and notification access | Verify decline, revoke and re-enable paths. Manual budgets and entry remain usable |
-| 15 | Business rules | Rollover, EMI and precision defects | Pass A1 and agree how refunds, transfers, loan principal, interest, salary cycles and backdated edits affect totals |
-| 16 | Design system | Nine skins | Inventory shared tokens and define loading, empty, error, pending and offline states before visual work |
-| 17 | Accessibility and localisation | Baseline pending | Record TalkBack, text scaling, Indian currency grouping, date and language fallback checks |
-| 18 | Store readiness | Public distribution review pending | Map sensitive permissions, data flows and applicable policy questions. Assign pre-launch review and fallback if SMS distribution is unavailable |
-| 19 | Documentation and AI workflow | Existing engineering and history docs | Establish repository agent guidance, review checklist and links to canonical rules. Verify handoff from a clean checkout |
-| 20 | Scalability and commercial scope | Device-local app | Record deferred sync, shared accounts, AI decisions with demand and support criteria |
+- [ ] Release engineer — inventory current signing lineage and preserve the production web archive. Disable publishing in the candidate workflow and prove it cannot write latest.json.
+- [ ] Android — expose a read-only capability report from MainActivity and the registered plugins. Keep existing methods intact. Establish the bundled offline boot path.
+- [ ] Web — consume that report in Settings. Test absent, malformed, older and newer bridge responses with optional features disabled by default.
+- [ ] QA — seed fictional transactions, linked EMI, shopping, preferences and a backup. Compare upgrade and fresh restore against the same expected values. Test an incompatible bundle and a corrupt archive.
+- [ ] Maintainer — attach the pair record and device results to history. Keep P1 blocked until the upgrade and recovery evidence passes.
 
-**Performance targets for investigation** — Measure p95 over repeated runs with device, OS and dataset recorded. Aim for cold launch under 2 s, save under 200 ms and dashboard and search under 300 ms each. Record memory and battery impact. Prioritise measured bottlenecks before expanding scope.
+## Platform references
 
-### A1 · Correct the numbers | 1.7.2
-
-The previous review reported 66 passing tests alongside incorrect money and payment displays. Start each fix with a failing example. Keep the first patch compatible with schema 13.
-
-| Order | Change | Acceptance check |
-|---|---|---|
-| 01 | Add pull-request checks for clean install, lint, tests and build. Run them before publication in deploy-ota.yml as well. Separate candidate builds from automatic public distribution. | A deliberately failing fixture blocks publication. A passing candidate can be installed privately. |
-| 02 | In src/state/selectors.js and EnvelopesScreen, leave carried funds in their original envelopes. Track unallocated funds separately. Show a transfer as equal and opposite changes. | ₹1,000 carried in Food with no new income gives ₹0 free to assign. Moving ₹300 to Travel leaves ₹700 and ₹300. A further ₹100 purchase leaves ₹900 total. |
-| 03 | Replace the 12-month cutoff with a running balance from recorded history. Define an opening balance for incomplete imports. Recalculate after edits. | A month-13 balance survives. An overspend of ₹200 stays visible across an empty month. Editing an old expense changes the current balance once. |
-| 04 | In selectors, RemindersScreen and ReminderDetail, label elapsed instalments as scheduled. Show confirmed progress only where evidence exists. | A past 12-month schedule with no records reads “12 scheduled · Payment history unknown”. No paid badge or automatic arrears claim. |
-
-**Existing users** — Preview changed totals against a backup copy. Flag overallocated budgets for review, preserve original entries and show why the free amount changed. Never create historical payment records from elapsed time. Explain the change in release notes.
-
-**Exit** — Engineering demonstrates the examples on old and new data. QA verifies the actual candidate on a Samsung S24 and a second Android device. Ship independent fixes separately if a slower change would delay a safe correction.
-
-### A2 · Make recovery dependable | 1.8
-
-- **Engineering** — Create a synthetic household dataset containing accounts, transfers, split purchases, refunds, goals, loans, warranties with attachments and 18 months of budgets. Record expected row counts, relationships, file hashes and balances independently.
-- **Android QA** — Exercise fresh install, previous APK upgrade, web update, interrupted update, low storage, corrupt archive and restore on a different phone. Test JSON and ZIP against their documented scope. Preview exclusions before export.
-- **Engineering** — Stage and validate restores before replacement. Preserve the prior database on failure. Show last verified backup time, location and a guided restore. Review app lock, backup confidentiality, logs and update authenticity. Describe the actual protections in Settings.
-- **Release owner** — Record compatible native, web and schema versions. Rehearse rollback with a compatible build on a copy. For irreversible migrations, prepare a forward repair and verified pre-upgrade export.
-
-**Exit** — Every supported round trip reconciles to the paise. All failed restores leave the original usable. No raw financial messages in diagnostics. Stop rollout on any unexplained discrepancy.
-
-### Foundation review
-
-Engineering links the results, QA repeats critical cases and the product owner records the decision in the existing decision log. All 20 areas need a disposition. Hold feature and UI work for any open risk of lost data, wrong confirmed totals, privacy exposure or unsafe updates. Record other gaps with an owner, due milestone and mitigation. A completed assessment alone does not prove a fix. If decimal loss persists, complete the money conversion below as part of A after recovery is proven.
-
-## B · Financial intelligence
-
-1. Introduce integer paise after the recovery rehearsal. Test old and new exports, repeated migrations and rejection of incompatible bundles. Never reconstruct missing historical precision. Skip conversion work already completed in A.
-2. Separate posted account entries, budget allocations, debt and forecasts. Check a ₹10,000 card purchase and repayment produce ₹10,000 total expense and zero remaining liability. Verify transfers, reversals, partial refunds and old edits.
-3. Build the payday calculation described in D as a pure function. Test missing balances, delayed salary and protected funds before presenting any result.
-4. Compare totals across ledger, budget, reports, backup and restored database for the same synthetic household. Explain differences in scope explicitly.
-
-**Exit** — No unexplained differences to the paise. Replaying the same import or migration changes nothing. Every forecast deduction can be traced to a record or explicit assumption.
-
-## C · Capture and correction | 1.9 candidate
-
-Build a single review inbox for SMS, notifications and CSV. Show source, account, amount and reason for uncertainty. Offer Confirm, Edit, Merge, Ignore and Undo. Keep uncertain entries outside confirmed totals. Manual entry remains available throughout.
-
-| Fixture | Expected result |
-|---|---|
-| UPI payment appears in SMS, notification and later CSV | One expense with traceable sources |
-| Two purchases of the same amount minutes apart | Preserve both when references differ. Ask when uncertain. |
-| Credit card purchase and subsequent card repayment | One purchase expense and a transfer between tracked accounts |
-| Bill reminder, failed debit, reversal, partial refund | No phantom purchase. Link corrections to the original where possible. |
-| Previously confirmed EMI imported again | One linked instalment. Unlinking restores the previous status. |
-
-Add persistent instalment records with due date, amount, evidence and status. Support user-confirmed prior payments, partial payments and early closure. Migrate unknown history as unknown. Include these records in recovery tests before enabling the feature.
-
-**Exit** — Use at least 500 labelled, anonymised or synthetic examples across supported message formats. Require ≥99% precision among automatically posted transactions and publish coverage separately. Require zero false postings in the reminder and failed-payment fixtures. Route unsupported formats to review.
-
-## D · Daily experience | 2.0 beta
-
-**Design and product** — Prototype three tasks before rebuilding screens. Test on a narrow Android display, large text, light and dark themes, TalkBack and one-handed use. Check all existing skins for legibility.
-
-| Moment | Screen and action | Success test |
-|---|---|---|
-| First use | Choose payday, opening funds and recurring commitments. Offer manual setup and optional capture later. | First useful budget within three minutes without permissions |
-| Daily check | Home shows remaining flexible funds, days to payday, upcoming bills and pending reviews. Tap any number for its calculation. | At least 8 of 10 testers explain the amount correctly within 10 seconds |
-| At checkout | Quick Add opens with amount focused, recent categories and visible account. Offer undo. | Median saved expense in under 10 seconds |
-| Weekly review | Review captures, match repayments, reconcile balances and move category funds. | At least 8 of 10 complete unaided within five minutes |
-
-Suggested navigation — Home, Activity, Plan and More, with persistent Add. Keep goals, warranties, net worth and detailed insights accessible without crowding Home.
-
-### The signature feature — What can I spend until payday?
-
-Start with cleared spendable account funds. Subtract unpaid commitments due before payday, protected savings held in those accounts and the user's buffer. Deduct each obligation once, even when also funded in an envelope. Exclude unused credit and expected salary. Show category limits separately.
-
-**Worked example** — ₹42,000 cleared less ₹18,000 rent, ₹6,000 EMI, ₹5,000 protected savings and ₹3,000 buffer leaves **₹10,000**. Paying rent reduces both cleared funds and rent outstanding by ₹18,000. The answer stays ₹10,000. A ₹400 discretionary purchase brings it to ₹9,600.
-
-Show a shortfall when negative. If balances are stale or a payment is uncertain, show the last reconciliation date and the amount needing review. Withhold a confident spending figure when inputs are missing. Test calendar months, off-cycle salaries, delayed salary and overlapping reservations.
-
-## E · Production readiness | 2.0
-
-Before public release, review current store eligibility for financial and SMS functionality, applicable Indian privacy obligations, disclosures, third-party licences, support and deletion procedures. Document the outcome. If permissions are unavailable, validate a manual and CSV-only distribution path. Repeat performance and recovery checks on the signed candidate.
-
-Recruit 20–30 consenting testers covering manual users, heavy UPI users, credit cards, EMIs and non-calendar pay cycles. Follow at least one payday and one month boundary. Extend the beta if needed. Collect opt-in task results and redacted errors. Keep transaction content on device.
-
-| Scorecard | Points | Evidence required for full points |
-|---|---:|---|
-| Money and payment accuracy | 3 | All reconciliation fixtures pass, no unresolved incorrect totals or false paid states |
-| Recovery and privacy | 2 | Recovery matrix passes, update rollback rehearsed, privacy review complete |
-| Capture quality | 1 | Precision target met, coverage reported, all duplicate and reversal cases pass |
-| Daily usability | 2 | All four task targets met, no blocking accessibility defects |
-| Android reliability | 1 | ≥99.5% crash-free sessions over at least 1,000 observed sessions and tested offline launch |
-| Sustained usefulness | 1 | At least 60% of activated testers complete a review in week four. Report numerator and denominator. |
-
-Activation means setting a budget and recording or confirming a transaction. Score each row only when evidence exists. Mark missing evidence as unverified. These are proposed targets. A small pilot gives directional evidence only.
-
-**Release decision** — Require all ten points for the 10/10 claim. Block public rollout for data loss, wrong totals, privacy exposure or failed recovery regardless of score. Expand from internal testing to a small opt-in cohort before wider distribution. Check results after 48 hours and seven days. Pause distribution if any blocker appears, preserve records and verify the repair against the triggering case.
-
-## After launch | First 90 days
-
-1. If reviews take too long, prioritise reusable merchant rules and bulk corrections with undo. Measure median review time and correction rate.
-2. If users regularly run short before payday, trial a 30-day cash-flow preview with editable assumptions. Compare predicted and actual closing balances.
-3. If users return for goals, trial a purchase simulator showing the impact on bills and goal dates. Measure repeat use after four weeks.
-4. Revisit shared households, sync, paid features and AI only with evidence of demand, a privacy design and a support budget. Keep export and recovery available to everyone.
-
-**Weekly operating rhythm** — Product selects one user problem and a measurable outcome. Engineering links each fix to a regression test. QA records build, device, expected result and actual result. At review, decide to release, revise or defer. Update docs/history/status.md only when work actually ships or its status changes.
-
-## Deferred until core product completion
-
-Subscription tracking work and paid plans are outside the current milestones. REM-01 remains open. When resumed, verify a 15 July annual renewal produces no August alert, handles leap days and replaces stale alarms after edits. Existing subscription data stays intact.
+[Android application sandbox](https://source.android.com/docs/security/app-sandbox) · [Notification listener](https://developer.android.com/reference/android/service/notification/NotificationListenerService) · [Document picker](https://developer.android.com/training/data-storage/shared/documents-files/) · [Android updates](https://developer.android.com/google/play/app-updates) · [Play SMS policy](https://support.google.com/googleplay/android-developer/answer/10208820)

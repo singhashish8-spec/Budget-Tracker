@@ -1,3 +1,4 @@
+import { paired } from './shell.js';
 import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 
@@ -53,7 +54,7 @@ export async function initLiveUpdates() {
     /* not fatal */
   }
   // Fire-and-forget: an update check must never delay or break app startup.
-  checkForUpdate().catch(() => {});
+  if (!paired()) checkForUpdate().catch(() => {});
 }
 
 export function validManifest(m) {
@@ -81,12 +82,13 @@ async function checkForUpdate() {
 // browser build has no bundle to swap.
 
 export function updatesSupported() {
-  return Capacitor.isNativePlatform();
+  return Capacitor.isNativePlatform() && !paired();
 }
 
 // Fetch the published manifest { version, checksum, url } from GitHub Pages, or null if
 // unreachable (offline / host down).
 export async function fetchManifest() {
+  if (paired()) throw Error('Embedded candidate only');
   try {
     const res = await fetch(`${MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) return null;
@@ -109,6 +111,7 @@ export async function getCurrentVersion() {
 // downloaded copy of the same version instead of fetching it again. Returns the
 // bundle so it can be applied.
 export async function downloadUpdate(manifest, onProgress) {
+  if (paired()) throw Error('Embedded candidate only');
   if (!validManifest(manifest) || !isNewerVersion(manifest.version, await getCurrentVersion())) {
     throw new Error('Invalid or outdated update');
   }
@@ -139,5 +142,6 @@ export async function downloadUpdate(manifest, onProgress) {
 // Switch to the downloaded bundle and reload into it — the "restart" the user
 // confirms. capgo swaps the active bundle and reloads the web view in place.
 export async function applyUpdateAndReload(bundleId) {
+  if (paired()) throw Error('Embedded candidate only');
   await CapacitorUpdater.set({ id: bundleId });
 }

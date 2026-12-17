@@ -49,3 +49,6 @@ history in one screen.
 | What do order notifications prove? | Session 27 · QA-only per-store opt-in shows possible status updates. Never post money from a merchant notification. Link confirmed payments separately. |
 | Which app receives the web features? | Session 28 · Original app via latest.json. No QA distribution. Native shopping alerts excluded. Preserve the previous archive. |
 | How should requested updates be delivered? | Session 31 · Use the existing original-app OTA workflow directly. No download kits. Verify Pages delivery separately from the automated commit. |
+| How should UPI app and bank labels be attributed? | Session 33 · Use notification package, reliable sender or account evidence and user labels. Unknown fields stay visible. Require review when references are missing and never infer the app from a payee. |
+| How will Android and web ship together? | Session 35 · Proposed APK-first paired candidates with embedded assets, original identity, legacy-safe OTA and consent-gated adapters. Preserve the existing stack. No publication or permission bypass. |
+| How is the new APK isolated? | Session 36 · Candidate uses embedded assets and no original-feed downloads. Acknowledge UPI after durable decision and Messages after durable inbox insert. Existing clients retain original feed. |

@@ -1,3 +1,4 @@
+import { upiApps, upiHistory } from '../domain/upi.js';
 import { stageStatement } from '../services/csvImport.js';
 import { atomic } from './atomic.js';
 import { transactionPaise, exactRupees } from '../domain/money.ts';
@@ -72,7 +73,11 @@ async function insertTransactionRow(db, txn) {
 
 export async function addTransaction(txn) {
   const db = await getDb();
-  const id = await insertTransactionRow(db, txn);
+  const id = txn.upiInfo ? await atomic(db,async conn=>{
+    const key=await insertTransactionRow(conn,{...txn,method:'upi'});
+    await conn.run('INSERT INTO settings(key,value) VALUES (?,?)',['upi.label.'+key,JSON.stringify(txn.upiInfo)]);
+    return key;
+  }) : await insertTransactionRow(db, txn);
   await persist();
   return id;
 }
@@ -150,6 +155,7 @@ export async function deleteTransaction(id) {
   // Detach any stored SMS rows first (keep the body as de-dup memory) so the
   // foreign key from sms_log.txn_id doesn't block the delete — see code 787.
   await db.run(`UPDATE sms_log SET txn_id = NULL WHERE txn_id = ?`, [id]);
+  await db.run("DELETE FROM settings WHERE key=?",['upi.label.'+id]);
   await db.run(`DELETE FROM transactions WHERE id = ?`, [id]);
   await persist();
 }
@@ -257,7 +263,7 @@ export async function setSetting(key, value) {
 // can never lock the user out on a device whose biometrics aren't set up.
 export async function listSettingsForBackup() {
   const db = await getDb();
-  const res = await db.query(`SELECT key, value FROM settings WHERE key NOT GLOB 'local.*' AND key NOT IN ('appLock', 'rcsCaptureEnabled', 'clipboardCaptureEnabled')`);
+  const res = await db.query(`SELECT key, value FROM settings WHERE key NOT GLOB 'local.*' AND (key NOT GLOB 'upi.label.*' OR substr(key,11) IN (SELECT id FROM transactions)) AND key NOT IN ('appLock', 'rcsCaptureEnabled', 'clipboardCaptureEnabled')`);
   return res.values ?? [];
 }
 
@@ -812,7 +818,7 @@ export async function enqueueReview(items) {
     for (const t of items) {
       const {id,merchant,amount,type,source,account,cat,reason} = t;
       const occurredAt = t.occurredAt ?? t.postedAt ?? t.smsDate;
-      const item = {id,merchant,amount,type,source,account,cat,reason,occurredAt};
+      const item = {id,merchant,amount,type,source,account,cat,reason,occurredAt,upiInfo:t.upiInfo};
       await db.run('INSERT OR IGNORE INTO settings(key,value) VALUES (?,?)',
         ['local.review.'+id, JSON.stringify(item)]);
     }
@@ -833,6 +839,7 @@ export async function decideReview(item, action, link) {
         if (!row || JSON.stringify(row)!==entry.snapshot) throw Error('Transaction changed. Review Activity.');
         await db.run('DELETE FROM transactions WHERE id=?',[entry.link]);
       }
+      if (entry.upiInfo && entry.action==='post') await db.run('DELETE FROM settings WHERE key=?',['upi.label.'+entry.link]);
       delete entry.action;
       delete entry.snapshot;
       delete entry.link;
@@ -845,6 +852,12 @@ export async function decideReview(item, action, link) {
         entry.merchant=item.merchant.trim();
         if (action==='post') {
           entry.link=newId('txn');
+          if (entry.upiInfo) {
+            const existing=(await db.query("SELECT value FROM settings WHERE key GLOB 'upi.label.*' AND substr(key,11) IN (SELECT id FROM transactions WHERE type=?)",[entry.type])).values||[];
+            if (entry.upiInfo.ref && existing.some(l=>JSON.parse(l.value).ref===entry.upiInfo.ref)) throw Error('Reference already recorded. Merge instead.');
+            await db.run('INSERT INTO settings(key,value) VALUES (?,?)',['upi.label.'+entry.link,JSON.stringify(entry.upiInfo)]);
+            entry.method='upi';
+          }
           await insertTransactionRow(db,{...entry,id:entry.link,date:new Date(entry.occurredAt).toLocaleDateString('en-IN'),
             smsDate:entry.source==='sms'?entry.occurredAt:null});
           entry.snapshot=JSON.stringify((await db.query('SELECT * FROM transactions WHERE id=?',[entry.link])).values[0]);
@@ -863,5 +876,41 @@ export async function decideReview(item, action, link) {
 export async function removeReviewKey(key) {
   if (!key.startsWith('emi.payment.') && !key.startsWith('local.')) throw Error('Invalid record');
   await (await getDb()).run('DELETE FROM settings WHERE key=?',[key]);
+  await persist();
+}
+
+// Re-read inside the transaction so two open previews cannot post one UTR twice.
+async function recordCapture(db,id) {
+  if (id) await db.run('INSERT INTO settings(key,value) VALUES (?,?)',['local.capture.'+id,'{}']);
+}
+export async function skipAlert(id) {
+  await recordCapture(await getDb(),id);
+  await persist();
+}
+export async function applyUpi(item, link = '') {
+  if (!transactionPaise(item.amount) || !['income','expense'].includes(item.type) ||
+      !Number.isFinite(item.occurredAt) || !item.merchant?.trim() ||
+      (item.app && !upiApps.includes(item.app)) || (item.ref && !/^\d{12}$/.test(item.ref)) ||
+      (item.bank && item.bank.length>60)) throw Error('Check the payment details');
+  await atomic(await getDb(), async db=>{
+    await recordCapture(db,item.eventId);
+    const labels=(await db.query("SELECT key,value FROM settings WHERE key GLOB 'upi.label.*'")).values??[];
+    const txns=(await db.query('SELECT id,amount,type,method,merchant,account,source,sms_address FROM transactions WHERE type=?',[item.type])).values??[];
+    const texts=Object.create(null);
+    if (item.ref || link) {
+      for (const r of (await db.query('SELECT txn_id,raw_sms FROM sms_log WHERE txn_id IS NOT NULL')).values??[])
+        (texts[r.txn_id]??=[]).push(r.raw_sms);
+    }
+    const history=upiHistory(txns,texts,labels.map(l=>({...JSON.parse(l.value),key:l.key})));
+    const previous=history.find(t=>t.id===link);
+    if (item.ref && history.some(t=>t.ref===item.ref && t.id!==link)) throw Error('Reference already recorded. Link to that payment.');
+    if (link && !txns.some(t=>t.id===link && t.amount===item.amount)) throw Error('Check amount and direction');
+    if (previous?.ref && item.ref && previous.ref!==item.ref) throw Error('Different references. Keep the payments separate.');
+    const id=link||newId('upi');
+    if (!link) await insertTransactionRow(db,{...item,id,method:'upi',account:item.bank||item.app||'UPI',
+      date:new Date(item.occurredAt).toLocaleDateString('en-IN'),smsDate:item.source==='sms'?item.occurredAt:null});
+    const info={app:item.app||previous?.app||'',bank:item.bank||previous?.bank||'',ref:item.ref||previous?.ref||''};
+    await db.run('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)',['upi.label.'+id,JSON.stringify(info)]);
+  });
   await persist();
 }

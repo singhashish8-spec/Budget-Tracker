@@ -29,6 +29,12 @@ export function validateBackup(data) {
   for (const w of data.warranties ?? []) if (w.amount != null) exactRupees(w.amount);
   for (const c of data.warrantyClaims ?? []) if (c.cost != null) exactRupees(c.cost);
   for (const kv of data.settings ?? []) {
+    if (String(kv.key).startsWith('upi.label.')) {
+      const info=JSON.parse(kv.value);
+      if (!info || typeof info.app!=='string' || info.app.length>60 ||
+          typeof info.bank!=='string' || info.bank.length>60 || typeof info.ref!=='string' ||
+          (info.ref && !/^\d{12}$/.test(info.ref))) throw Error('Invalid UPI metadata');
+    }
     if (!String(kv.key).startsWith('emi.payment.')) continue;
     const item=JSON.parse(kv.value);
     if (!item || typeof item.loan!=='string' || !item.loan || !validDay(item.date) ||

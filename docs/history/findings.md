@@ -540,3 +540,6 @@ Recheck possible duplicates when saving because captures may arrive during previ
 
 ## 17 December 2026 · Session 27 · Closure and consent
 An early closure can lose its evidence when a linked expense changes or disappears. Require review before excluding later payments. A general money-text filter could also collect alerts from unselected shopping apps. Route the four recognised package IDs through a separate native gate before any bank heuristic.
+
+## Session 33 · UPI attribution
+A merchant name can include another payment app. Detect the posting app separately from bank evidence. Template-level SMS signatures also remove digits, so use distinct notification identities for UPI candidates. Verify asynchronous save completion before browser reload.

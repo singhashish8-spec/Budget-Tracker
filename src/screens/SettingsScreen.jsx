@@ -1,3 +1,4 @@
+import { paired, shellStatus, resetCapture } from '../services/shell.js';
 import PlanningTools from './PlanningTools';
 import { useEffect, useRef, useState } from 'react';
 import { colors } from '../theme/tokens';
@@ -38,6 +39,15 @@ const SECTIONS = [
 export default function SettingsScreen() {
   const { state, go, goBack, showToast, setCurrency, setSalaryDay, setImpulseThreshold, setZeroBased, setHapticPref, askNotificationPermission, factoryReset, toggleAccount, toggleAppLock, reloadData, setThemeMode, setThemeAccent, setThemeSurface, setMotionPref, setDepth, setFrameRate, toggleRcsCapture, toggleClipboardCapture, confirmCapture, dismissCapture } = useApp();
   const [section, setSection] = useState(null);
+  const [health,report]=useState(null);
+  useEffect(()=>{
+    if(!paired() || section!=='updates') return;
+    const refresh=()=>shellStatus().then(report).catch(()=>report({error:true}));
+    refresh();
+    window.addEventListener('focus',refresh);
+    return ()=>window.removeEventListener('focus',refresh);
+  },[section]);
+
   const [passphrase, setPassphrase] = useState('');
   const [pendingRestore, setPendingRestore] = useState(null);
   const [restoring, setRestoring] = useState(false);
@@ -528,10 +538,10 @@ export default function SettingsScreen() {
             onToggle={toggleClipboardCapture}
           />
 
-          {state.captureQueue.length > 0 && (
+          {state.captureQueue.filter(x=>!x.app).length > 0 && (
             <div style={{ marginTop: 13, paddingTop: 13, borderTop: `1px solid ${colors.divider}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{state.captureQueue.length} captured item{state.captureQueue.length === 1 ? '' : 's'} to review</div>
-              {state.captureQueue.map((item) => (
+              <div style={{ fontSize: 14.5, fontWeight: 600 }}>{state.captureQueue.filter(x=>!x.app).length} captured item{state.captureQueue.filter(x=>!x.app).length === 1 ? '' : 's'} to review</div>
+              {state.captureQueue.filter(x=>!x.app).map((item) => (
                 <div key={item.id} style={{ background: colors.bgApp, borderRadius: 14, padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13.5, fontWeight: 600 }}>{item.merchant}</div>
@@ -570,7 +580,24 @@ export default function SettingsScreen() {
       )}
 
       {/* App updates */}
-      {section === 'updates' && (
+      {section==='updates' && paired() && <div style={card}>
+        <b>Android diagnostics</b>
+        <p>Embedded web {import.meta.env.VITE_APP_VERSION} · Air updates paused for testing</p>
+        {!health?'Checking…':health.error?'Bridge unavailable. Manual tracking remains available.':<>
+          <p>APK {health.version} ({health.code}) · Bridge {health.bridge}</p>
+          <p>Access {health.granted?'granted':'off'} · Listener {health.connected?'connected':'disconnected'}</p>
+          <p>Active sources · {health.sources.join(', ')||'None'}</p>
+          <p>{health.pending} queued · {health.dropped} expired or overflowed</p>
+          {health.failed && <p>Capture failed. Check permissions and import missing records manually.</p>}
+          {health.legacy && <p>Older alerts are isolated. Clearing capture removes them too.</p>}
+        </>}
+        <button onClick={()=>shellStatus().then(report).catch(()=>report({error:true}))}>Refresh</button>
+        <button onClick={async()=>{
+          if(!window.confirm('Disable capture and erase all queued alerts including legacy alerts?'))return;
+          try { await resetCapture(); window.location.reload(); } catch { report({error:true}); }
+        }}>Clear and disable capture</button>
+      </div>}
+      {section === 'updates' && !paired() && (
         <div style={card}>
           <div style={{ fontSize: 13.5, color: colors.textSecondary, marginBottom: 14, lineHeight: 1.5 }}>
             You’re on version <b style={{ color: colors.ink }}>{import.meta.env.VITE_APP_VERSION}</b>. Check for a newer version and download it right here — no reinstall.

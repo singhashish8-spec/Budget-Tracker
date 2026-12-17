@@ -1,5 +1,24 @@
 # Phase 0 | Budget Tracker architecture
 
+## Android-first amendment · 17 December 2026
+
+The [paired roadmap](product-roadmap.md) governs delivery order. Keep Java, Capacitor, React and SQLite. Replace the risky boundaries incrementally. The following interfaces are proposed.
+
+| Owner | Responsibility | Contract |
+| --- | --- | --- |
+| Android host | Boot, trusted local content, permissions, files, Keystore and updates | getCapabilities returns shell code, bridge version and supported operations. Check current permission separately on every sensitive call. External pages receive no bridge. |
+| Native source registry | Apply consent before processing, isolate provider-specific formats | Each adapter declares source ID, verified package identities, event types, supported formats, parser version and fixtures. New native permissions require a new APK. No downloaded executable adapters. |
+| Native pending queue | Retry until committed, isolate from ledger | readBatch returns opaque event ID, source, observed time, minimal typed fields and parser version. ack accepts committed IDs only. Bound retention and size, report overflow without payloads. Exclude queue from backups. |
+| Web import service | Validate typed events and commit to SQLite | Unique source and event ID prevent replay. Store inbox item and receipt in one transaction, then acknowledge. Explicitly discarded items also need a receipt. |
+| Finance domain | Reconcile independent evidence | Match scoped reference, account, amount in paise, direction and status. Flag conflicts. Amount and time alone never justify merging. Separate a linked refund from its debit. |
+| Ledger repository | Own all durable financial writes | Confirm once with an idempotency key and evidence links. Undo preserves the decision trail. Native capture never posts an expense. |
+
+**Cutover.** Keep the old bridge for old builds. When the new queue is available, use only that path. Quarantine legacy pending records until explicit review or deletion. Never drain both queues concurrently. Recheck consent before delivery and purge revoked pending data. Leave confirmed ledger entries under user control. Background capture is best effort. Reconcile on resume and show gaps after interruption.
+
+**Recovery.** Protect pending data with a device-bound key. On key loss discard unreadable pending payloads with a visible warning and offer re-import. Keep ledger migration separate. Require a tested portable encrypted backup, clean-device recovery and interrupted migration tests before changing ledger encryption. Never depend solely on a device key for financial history.
+
+## Original foundation proposal
+
 Proposed 16 December 2026 against 6229dae. This is a migration plan. See [the existing architecture](architecture.md) for the historical implementation.
 
 ## Decision
