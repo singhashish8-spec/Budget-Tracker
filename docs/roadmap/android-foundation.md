@@ -25,3 +25,9 @@ Use test accounts only. Record build ID, OS, expected and actual result and reda
 4. Kill the process before and after posting. Confirm one reviewed expense after replay. Send two same-value payments and confirm both. Verify that a bank statement reference links without double counting.
 5. Exercise full queue, expired entry, unreadable key and low storage on a disposable profile. Confirm a visible warning and recovery without resetting the ledger. Inspect backups for absence of pending messages.
 6. Run on Samsung S24 and a lower-memory device. Treat missing real alerts, false attribution or duplicate money as release blockers. A passing browser or debug test alone does not establish release readiness.
+
+## Evidence
+
+- [Debug and unsigned release builds](https://github.com/singhashish8-spec/Budget-Tracker/actions/runs/50068700021) passed the embedded asset comparison for 20 web files.
+- [Offline upgrade on Android 15](https://github.com/singhashish8-spec/Budget-Tracker/actions/runs/50070984507) passed on 716058f. A ₹123.45 synthetic expense created in a debug build of 9ccc464 remained visible after installing the candidate over it and after another cold start. Both launches reported bridge 2 and no active capture sources. The run included 122 tests and a separate browser smoke check.
+- Physical devices, release certificate continuity and real provider notifications remain unverified.

@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 17 December 2026
-Debug and unsigned release packages verified in run 50068700021. Emulator startup retry in progress. [Device gates](../roadmap/android-foundation.md).
+Debug and unsigned release packages verified in run 50068700021. API 35 offline debug upgrade and restart passed in run 50070984507 at 716058f. All 122 tests passed. [Device gates](../roadmap/android-foundation.md).
 
 [Session 36](sessions/2026-12-17-session-36.md) · Android 2.0.0-rc1 development, code 8 reserved locally. Branch work/android-foundation-36. Unpublished. Signed upgrade and device verification outstanding.
 
