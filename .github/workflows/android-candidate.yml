@@ -19,7 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: android-actions/setup-android@v3
+      - run: echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
       - run: npm run verify
@@ -31,3 +31,15 @@ jobs:
       - run: cd android && bash gradlew --no-daemon :app:assembleDebug :app:assembleRelease :app:testDebugUnitTest
       - run: python3 scripts/check-pair.py android/app/build/outputs/apk/debug/app-debug.apk
       - run: python3 scripts/check-pair.py android/app/build/outputs/apk/release/app-release-unsigned.apk
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund && npm run build
+      - run: pip install playwright && CHROMIUM_BIN="$(which google-chrome)" python3 scripts/browser-smoke.py
