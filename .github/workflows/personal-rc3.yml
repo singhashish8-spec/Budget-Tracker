@@ -1,4 +1,4 @@
-name: Verify personal Android 2.0.0-rc3
+name: Verify personal Android 2.0.0-rc4
 on:
   push:
     branches: [work/personal-rc3-45]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ed455ce51cbb7061462ac19ad2bd39b64b91db8d
+          ref: f329368c18d9ffb820c32d80009db5db54469a86
           persist-credentials: false
       - name: Check original release
         env:
@@ -53,7 +53,7 @@ jobs:
           umask 077
           trap 'rm -f "$RUNNER_TEMP/store"' EXIT
           printf '%s' "$STORE" | base64 -d > "$RUNNER_TEMP/store"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/store" --ks-key-alias "$ALIAS" --ks-pass env:PASS --key-pass env:KEY_PASS --out BudgetTracker-2.0.0-rc3.apk "$RUNNER_TEMP/aligned.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/store" --ks-key-alias "$ALIAS" --ks-pass env:PASS --key-pass env:KEY_PASS --out BudgetTracker-2.0.0-rc4.apk "$RUNNER_TEMP/aligned.apk"
       - name: Verify exact candidate and previous signer
         run: |
           set -euo pipefail
@@ -62,18 +62,52 @@ jobs:
           import runpy, pathlib
           inspect=runpy.run_path("scripts/verify-upgrade.py")["inspect"]
           old=inspect(str(pathlib.Path(__import__('os').environ['RUNNER_TEMP'])/'previous/BudgetTracker.apk'))
-          new=inspect("BudgetTracker-2.0.0-rc3.apk")
-          if old[0]!=new[0] or old[1]>=new[1] or old[3]!=new[3] or new[:3]!=('com.budgettracker.app',10,'2.0.0-rc3'):
+          new=inspect("BudgetTracker-2.0.0-rc4.apk")
+          if old[0]!=new[0] or old[1]>=new[1] or old[3]!=new[3] or new[:3]!=('com.budgettracker.app',11,'2.0.0-rc4'):
               raise SystemExit("Upgrade identity mismatch")
           print("Same release certificate",old[:3],new[:3])
           PY
-          python3 scripts/check-pair.py BudgetTracker-2.0.0-rc3.apk | tee "$RUNNER_TEMP/pair"
-          grep -q 5579ff398504b6d1c2c13350b4f890697e164fd3d2f8b68446007f83e5d32fbf "$RUNNER_TEMP/pair"
-          sha256sum BudgetTracker-2.0.0-rc3.apk
+          python3 scripts/check-pair.py BudgetTracker-2.0.0-rc4.apk | tee "$RUNNER_TEMP/pair"
+          grep -q 721914a457b7e273f5be111d63ab6f99f5710990f2025c979547eae9931cbe0f "$RUNNER_TEMP/pair"
+          sha256sum BudgetTracker-2.0.0-rc4.apk
+      - name: Prepare disposable Android tests
+        run: |
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          cat > "$RUNNER_TEMP/smoke.sh" <<'TEST'
+          set -eu
+          app=com.budgettracker.app
+          adb -e shell svc wifi disable
+          adb -e shell svc data disable
+          for pass in 1 2; do
+            adb -e install -r BudgetTracker-2.0.0-rc4.apk
+            adb -e shell am force-stop "$app"
+            adb -e shell am start -W -n "$app/.MainActivity"
+            ok=0
+            for attempt in $(seq 1 12); do
+              sleep 3
+              adb -e shell uiautomator dump /sdcard/home.xml >/dev/null || continue
+              if adb -e shell cat /sdcard/home.xml | grep -qi 'Get started'; then ok=1; break; fi
+            done
+            test "$ok" = 1
+            adb -e shell pidof "$app"
+            echo "Signed APK onboarding pass $pass"
+          done
+          TEST
+      - name: Test signed installation and reinstall
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: Nexus 5
+          disable-animations: true
+          emulator-options: -no-window -gpu off -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
+          script: bash "$RUNNER_TEMP/smoke.sh"
       - name: Save unpublished owner draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create android-personal-2.0.0-rc3 BudgetTracker-2.0.0-rc3.apk --draft --prerelease --target "$(git rev-parse HEAD)" --title "Budget Tracker 2.0.0-rc3 · Personal test" --notes "Back up before upgrading. Embedded web only. Signed Android web updates only."
-          gh release view android-personal-2.0.0-rc3 --json isDraft,url,assets --jq '{draft:.isDraft,url:.url,files:[.assets[]|{url,size}]}'
+          gh release create android-personal-2.0.0-rc4 BudgetTracker-2.0.0-rc4.apk --draft --prerelease --target "$(git rev-parse HEAD)" --title "Budget Tracker 2.0.0-rc4 · Personal test" --notes "Back up before upgrading. Embedded web only. Signed Android web updates only."
+          gh release view android-personal-2.0.0-rc4 --json isDraft,url,assets --jq '{draft:.isDraft,url:.url,files:[.assets[]|{url,size}]}'

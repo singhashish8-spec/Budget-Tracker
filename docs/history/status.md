@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
-[Session 48](sessions/2026-12-18-session-48.md) · RC4 candidate assembled. Two validation passes pending.
+[Session 48](sessions/2026-12-18-session-48.md) · RC4 candidate assembled. Validating signed build and upgrade.
 [Session 47](sessions/2026-12-18-session-47.md) · Zepto + BHIM + bank SMS pilot and automated personal subscription tracking. Planning only.
 
 [Session 46](sessions/2026-12-18-session-46.md) · UPI enrichment and single-bill shopping proposal only. No deployment.
