@@ -59,3 +59,4 @@ history in one screen.
 | How do receipt corrections affect totals? | Session 49 · Keep matching and category rules in settings. Never post from a receipt. Allocate only complete linked bills. Project weekly repeats separately from paid totals. |
 | Which UI direction was selected? | Session 56 · Minimal home with personalised spending and visible review actions, thumb-accessible navigation and a searchable Explore directory. Validate against the prototype before rollout. |
 | Which visual style did Ashish select? | Session 58 · Aurora, with translucent cards and floating navigation. |
+| How is Aurora applied? | Session 59 · Default Aurora and Indigo when unset. Respect existing selections. Home shows recorded spending. Use Explore for tools. Keep the original signed release channel. |
