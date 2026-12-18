@@ -96,3 +96,43 @@ for expected in ['1.8.1','1.8.1','1.8.0']:
     wait("document.body.innerText.includes('Web "+expected+"')",'verified version '+expected)
     stop()
 print('Signed activation, replay protection, tamper rejection, interrupted boot and offline rollback passed')
+
+# Only the isolated CI emulator with the debug test package and fictional ledger.
+if adb('shell','getprop','ro.boot.qemu')!='1' and adb('shell','getprop','ro.kernel.qemu')!='1':
+    raise SystemExit('No emulator')
+assert adb('shell','pm','path',package+'.test').startswith('package:')
+ws=launch(None)
+wait("document.body.innerText.includes('Fixture Merchant')",'reboot fixture')
+time.sleep(7)
+stop()
+snapshot='files/budget-tracker-autobackup.json'
+backup=subprocess.check_output(['adb','-e','exec-out','run-as',package,'cat',snapshot])
+assert b'Fixture Merchant' in backup
+adb('reboot')
+subprocess.run(['adb','-e','wait-for-device'],check=True,timeout=120)
+for _ in range(120):
+    if adb('shell','getprop','sys.boot_completed')=='1':
+        break
+    time.sleep(1)
+else:
+    raise AssertionError('emulator boot timed out')
+adb('shell','input','keyevent','82')
+ws=launch(None)
+wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'reboot persistence')
+stop()
+assert 'Success' in adb('shell','pm','clear',package)
+adb('shell','run-as',package,'mkdir','-p','files')
+subprocess.run(['adb','-e','shell','-T','run-as',package,'sh','-c',"'cat > "+snapshot+"'"],input=backup,check=True)
+assert subprocess.check_output(['adb','-e','exec-out','run-as',package,'cat',snapshot])==backup
+ws=launch(None)
+for _ in range(45):
+    try:
+        wait("document.body.innerText.includes('Choose your sources') || document.body.innerText.includes('Fixture Merchant')",'clean restore')
+        break
+    except (OSError,KeyError):
+        time.sleep(1)
+wait("document.body.innerText.includes('Choose your sources')",'restored ledger requires fresh consent')
+click('Continue without capture')
+wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'restored expense')
+stop()
+print('Emulator reboot and clean app-data recovery passed')

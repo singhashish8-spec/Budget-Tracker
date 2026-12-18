@@ -1,0 +1,100 @@
+name: Signed direct Android web update
+# Production operation. Add a release request only on explicit owner instruction.
+on:
+  push:
+    branches: [work/personal-rc3-45]
+    paths: [release/air-request.json]
+permissions:
+  contents: read
+concurrency:
+  group: direct-android-air
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: npm run verify
+      - run: pip install playwright && CHROMIUM_BIN="$(which google-chrome)" python3 scripts/browser-smoke.py
+      - run: python3 scripts/air-preflight.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reviewed-web
+          path: dist/
+          retention-days: 1
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 02e3ab9a86c39ceb50ddda79328124157df1aa45
+          persist-credentials: false
+          path: signing
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          path: request
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/download-artifact@v4
+        with:
+          name: reviewed-web
+          path: dist
+      - name: Compile pinned signer
+        run: |
+          javac -d "$RUNNER_TEMP/classes" signing/android/app/src/main/java/com/budgettracker/app/AirPackage.java signing/scripts/SignAir.java
+          python3 request/scripts/air-preflight.py request
+      - name: Sign verified web archive
+        env:
+          STORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/signing-key"' EXIT
+          printf '%s' "$STORE" | base64 -d > "$RUNNER_TEMP/signing-key"
+          java -cp "$RUNNER_TEMP/classes" com.budgettracker.app.SignAir "$RUNNER_TEMP/signing-key" dist "$(cat request/web-version.txt)" current.bt
+      - name: Publish only the signed package to the dedicated feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(cat request/web-version.txt)
+          python3 - <<'PY'
+          import json,base64,subprocess,os,pathlib
+          url='repos/'+os.environ['GITHUB_REPOSITORY']
+          branch='air-android-10'
+          def api(path,body=None):
+              args=['gh','api',url+path]
+              if body is not None: args+=['--input','-']
+              return json.loads(subprocess.check_output(args,input=json.dumps(body).encode() if body else None))
+          refs=api('/git/matching-refs/heads/'+branch)
+          parent=next((ref['object']['sha'] for ref in refs if ref['ref']=='refs/heads/'+branch),None)
+          version=pathlib.Path('request/web-version.txt').read_text().strip()
+          if parent:
+              prior=api('/contents/version.txt?ref='+parent)
+              previous=base64.b64decode(prior['content']).decode().strip()
+              if tuple(map(int,previous.split('.')))>=tuple(map(int,version.split('.'))): raise SystemExit('Version must increase')
+          blob=api('/git/blobs',{'content':base64.b64encode(pathlib.Path('current.bt').read_bytes()).decode(),'encoding':'base64'})
+          tree=api('/git/trees',{'tree':[{'path':'current.bt','mode':'100644','type':'blob','sha':blob['sha']},{'path':'version.txt','type':'blob','mode':'100644','content':version}]})
+          commit=api('/git/commits',{'tree':tree['sha'],'message':'Signed Android web '+version+' '+os.environ['GITHUB_SHA'],'parents':[parent] if parent else []})
+          if parent:
+              subprocess.run(['gh','api','-X','PATCH',url+'/git/refs/heads/'+branch,'-f','sha='+commit['sha'],'-F','force=false'],check=True)
+          else:
+              api('/git/refs',{'ref':'refs/heads/'+branch,'sha':commit['sha']})
+          PY
+          curl --retry 6 --retry-all-errors -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/air-android-10/current.bt?v=$version" -o received.bt
+          cmp received.bt current.bt
