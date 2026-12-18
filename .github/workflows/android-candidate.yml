@@ -48,15 +48,16 @@ jobs:
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           bash scripts/rehearse-upgrade.sh
+          (cd android && bash gradlew --stop)
       - name: Rehearse offline debug upgrade on API 35
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
-          profile: pixel_6
+          profile: Nexus 5
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
+          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
           script: python3 scripts/emulator-upgrade.py "$RUNNER_TEMP/bt-previous/android/app/build/outputs/apk/debug/app-debug.apk" android/app/build/outputs/apk/debug/app-debug.apk
   browser:
     runs-on: ubuntu-latest
