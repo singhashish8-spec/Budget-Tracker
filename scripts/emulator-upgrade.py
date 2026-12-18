@@ -95,6 +95,10 @@ for screen in ['Purchases','Subscriptions']:
 print('Offline debug upgrade and restart passed')
 
 assert 'Success' in adb('install','-r','android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')
+ocr=adb('shell','am','instrument','-w','-e','class',package+'.ReceiptTest',
+        package+'.test/androidx.test.runner.AndroidJUnitRunner')
+assert 'OK (1 test)' in ocr,ocr
+print('Offline invoice OCR passed')
 def stage(fixture):
     result=adb('shell','am','instrument','-w','-e','fixture',fixture,'-e','class',package+'.AirStageTest',
                package+'.test/androidx.test.runner.AndroidJUnitRunner')
