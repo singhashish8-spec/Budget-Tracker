@@ -100,7 +100,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     open_upi()
     page.get_by_text('1 confirmed · Sent ₹450.25',exact=True).wait_for()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-    for name, sample, result in [('Purchases','Zepto order ZX1234\nMilk ₹50\nGrand total ₹50','ZX1234'),
+    for name, sample, result in [('Purchases','Zepto order ZX1234\nMilk ₹450.25\nGrand total ₹450.25\nUPI Ref 123456789012','ZX1234'),
                                  ('Subscriptions','DramaBox Weekly subscription ₹199','DramaBox')]:
         page.reload()
         page.get_by_role('button',name='Open menu').click()
@@ -112,16 +112,25 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
         page.reload()
         page.get_by_role('button',name='Open menu').click()
         page.get_by_text(name,exact=True).first.click()
-        page.get_by_text(result,exact=False).last.wait_for()
+        page.get_by_text(result,exact=False).filter(visible=True).first.wait_for()
         if name=='Purchases':
+            page.get_by_text('Matched by · Same UPI reference').wait_for()
             page.get_by_text('1 receipt line').last.click()
             page.get_by_label('Category for Milk').select_option('Groceries')
             expect(page.get_by_label('Category for Milk')).to_have_value('Groceries')
+            page.get_by_text('Unlink receipt',exact=True).click()
+            page.get_by_text('Review receipt links',exact=False).click()
+            page.get_by_role('button',name='Link Market',exact=False).click()
+            page.get_by_text('Matched by · Your selection').wait_for()
+            page.get_by_text('Spending by product category').click()
+            page.get_by_text('Groceries · ₹450.25',exact=True).wait_for()
             page.get_by_placeholder('Search service, item, order or payment').fill('Bread')
             expect(page.get_by_text('Order ZX1234').last).to_be_hidden()
         else:
             page.get_by_text('Next 30 days',exact=False).wait_for()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    open_upi()
+    page.get_by_text('1 confirmed · Sent ₹450.25',exact=True).wait_for()
     print('Zepto and subscription import and restart passed')
     assert not errors, errors
     browser.close()
