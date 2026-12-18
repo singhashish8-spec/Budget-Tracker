@@ -29,7 +29,7 @@ def launch(apk):
         try:
             with urlopen('http://127.0.0.1:9222/json/list',timeout=2) as response:
                 target=next(t for t in json.load(response) if t['type']=='page')
-            return create_connection(target['webSocketDebuggerUrl'],suppress_origin=True,timeout=8)
+            return create_connection(target['webSocketDebuggerUrl'],suppress_origin=True,timeout=60)
         except Exception:
             if i==44:
                 raise
