@@ -236,5 +236,12 @@ async function mergeRows(db, data, logError) {
       [kv.key, value],
     );
   }
+  // A merge can invalidate an existing link even when the incoming file has no links.
+  const persisted=(await db.query("SELECT key,value FROM settings WHERE key GLOB 'reconcile.v1.*'")).values??[];
+  if(persisted.length){
+    const rows=(await db.query("SELECT t.id,t.type,t.amount,t.account,s.value AS info FROM transactions t LEFT JOIN settings s ON s.key='upi.label.'||t.id")).values??[];
+    const result=reconcileRows(rows.map(t=>({...t,upiInfo:JSON.parse(t.info||'null')})),persisted.map(t=>JSON.parse(t.value)));
+    if(result.issues.length)throw Error('Restore would invalidate existing payment links. Undo the links first.');
+  }
   return counts;
 }

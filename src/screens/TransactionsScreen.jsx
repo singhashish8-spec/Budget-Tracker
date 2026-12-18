@@ -481,7 +481,7 @@ function TxnRow({
                 {txnWhen(t)}{!uncat && cat ? ` · ${cat.label}` : ''}
               </div>
               {t.adjustment && <small>{t.adjustment} · Net <Amount>{fmt(t.netPaise/100)}</Amount></small>}
-              {uncat && (
+              {uncat && !t.adjustment && (
                 <div style={{ fontSize: 12, color: colors.danger, fontWeight: 600 }}>Needs review — tap to categorise</div>
               )}
               {t.note && !isOpen && (

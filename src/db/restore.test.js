@@ -338,3 +338,25 @@ test('native replay after commit cannot post twice, failed decisions can retry a
   assert.equal((await repo.reviewRows('local.capture.')).length,3);
   assert.equal((await gatherData()).settings.some(s=>s.key.startsWith('local.capture.')),false);
 });
+
+test('linked refund survives repeated merge and rejects an older conflicting ledger atomically',async t=>{
+  const {connection,sql}=fixture(t);
+  const debit={...row,amount:800.25,amount_paise:80025};
+  const credit={...row,id:'b',type:'income',amount:150.15,amount_paise:15015};
+  const link={kind:'refund',direction:'expense',original:'a',other:'b',gross:80025,amount:15015};
+  const backup={app:'Budget Tracker',backupVersion:4,transactionUnit:'INR_PAISA',transactions:[debit,credit],settings:[{key:'reconcile.v1.b',value:JSON.stringify(link)}]};
+  for(let i=0;i<2;i++)await restoreBackup(connection,backup);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM transactions').get().n,2);
+  await assert.rejects(restoreBackup(connection,{...backup,transactions:[{...debit,amount:30,amount_paise:3000}],settings:[]}),/invalidate/);
+  assert.equal(sql.prepare("SELECT amount_paise FROM transactions WHERE id='a'").get().amount_paise,80025);
+});
+
+test('repair old decimal and stale integer paise without changing rupees, twice',async t=>{
+  const {connection,sql}=fixture(t);
+  const {repairPaise}=await import('./paise.js');
+  await restoreBackup(connection,{app:'Budget Tracker',transactions:[row,{...row,id:'b'}]});
+  sql.exec("UPDATE transactions SET amount=0.29,amount_paise=NULL WHERE id='a';UPDATE transactions SET amount=234 WHERE id='b'");
+  assert.equal(await repairPaise(connection),2);
+  assert.equal(await repairPaise(connection),0);
+  assert.deepEqual(sql.prepare('SELECT amount,amount_paise FROM transactions ORDER BY id').all().map(r=>[r.amount,r.amount_paise]),[[0.29,29],[234,23400]]);
+});

@@ -230,7 +230,11 @@ export async function addTransactions(txns, onProgress) {
     }
     let done = 0;
     for (const t of txns) {
-      await insertTransactionRow(db, t);
+      if(t.upiInfo?.ref){
+        await checkReference(db,t);
+        const id=await insertTransactionRow(db,{...t,method:'upi'});
+        await db.run('INSERT INTO settings(key,value) VALUES (?,?)',['upi.label.'+id,JSON.stringify(t.upiInfo)]);
+      }else await insertTransactionRow(db, t);
       onProgress?.(++done, txns.length);
     }
   });

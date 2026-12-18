@@ -330,7 +330,7 @@ export function dedupeParsed(items) {
     const dup = kept.find((k) => {
       if (k.type !== it.type || k.amount !== it.amount) return false;
       if (k.ref && it.ref && /^\d{12}$/.test(k.ref)) return k.ref===it.ref;
-      return !!k.rawSms && k.rawSms===it.rawSms && k.address===it.address && k.date===it.date;
+      return !!k.rawSms && k.messageId===it.messageId && k.rawSms===it.rawSms && k.address===it.address && k.date===it.date;
     });
     if (dup) {
       if (!dup.mergedFrom) dup.mergedFrom = [];

@@ -283,7 +283,7 @@ export default function HomeScreen() {
               onClick={() => openCategorySheet(t.id)}
               leading={<Mono label={uncat ? '?' : cat.mono} color={uncat ? colors.danger : cat.color} size={36} />}
               title={t.merchant}
-              subtitle={uncat ? 'Needs review — tap to categorise' : `${txnWhen(t)} · ${cat.label}`}
+              subtitle={t.adjustment || (uncat ? 'Needs review — tap to categorise' : `${txnWhen(t)} · ${cat.label}`)}
               subtitleColor={uncat ? colors.danger : colors.textSecondary}
               subtitleWeight={uncat ? 600 : 400}
               trailing={(

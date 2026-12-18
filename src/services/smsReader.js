@@ -84,7 +84,7 @@ export async function readNewTransactions(sinceMs = 0, ignoreSet = new Set(), { 
     // Keep the sender address (bank/UPI sender id) and full timestamp for
     // richer transaction detail.
     if (txn) {
-      parsed.push({ ...txn, date: sms.date, rawSms: sms.body, address: sms.address || '' });
+      parsed.push({ ...txn, messageId:sms.id, date: sms.date, rawSms: sms.body, address: sms.address || '' });
     } else if (looksLikeMoney(sms.body)) {
       unmatched.push({ rawSms: sms.body, address: sms.address || '', date: sms.date });
     }

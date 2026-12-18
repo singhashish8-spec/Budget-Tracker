@@ -23,3 +23,12 @@ test('statement grouping never changes an ambiguous decimal into a larger expens
   for (const raw of ['₹ 1,23,456.78','123,456.78','123456.78']) assert.equal(parseAmount(raw),123456.78);
   assert.equal(parseAmount('(₹ 1,234.50)'),-1234.50);
 });
+
+test('UPI statement reference replay across dates is blocked but different references remain selectable',()=>{
+  const m={dateCol:0,merchantCol:1,typeMode:'signed',amountCol:2};
+  const row=['01/01/2026','UPI/DR/123456789012/Shop','-800.25'];
+  const txns=rowsToTransactions([row,['02/01/2026',row[1],row[2]],[row[0],'UPI/DR/123456789013/Shop',row[2]]],m);
+  assert.deepEqual(stageStatement(txns,[]).map(t=>t.blocked),[false,true,false]);
+  assert.equal(stageStatement([txns[1]],[txns[0]])[0].blocked,true);
+  assert.equal(stageStatement([{...txns[0],merchant:'Refund'}],[])[0].included,false);
+});

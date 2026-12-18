@@ -116,7 +116,7 @@ export default function CsvImportScreen() {
             if (error.code === 'CSV_CHANGED') {
               const refreshed = stageStatement(staged, error.current);
               setStaged(refreshed.map((row, i) => ({
-                ...row, included: staged[i].included && row.reviewedMatches === staged[i].reviewedMatches,
+                ...row, included: !row.blocked && staged[i].included && row.reviewedMatches === staged[i].reviewedMatches,
               })));
               showToast('Activity changed. Check the unchecked rows before importing again.', 'error');
               return;
@@ -267,7 +267,7 @@ function CsvReviewStep({ imported, skipped, onToggle, source, categories, editin
       </div>
 
       <div role="status" style={{ color: colors.textSecondary, fontSize: 13 }}>
-        {selected.length} selected. Similar entries start unchecked. Select them only for separate purchases.
+        {selected.length} selected. Check similar amounts and corrections. Repeated UPI references are blocked.
         {skipped > 0 && <strong> {skipped} unreadable rows excluded. Check your file and columns.</strong>}
       </div>
       {needCount > 0 && (
@@ -284,7 +284,7 @@ function CsvReviewStep({ imported, skipped, onToggle, source, categories, editin
           const income = t.type === 'income';
           return (
             <div key={t.id} style={{display:'flex', gap:10, alignItems:'center'}}>
-            <input type="checkbox" disabled={saving} checked={t.included} onChange={() => onToggle(t.id)}
+            <input type="checkbox" disabled={saving||t.blocked} checked={t.included} onChange={() => onToggle(t.id)}
               aria-label={`Include ${t.merchant} ${t.date} ${fmt(t.amount)}`} />
             <button
               disabled={saving}

@@ -24,13 +24,20 @@ export function relationship(kind, original, other){
   }else{
     if(original.type!=='expense'||other.type!=='income') throw Error('Select a debit and its credit');
     if(kind==='refund'?amount>gross:amount!==gross) throw Error('Check the credited amount');
+    if(kind==='reversal' && !compatible({masked:original.upiInfo?.masked,bank:original.upiInfo?.bank},other.upiInfo)) throw Error('Check the reversal account');
     if(kind==='transfer' && original.account && original.account===other.account && original.upiInfo?.masked && original.upiInfo.masked===other.upiInfo?.masked) throw Error('Check the transfer accounts');
   }
   return {kind,original:original.id,other:other.id,amount,gross,direction:original.type};
 }
 // Restate spend in the original purchase period. Keep both bank movements in Activity.
 export function reconcileRows(rows,links){
-  const map=new Map(rows.map(t=>[t.id,{...t,netPaise:transactionPaise(t.amount)}]));
+  const map=new Map(rows.map(t=>{
+    const row={...t,netPaise:transactionPaise(t.amount)};
+    delete row.adjustment;
+    delete row.linkedTo;
+    delete row.hasLinks;
+    return [t.id,row];
+  }));
   const used=new Set(), parents=new Set(), issues=[];
   for(const link of links){
     const a=map.get(link.original), b=map.get(link.other);
@@ -39,6 +46,7 @@ export function reconcileRows(rows,links){
       if(!Object.keys(check).every(k=>check[k]===link[k])||used.has(b.id)||used.has(a.id)||parents.has(b.id)||
          (parents.has(a.id)&&!(a.adjustment==='Refund'&&link.kind==='refund'))||
          a.netPaise<link.amount) throw Error('Conflicting or stale link');
+      a.hasLinks=b.hasLinks=true;
       parents.add(a.id);
       used.add(b.id);
       b.netPaise=0;

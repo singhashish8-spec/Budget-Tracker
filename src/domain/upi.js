@@ -1,3 +1,5 @@
+import { upiRef } from './reference.js';
+export { upiRef };
 import { parseCsv, detectDelimiter, parseDateFlexible, parseAmount } from '../services/csvImport.js';
 import { parseSms } from '../services/smsParse.js';
 
@@ -17,9 +19,6 @@ const banks = [
   ['Canara Bank','Canara Bank|CANBNK'],['IDFC FIRST Bank','IDFC FIRST Bank|IDFCFB'],
 ];
 export const isUpi = text => /\bUPI\b/i.test(text || '');
-export function upiRef(text) {
-  return String(text||'').match(/(?:\bUPI\/(?:DR|CR)\/|\b(?:UPI\s*)?(?:UTR|RRN|ref(?:erence)?|txn|transaction)\s*(?:no\.?|number|id)?[\s:#-]+)(\d{12})\b/i)?.[1] || '';
-}
 export function sourceBank(sender, body='') {
   const candidates = banks.filter(([,pattern])=>new RegExp('^(?:[A-Z]{2}-)?(?:'+pattern+')(?:-[A-Z])?$','i').test(sender||'') ||
     new RegExp('(?:^|\\bfrom |\\byour |\\bin |\\bvia )(?:'+pattern+')(?:\\s+(?:bank\\s+)?(?:a/c|ac\\b|account|acct)|\\s*[:\\-])','i').test(body));

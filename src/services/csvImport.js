@@ -1,3 +1,5 @@
+import { upiRef } from '../domain/reference.js';
+import { reasonForReview } from '../domain/reconciliation.js';
 import { transactionPaise } from '../domain/money.ts';
 // Non-AI CSV import: a plain client-side parser + column mapping, so a bank
 // statement can be imported without sending anything to a third party. The
@@ -155,7 +157,7 @@ export function rowsToTransactions(rows, mapping, sourceLabel) {
     if (mapping.typeMode === 'debitCredit') {
       const debit = parseAmount(row[mapping.debitCol]);
       const credit = parseAmount(row[mapping.creditCol]);
-      if ((debit && credit) || (debit == null && String(row[mapping.debitCol] ?? '').trim())
+      if (credit<0 || debit<0 || (debit && credit) || (debit == null && String(row[mapping.debitCol] ?? '').trim())
         || (credit == null && String(row[mapping.creditCol] ?? '').trim())) continue;
       if (credit) {
         amount = Math.abs(credit);
@@ -173,7 +175,9 @@ export function rowsToTransactions(rows, mapping, sourceLabel) {
     }
     if (!amount || !type) continue;
 
+    const ref=/\bUPI\b/i.test(merchant)?upiRef(merchant):'';
     out.push({
+      ...(ref?{upiInfo:{ref,bank:'',app:''}}:{}),
       id: `csv${stamp}-${i}`,
       merchant: merchant.slice(0, 64),
       account: sourceLabel ? `CSV · ${sourceLabel}` : 'CSV import',
@@ -194,19 +198,25 @@ export function stageStatement(candidates, stored) {
     const date = new Date(t.occurredAt ?? t.occurred_at ?? t.sms_date ?? t.created_at);
     return [date.getFullYear(), date.getMonth(), date.getDate(), t.type, Math.round(t.amount * 100)].join('/');
   }
-  const existing = new Map();
+  const existing = new Map(), refs=new Map();
+  const refKey=t=>t.upiInfo?.ref?t.type+'|'+t.upiInfo.ref:'';
   for (const entry of stored) {
+    const ref=refKey(entry);
+    if(ref) refs.set(ref,entry.id);
     const id = key(entry);
     if (!existing.has(id)) existing.set(id, []);
     existing.get(id).push(entry.id);
   }
   for (const [id, ids] of existing) existing.set(id, JSON.stringify(ids.sort()));
-  const seen = new Set();
+  const seen = new Set(), seenRefs=new Set();
   return candidates.map(t => {
     const id = key(t);
-    const reason = existing.has(id) ? 'Matches a recorded amount and date'
+    const ref=refKey(t);
+    const blocked=!!ref && (refs.has(ref)||seenRefs.has(ref));
+    if(ref)seenRefs.add(ref);
+    const reason = blocked?'Reference already recorded':reasonForReview(t.merchant)?reasonForReview(t.merchant):existing.has(id) ? 'Matches a recorded amount and date'
       : seen.has(id) ? 'Similar row in this file' : '';
     seen.add(id);
-    return { ...t, source: 'csv', reviewedMatches: existing.get(id) ?? '[]', reason, included: !reason };
+    return { ...t, source: 'csv', reviewedMatches: existing.get(id) ?? '[]', blocked, reason, included: !reason };
   });
 }

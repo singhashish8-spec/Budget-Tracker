@@ -11,7 +11,7 @@ export function categoryById(categories, id) {
 }
 
 export function alertCount(txns) {
-  return txns.filter((t) => !t.cat).length;
+  return txns.filter((t) => !t.cat && !t.adjustment).length;
 }
 
 // When a transaction actually happened: the date chosen for a hand-entered
@@ -654,7 +654,7 @@ export function filterTransactions(txns, { search = '', filter = 'all', categori
         (qDigits && String(t.amount).includes(qDigits)),
     );
   }
-  if (filter === 'review') list = list.filter((t) => !t.cat);
+  if (filter === 'review') list = list.filter((t) => !t.cat && !t.adjustment);
   if (filter === 'business') list = list.filter((t) => t.business);
   if (filter === 'personal') list = list.filter((t) => !t.business);
   return list;
@@ -717,7 +717,7 @@ export function businessSummary(txns, window) {
     const rate = Number(t.gst_rate) || 0;
     return rate > 0 ? a + Math.round((net(t) * rate) / (100 + rate)) : a;
   }, 0);
-  return { count: list.length, spend, earned, net: earned - spend, gst };
+  return { count: list.length, spend, earned, net: addMoney(earned,-spend), gst };
 }
 
 // ── net worth projection ──

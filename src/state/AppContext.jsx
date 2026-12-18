@@ -1310,7 +1310,7 @@ export function AppProvider({ children }) {
           const key = txnKey(t.date,t.amount,t.type);
           const oldScan=priorKeys.has(key)||priorKeys.has(txnKey(t.date,Math.round(t.amount),t.type));
           if (oldScan && importedBodies.has(bodyKey)) continue;
-          const reviewId='sms-'+key+'|'+(t.ref||'')+'|'+(t.address||'')+'|'+(t.merchant||'').slice(0,60);
+          const reviewId='sms-'+key+'|'+(t.ref||'')+'|'+(t.address||'')+'|'+(t.messageId||'');
           const repeatedBody=importedBodies.has(bodyKey);
           importedBodies.add(bodyKey);
           const dayLabel = new Date(t.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -1679,6 +1679,7 @@ export function AppProvider({ children }) {
   // never re-imported, then remove the transaction it created.
   const ignoreSmsTransaction = useCallback(
     async (id) => {
+      if(backStateRef.current.txns.some(t=>t.id===id&&t.hasLinks))return showToast('Undo the correction in Review inbox first.','error');
       const raw = await repo.getRawSmsForTxn(id);
       if (raw) await repo.addSmsIgnore(smsSignature(raw));
       await repo.deleteTransaction(id);
@@ -1766,10 +1767,11 @@ export function AppProvider({ children }) {
   // Plain delete of a transaction (no ignore).
   const deleteTransaction = useCallback(
     async (id) => {
+      if(backStateRef.current.txns.some(t=>t.id===id&&t.hasLinks))return showToast('Undo the correction in Review inbox first.','error');
       await repo.deleteTransaction(id);
       set({ txns: await repo.listTransactions(), sheetFor: null });
     },
-    [set],
+    [set,showToast],
   );
 
   // Keep the resume listener pointed at the latest scanSms, and run one silent

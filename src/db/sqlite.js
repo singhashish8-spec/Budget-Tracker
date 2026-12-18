@@ -1,3 +1,4 @@
+import { repairPaise } from './paise.js';
 import { Capacitor } from '@capacitor/core';
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { pendingMigrations, MIGRATIONS, LATEST_SCHEMA_VERSION, BUILTIN_CATEGORIES } from './schema';
@@ -163,6 +164,7 @@ async function openDb() {
     await db.query('PRAGMA secure_delete=ON');
   }
   await runMigrations(db);
+  if (await repairPaise(db) && isWeb()) await sqlite.saveToStore(DB_NAME);
   return db;
 }
 
