@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../state/useApp';
 import { colors } from '../theme/tokens';
 import { fmtInr } from '../utils/currency';
-import { paymentTime,upiApps,upiCsv,upiHistory,upiMatches } from '../domain/upi.js';
+import { merchantDisplay, upiCategory, upiBreakdown, paymentEvidence, paymentTime,upiApps,upiCsv,upiHistory,upiMatches } from '../domain/upi.js';
 import { addMoney } from '../domain/money.ts';
 import * as repo from '../db/repo';
 
@@ -50,6 +50,7 @@ export default function UpiScreen(){
   const [apps,enable]=useState([]);
   const [rows,stage]=useState([]);
   const [edit,select]=useState(null);
+  const [bankFilter,chooseBank]=useState('');
   const [filter,choose]=useState('');
   const [search,find]=useState('');
   const [busy,block]=useState(false);
@@ -63,7 +64,7 @@ export default function UpiScreen(){
   },[state.txns,showToast]);
   const alerts=state.captureQueue.filter(t=>t.app && apps.includes(t.app));
   const item=edit||rows[0]||alerts[0];
-  const shown=history.filter(t=>t.adjustment!=='Duplicate').filter(t=>(!filter||t.app===filter) && [t.merchant,label(t),t.ref].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const shown=history.filter(t=>t.adjustment!=='Duplicate').filter(t=>(!bankFilter||bankFilter===t.bank)&&(!filter||t.app===filter) && [t.merchant,merchantDisplay(t.merchant),label(t),t.ref,t.masked,t.vpa].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const sum=type=>fmtInr(shown.reduce((s,t)=>t.type===type?addMoney(s,t.amount):s,0));
   async function run(fn){
     if(busy)return;
@@ -101,7 +102,7 @@ export default function UpiScreen(){
           {state.rcsCaptureEnabled&&<button style={button} onClick={()=>checkCaptures(true)}>Check new alerts</button>}
         </details>}
         <details style={card}><summary>Import UPI history</summary>
-          <p>Choose a CSV of completed payments. Include Date, Merchant and either signed Amount (negative for spending) or separate Debit and Credit columns. App, Bank, Reference and Status are optional. Review each row before saving. No notification access needed.</p>
+          <p>Choose a CSV of completed payments. Include Date, Merchant and either signed Amount (negative for spending) or separate Debit and Credit columns. App, Bank, Reference and Status are optional. Account last 4 accepts only four digits. Review each row before saving. No notification access needed.</p>
           <code>Date,Merchant,Amount,App,Bank,Reference<br/>2026-12-01,Store,-450,PhonePe,HDFC Bank,123456789012</code>
           <input aria-label="UPI statement" type="file" accept=".csv" disabled={busy||!!rows.length||!!edit} onChange={e=>{
             const file=e.target.files[0];e.target.value='';
@@ -114,16 +115,30 @@ export default function UpiScreen(){
         {item && <>
           <span>{rows.length+alerts.length} awaiting review</span>
           <Review key={edit?.id||rows.length||item.id} item={item} editing={!!edit} history={history} txns={state.txns} busy={busy} skip={()=>run(()=>skip())}
-            save={(candidate,link)=>run(async()=>{await repo.applyUpi(candidate,link);await skip(true);await reloadData();})}/>
+            save={(candidate,link)=>run(async()=>{await repo.applyUpi({...candidate,cat:upiCategory(candidate,state.merchantRules)},link);await skip(true);await reloadData();})}/>
           {!!rows.length && <button style={button} disabled={busy} onClick={()=>stage([])}>Discard remaining CSV rows</button>}
         </>}
         <AppChoice value={filter} change={choose} blank="All payment apps"/>
+        <select style={field} aria-label="Bank" value={bankFilter} onChange={e=>chooseBank(e.target.value)}>
+          <option value="">All banks</option>
+          {[...new Set(history.map(t=>t.bank).filter(Boolean))].sort().map(bank=><option key={bank}>{bank}</option>)}
+        </select>
         <input type="search" style={field} placeholder="Search merchant, bank or reference" value={search} onChange={e=>find(e.target.value)}/>
         <div style={card}><b>{shown.length} confirmed · Sent {sum('expense')}</b><b>Received {sum('income')}</b></div>
+        {!!shown.length&&<details style={card}>
+          <summary>Compare payment apps and banks</summary>
+          <small>Filtered bank movements. Includes refunds as credits and both sides of transfers.</small>
+          {['app','bank'].map(key=><section key={key}>
+            <h3>{key==='app'?'Payment apps':'Banks'}</h3>
+            {upiBreakdown(shown,key).map(g=><p key={g.name}><b>{g.name} · {g.count}</b><br/>Sent {fmtInr(g.sent)} · Received {fmtInr(g.received)}</p>)}
+          </section>)}
+        </details>}
         {!shown.length && <p>No matching UPI records. Import a statement or enable alerts above.</p>}
         {shown.slice(0,limit).map(t=><div key={t.id} style={card}>
-          <b>{t.merchant} · {amount(t)}</b>
+          <b>{merchantDisplay(t.merchant)} · {amount(t)}</b>
+          {merchantDisplay(t.merchant)!==t.merchant && <small>Original name · {t.merchant}</small>}
           <span>{label(t)}</span>
+          <small>{paymentEvidence(t).sources} · {paymentEvidence(t).coverage}</small>
           {t.adjustment&&<small>{t.adjustment} · Bank movements shown at full value</small>}
           <small>{date(t)} · {t.source} · {new Date(paymentTime(t)).toLocaleTimeString('en-IN')}{t.ref?' · Ref '+t.ref:''}{t.masked?' · A/c …'+t.masked:''}{t.vpa?' · '+t.vpa:''}</small>
           {!item && <button style={button} onClick={e=>{select(t);e.currentTarget.closest('[data-upi-scroll]').scrollTop=0;}}>Edit labels</button>}

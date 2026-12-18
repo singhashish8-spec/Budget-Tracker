@@ -24,7 +24,7 @@ function group(label){
 export function details(s){
   return {ref:upiRef(s)||s.match(/\b(?:UPI|UTR|RRN)[ /:#-]+(\d{12})\b/i)?.[1]||'',
     bank:sourceBank('',s),account:s.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1]||'',
-    vpa:s.match(/\b[\w.-]{2,64}@(?!gmail|yahoo|outlook)[a-z]{2,25}\b(?!\.)/i)?.[0]||''};
+    vpa:s.match(/\b[\w.-]{2,64}@(?!gmail|yahoo|outlook)[a-z]{2,25}\b(?!\.[a-z0-9])/i)?.[0]||''};
 }
 export function receipt(text,at,source){
   const s=text.slice(0,80000);

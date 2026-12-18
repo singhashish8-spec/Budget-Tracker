@@ -45,7 +45,9 @@ export function validateBackup(data) {
     }
     if (String(kv.key).startsWith('upi.label.')) {
       const info=JSON.parse(kv.value);
-      if (!info || typeof info.app!=='string' || info.app.length>60 ||
+      if (!info || (info.masked && (typeof info.masked!=='string'||!/^\d{4}$/.test(info.masked))) ||
+          (info.sources!=null&&(!Array.isArray(info.sources)||info.sources.length>12||info.sources.some(k=>typeof k!=='string'||k.length>40))) ||
+          typeof info.app!=='string' || info.app.length>60 ||
           typeof info.bank!=='string' || info.bank.length>60 || typeof info.ref!=='string' ||
           (info.ref && !/^\d{12}$/.test(info.ref))) throw Error('Invalid UPI metadata');
     }

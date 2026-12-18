@@ -1332,7 +1332,7 @@ export function AppProvider({ children }) {
           const same=matches.filter(x=>ref && x.ref===ref && x.amount===t.amount);
           if (same.length===1 && compatible(same[0],upiInfo)) {
             const row=same[0];
-            await repo.applyUpi({...row,...combine(row,upiInfo),occurredAt:t.date},row.id);
+            await repo.applyUpi({...row,...combine(row,upiInfo),source:'sms',occurredAt:t.date},row.id);
             continue;
           }
           const possible=(candidates.get(t.type+'|'+t.amount)||[]).some(x=>{
@@ -1486,7 +1486,7 @@ export function AppProvider({ children }) {
               const hit=rows.filter(r=>r.ref===parsed.ref&&(!r.app||r.app===app));
               const txn=hit.length===1&&(await repo.listTransactions()).find(t=>t.id===hit[0].key.slice(10)&&t.type===parsed.type&&t.amount===parsed.amount);
               if(txn&&compatible(parsed,hit[0])){
-                await repo.applyUpi({...parsed,eventId:it.eventId,occurredAt:it.postedAt},txn.id);
+                await repo.applyUpi({...parsed,source:'notification',eventId:it.eventId,occurredAt:it.postedAt},txn.id);
                 resolved.add(it.eventId);
                 await acknowledge(it.eventId);
                 continue;

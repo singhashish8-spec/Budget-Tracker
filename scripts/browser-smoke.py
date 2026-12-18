@@ -118,6 +118,12 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     open_upi()
     page.get_by_text('1 confirmed · Sent ₹450.25',exact=True).wait_for()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.get_by_text('Compare payment apps and banks',exact=True).click()
+    page.get_by_text('PhonePe · 1',exact=True).wait_for()
+    page.get_by_text('HDFC Bank · 1',exact=True).wait_for()
+    page.get_by_text('Statement · Reference, app and bank recorded',exact=True).wait_for()
+    page.get_by_role('combobox',name='Bank',exact=True).select_option(label='HDFC Bank')
+    page.get_by_text('1 confirmed · Sent ₹450.25',exact=True).wait_for()
     for name, sample, result in [('Purchases','Zepto order ZX1234\nMilk ₹450.25\nGrand total ₹450.25\nUPI Ref 123456789012','ZX1234'),
                                  ('Subscriptions','DramaBox Weekly subscription ₹199','DramaBox')]:
         page.reload()

@@ -1,3 +1,4 @@
+import { addMoney } from './money.ts';
 import { upiRef } from './reference.js';
 export { upiRef };
 import { parseCsv, detectDelimiter, parseDateFlexible, parseAmount } from '../services/csvImport.js';
@@ -16,6 +17,9 @@ const banks = [
   ['State Bank of India','SBI|SBIUPI|SBIBNK|State Bank of India'],['Axis Bank','Axis Bank|AXISBK'],
   ['Union Bank of India','Union Bank(?: of India)?|UNIONB|UBININ'],['Bank of Baroda','Bank of Baroda|BOBUPI'],
   ['Kotak Mahindra Bank','Kotak(?: Mahindra)? Bank|KOTAKB'],['Punjab National Bank','Punjab National Bank|PNBSMS'],
+  ['Bank of India','Bank of India'],['Indian Bank','Indian Bank'],
+  ['Federal Bank','Federal Bank'],['Yes Bank','YES BANK'],
+  ['IndusInd Bank','IndusInd Bank'],
   ['Canara Bank','Canara Bank|CANBNK'],['IDFC FIRST Bank','IDFC FIRST Bank|IDFCFB'],
 ];
 export const isUpi = text => /\bUPI\b/i.test(text || '');
@@ -27,12 +31,12 @@ export function sourceBank(sender, body='') {
 export function upiNotification(item) {
   const app=apps.get(item.package);
   const text=[item.title,item.text].filter(Boolean).join(' ');
-  if (!app || (!isUpi(text) && !['BHIM','Google Pay'].includes(app)) ||
+  if (!app || (!isUpi(text) && !['BHIM','Google Pay'].includes(app) && !(app!=='Amazon Pay' && upiRef(text) && /\b(?:UTR|RRN)\b/i.test(text))) ||
       /\b(?:failed|pending|unsuccessful|declined|request|otp|cashback|reward|offer|order|mandate|scheduled)\b/i.test(text)) return null;
   const parsed=parseSms(text);
   if (!parsed) return null;
   const account=text.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
-  const vpa=text.match(/\b[\w.-]{2,64}@(?!gmail|yahoo|outlook)[a-z]{2,25}\b(?!\.)/i)?.[0];
+  const vpa=text.match(/\b[\w.-]{2,64}@(?!gmail|yahoo|outlook)[a-z]{2,25}\b(?!\.[a-z0-9])/i)?.[0];
   return {...(account?{masked:account}:{}),...(vpa?{vpa}:{}),app,bank:sourceBank('',text),ref:upiRef(text),amount:parsed.amount,type:parsed.type,merchant:parsed.merchant};
 }
 export const paymentTime=t=>t.occurredAt??t.occurred_at??t.sms_date??t.created_at??t.postedAt;
@@ -42,12 +46,14 @@ export function upiHistory(txns,texts,labels) {
     const label=index.get(t.id);
     const body=(texts[t.id]||[]).filter(isUpi).join(' ');
     if (!label && !body && !isUpi(t.method) && !isUpi(t.account) && !(t.source==='csv' && isUpi(t.merchant))) return [];
-    return [{...t,...(label?.masked?{masked:label.masked}:{}),...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||'',bank:label?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
+    const masked=label?.masked||body.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
+    return [{...t,masked,sources:label?.sources||[],...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||'',bank:label?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
   }).sort((a,b)=>paymentTime(b)-paymentTime(a));
 }
 export function upiCsv(text){
   const [head,...rows]=parseCsv(text.trim(),detectDelimiter(text));
-  const aliases={description:'merchant',payee:'merchant',narration:'merchant',utr:'reference',
+  const aliases={description:'merchant',payee:'merchant',narration:'merchant',utr:'reference',rrn:'reference','upi ref no':'reference','upi transaction id':'reference',
+    'account last 4':'masked','account suffix':'masked','payment app':'app','transaction status':'status',
     'upi reference':'reference','transaction date':'date','bank name':'bank','app name':'app',
     'debit amount':'debit','credit amount':'credit',withdrawal:'debit',deposit:'credit'};
   const columns=(head||[]).map(x=>{
@@ -58,14 +64,16 @@ export function upiCsv(text){
   const split=has('credit')&&has('debit');
   if(new Set(columns).size!==columns.length || !has('merchant') || !has('date') ||
       (has('amount')?(has('debit')||has('credit')):!split) ||
-      columns.some(k=>!['date','merchant','amount','app','bank','reference','debit','credit','status'].includes(k)))
+      columns.some(k=>!['date','merchant','amount','app','bank','reference','debit','credit','status','masked'].includes(k)))
     throw Error('Check CSV headers. Use Date, Merchant and signed Amount or Debit and Credit.');
   if (!rows.length || rows.length>5000) throw Error('Choose 1–5000 payments');
   return rows.map((row,i)=>{
     const get=k=>row[columns.indexOf(k)]?.trim()||'';
-    const merchant=get('merchant'),app=get('app'),bank=get('bank'),ref=get('reference');
+    const merchant=get('merchant'),app=get('app'),bank=get('bank'),ref=get('reference')||upiRef(merchant),masked=get('masked');
     const occurredAt=parseDateFlexible(get('date'));
     const error=()=>Error('Check CSV row '+(i+2)+'. Only completed payments with one clear direction are supported.');
+    if(masked&&!/^\d{4}$/.test(masked))throw error();
+    if(ref&&upiRef(merchant)&&ref!==upiRef(merchant))throw error();
     if(has('status')&&!/^(success|successful|completed|settled)$/i.test(get('status'))) throw error();
     let amount=parseAmount(get('amount'));
     if(split){
@@ -76,7 +84,7 @@ export function upiCsv(text){
     }
     if (row.length!==columns.length || !occurredAt || !merchant || merchant.length>120 || !amount ||
         (app && !upiApps.includes(app)) || bank.length>60 || (ref && !/^\d{12}$/.test(ref))) throw error();
-    return {merchant,amount:Math.abs(amount),type:amount<0?'expense':'income',occurredAt,app,bank,ref,source:'csv'};
+    return {merchant,...(masked?{masked}:{}),amount:Math.abs(amount),type:amount<0?'expense':'income',occurredAt,app,bank,ref,source:'csv'};
   });
 }
 
@@ -84,4 +92,44 @@ export const upiPackage=pkg=>apps.get(pkg);
 export function upiMatches(item,history) {
   return history.filter(t=>t.type===item.type && (item.ref && t.ref
     ? item.ref===t.ref : item.amount===t.amount && Math.abs(paymentTime(t)-paymentTime(item))<86400000));
+}
+
+// Flow totals keep credits distinct from money sent. Excluded duplicates never count.
+export function upiBreakdown(history,field){
+  if(!['bank','app'].includes(field))throw Error('Invalid UPI grouping');
+  const groups=new Map();
+  for(const t of history){
+    if(t.adjustment==='Duplicate')continue;
+    const name=t[field]||'Unknown '+field;
+    const group=groups.get(name)||{name,count:0,sent:0,received:0};
+    group.count++;
+    const key=t.type==='income'?'received':'sent';
+    group[key]=addMoney(group[key],t.amount);
+    groups.set(name,group);
+  }
+  return [...groups.values()].sort((a,b)=>b.sent-a.sent||b.received-a.received);
+}
+
+export function upiCategory(t,rules){
+  if(t.type!=='expense')return null;
+  const key=t.merchant.trim().toLowerCase().replace(/\s+/g,' ');
+  if(Object.hasOwn(rules,key))return rules[key];
+  const display=merchantDisplay(key).toLowerCase();
+  return Object.hasOwn(rules,display)?rules[display]:t.cat||null;
+}
+
+export function paymentEvidence(t){
+  const sources=[...new Set([t.source,...(Array.isArray(t.sources)?t.sources:[])])];
+  const origin={sms:'Bank SMS',notification:'Notification',csv:'Statement',manual:'Manual entry',edit:'Edited labels'};
+  return {
+    sources:sources.filter(k=>Object.hasOwn(origin,k)).map(k=>origin[k]).join(' + ')||'Unknown source',
+    coverage:!t.ref?'Reference missing':!t.app||!t.bank?'Partial details':'Reference, app and bank recorded',
+  };
+}
+
+export function merchantDisplay(merchant){
+  const clean=String(merchant||'').trim().replace(/\s+/g,' ');
+  if(/^(?:zepto|kiranakart)(?: technologies)?(?: (?:pvt|private) (?:ltd|limited))?\.?$/i.test(clean))return 'Zepto';
+  if(/^netflix(?: entertainment services india)?(?: (?:pvt|private) (?:ltd|limited))?\.?$/i.test(clean))return 'Netflix';
+  return clean;
 }

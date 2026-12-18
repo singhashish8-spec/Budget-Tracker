@@ -92,7 +92,7 @@ async function checkReference(db,item,link){
     const old=existing.find(t=>t.id===link)?.value;
     const raw=(await db.query('SELECT raw_sms FROM sms_log WHERE txn_id=?',[link])).values??[];
     const ref=raw.map(t=>upiRef(t.raw_sms)).find(Boolean)||'';
-    return {old:old??null,value:JSON.stringify(combine(combine(JSON.parse(old||'{}'),{ref}),info))};
+    return {old:old??null,value:JSON.stringify(combine(combine(JSON.parse(old||'{}'),{ref}),{...info,sources:[item.source]}))};
   }
 }
 
@@ -987,7 +987,8 @@ export async function applyUpi(item, link = '') {
     const id=link||newId('upi');
     if (!link) await insertTransactionRow(db,{...item,id,method:'upi',account:item.bank||item.app||'UPI',
       date:new Date(item.occurredAt).toLocaleDateString('en-IN'),smsDate:item.source==='sms'?item.occurredAt:null});
-    const info={masked:item.masked||previous?.masked||"",vpa:item.vpa||previous?.vpa||"",app:item.app||previous?.app||'',bank:item.bank||previous?.bank||'',ref:item.ref||previous?.ref||''};
+    const sources=[...new Set([...(Array.isArray(previous?.sources)?previous.sources:[]),previous?.source,item.editing?'edit':item.source].filter(Boolean))];
+    const info={sources,masked:item.masked||previous?.masked||"",vpa:item.vpa||previous?.vpa||"",app:item.app||previous?.app||'',bank:item.bank||previous?.bank||'',ref:item.ref||previous?.ref||''};
     await db.run('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)',['upi.label.'+id,JSON.stringify(info)]);
   });
   await persist();
