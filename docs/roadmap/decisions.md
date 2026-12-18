@@ -58,3 +58,4 @@ history in one screen.
 | Which channel serves RC4? | Session 48 · Shell 11, bridge 2, schema 14, backup 4 and embedded 1.9.0. Signed web updates use air-android-11 only after an explicit owner request. Do not merge into the legacy main auto-release workflow. |
 | How do receipt corrections affect totals? | Session 49 · Keep matching and category rules in settings. Never post from a receipt. Allocate only complete linked bills. Project weekly repeats separately from paid totals. |
 | Which UI direction was selected? | Session 56 · Minimal home with personalised spending and visible review actions, thumb-accessible navigation and a searchable Explore directory. Validate against the prototype before rollout. |
+| Which visual style did Ashish select? | Session 58 · Aurora, with translucent cards and floating navigation. |

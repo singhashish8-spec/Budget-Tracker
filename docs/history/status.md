@@ -3,6 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
+[Session 58](sessions/2026-12-18-session-58.md) · Aurora selected. Standalone design preview only.
 [Session 57](sessions/2026-12-18-session-57.md) · Three interactive design alternatives for evaluation.
 [Session 56](sessions/2026-12-18-session-56.md) · Interactive mobile prototype tested at three widths. RC4 unchanged.
 [Session 55](sessions/2026-12-18-session-55.md) · Navigation and usability review. Redesign proposed only.
