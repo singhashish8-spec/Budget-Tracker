@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
-[Session 52](sessions/2026-12-18-session-52.md) · Testing recovery from selected embedded version.
+[Session 52](sessions/2026-12-18-session-52.md) · Recovery validated. Signing 1.9.2 for RC4.
 [Session 51](sessions/2026-12-18-session-51.md) · Verifying RC4 update activation report.
 [Session 50](sessions/2026-12-18-session-50.md) · RC4 web 1.9.1 published and verified on air-android-11. Phone activation unconfirmed.
 [Session 49](sessions/2026-12-18-session-49.md) · RC4 web 1.9.1 ready for explicit air release. Run 50241482162 passed. Installed build remains 1.9.0 until release.
