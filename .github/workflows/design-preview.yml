@@ -1,0 +1,21 @@
+name: Mobile design preview
+on:
+  push:
+    branches: [work/personal-rc3-45]
+    paths: ['docs/design/**']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install playwright && python3 docs/design/test-preview.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-home
+          path: home56.png
+          retention-days: 1
