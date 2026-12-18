@@ -4,7 +4,7 @@ import subprocess
 import sys
 import time
 from urllib.request import urlopen
-from websocket import create_connection
+from websocket import create_connection, WebSocketException
 
 package = 'com.budgettracker.app'
 
@@ -126,21 +126,26 @@ else:
     raise AssertionError('emulator boot timed out')
 time.sleep(5)
 adb('shell','input','keyevent','82')
-ws=launch(None)
-wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'reboot persistence')
+def verify_after_restart(condition,label):
+    global ws
+    for attempt in range(4):
+        try:
+            ws=launch(None)
+            wait(condition,label)
+            return
+        except (WebSocketException,OSError,IndexError) as exc:
+            print('WebView reconnect',attempt,str(exc),flush=True)
+            if attempt==3:
+                raise
+            time.sleep(5)
+
+verify_after_restart("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'reboot persistence')
 stop()
 assert 'Success' in adb('shell','pm','clear',package)
 adb('shell','run-as',package,'mkdir','-p','files')
 subprocess.run(['adb','-e','shell','-T','run-as',package,'sh','-c',"'cat > "+snapshot+"'"],input=backup,check=True)
 assert subprocess.check_output(['adb','-e','exec-out','run-as',package,'cat',snapshot])==backup
-ws=launch(None)
-for _ in range(45):
-    try:
-        wait("document.body.innerText.includes('Choose your sources') || document.body.innerText.includes('Fixture Merchant')",'clean restore')
-        break
-    except (OSError,KeyError):
-        time.sleep(1)
-wait("document.body.innerText.includes('Choose your sources')",'restored ledger requires fresh consent')
+verify_after_restart("document.body.innerText.includes('Choose your sources')",'restored ledger requires fresh consent')
 click('Continue without capture')
 wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'restored expense')
 stop()
