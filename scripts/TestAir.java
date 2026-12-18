@@ -9,7 +9,7 @@ public class TestAir {
         byte[] data=Files.readAllBytes(Path.of(args[1]));
         long now=System.currentTimeMillis();
         AirPackage pkg=AirPackage.verify(data,pub,now,true);
-        if(!pkg.version.equals("1.9.2"))throw new AssertionError();
+        if(!pkg.version.equals("1.10.0"))throw new AssertionError();
         for(int i=0;i<4;i++){
             byte[] changed=data.clone();
             if(i==0)changed[changed.length-10]^=1;

@@ -110,7 +110,7 @@ for action in ('Open menu','Settings','App updates'):
 wait("document.body.innerText.includes('Embedded version selected.') && document.body.innerText.includes('Web 1.9.0')",'reproduced embedded selection after 1.9.1')
 stop()
 stage('good.bt')
-for expected in ['1.9.2','1.9.2','1.9.0']:
+for expected in ['1.10.0','1.10.0','1.9.0']:
     if expected=='1.9.0':
         stage('bad.bt')
         ws=launch(None)
@@ -120,11 +120,11 @@ for expected in ['1.9.2','1.9.2','1.9.0']:
     wait("document.body.innerText.includes('Fixture Merchant')",'ledger survived')
     for action in ('Open menu','Settings','App updates'):
         click(action)
-    if expected=='1.9.2':
+    if expected=='1.10.0':
         wait("document.body.innerText.includes('Recovery options')",'new recovery controls')
     wait("document.body.innerText.includes('Web "+expected+"')",'verified version '+expected)
     stop()
-    if expected=='1.9.2':
+    if expected=='1.10.0':
         ws=launch(None)
         click('Open menu')
         click('Subscriptions')
