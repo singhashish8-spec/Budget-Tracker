@@ -34,6 +34,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
         if not attempt:
             page.reload()
     page.locator('html[data-surface=aurora]').wait_for()
+    page.get_by_text('No income recorded for this period',exact=True).wait_for()
     for width, mode in [(320,'light'),(384,'dark'),(430,'light')]:
         page.set_viewport_size({'width':width,'height':810})
         page.emulate_media(color_scheme=mode)
@@ -136,7 +137,10 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
             page.get_by_label('Category for Milk').select_option('Groceries')
             expect(page.get_by_label('Category for Milk')).to_have_value('Groceries')
             page.get_by_text('Unlink receipt',exact=True).click()
-            page.get_by_text('Review receipt links',exact=False).click()
+            review=page.get_by_text('Review receipt links',exact=False)
+            review.wait_for()
+            if not review.evaluate('el=>el.parentElement.open'):
+                review.click()
             page.get_by_role('button',name='Link Market',exact=False).click()
             page.get_by_text('Matched by · Your selection').wait_for()
             page.get_by_text('Spending by product category').click()

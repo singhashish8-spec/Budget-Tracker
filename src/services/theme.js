@@ -138,6 +138,7 @@ export function applyTheme({ mode = 'system', accent = 'indigo', surface = 'auro
 
   const a = ACCENTS.find((x) => x.key === accent) || ACCENTS[0];
   const s = root.style;
+  s.setProperty('--aurora-accent', a.primary);
   s.setProperty('--c-primary', a.primary);
   s.setProperty('--c-primaryHover', a.hover);
   s.setProperty('--c-primaryTint', a.primary + '1F'); // 12% alpha tint

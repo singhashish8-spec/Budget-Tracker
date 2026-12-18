@@ -198,7 +198,7 @@ export default function BottomNav() {
             )}
           </button>
         ) : (
-          <div key="fab" style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
+          <div key="fab" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <button
               className="aurora-add" ref={fabRef}
               onClick={openChoosing}
@@ -227,6 +227,7 @@ export default function BottomNav() {
             >
               +
             </button>
+            <span aria-hidden="true" style={{fontSize:11,fontWeight:600,color:colors.textSecondary}}>Add</span>
           </div>
         ),
       )}

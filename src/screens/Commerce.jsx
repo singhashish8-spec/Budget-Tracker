@@ -70,6 +70,17 @@ export default function Commerce(){
       <button style={{...button,justifySelf:'start'}} onClick={goBack}>Back</button>
       <h2>{shopping?'Purchases':'Subscriptions'}</h2>
       {state.privacy?<p>Turn off Hide balances to view this section.</p>:<>
+        {!!review.length&&<details open style={card}><summary>Review receipt links · {review.length}</summary>
+          <small>Choose a recorded payment. Linking only changes the association. Verify merchant, time and amount.</small>
+          {review.map(({event:e,candidates,requested})=><section style={grid} key={e.key}>
+            <Line row={e}/>
+            {requested!=null&&<button style={button} disabled={busy} onClick={()=>run(()=>chooseLink(e.key,null))}>Resume automatic matching</button>}
+            {!candidates.length&&<small>No available payment with matching amount, direction and compatible reference.</small>}
+            {candidates.map(p=><button style={button} key={p.id} disabled={busy} onClick={()=>run(()=>chooseLink(e.key,p.id))}>
+              Link {p.merchant} · {money(p.paise)} · {new Date(p.at).toLocaleString('en-IN')} {p.app} {p.bank} {p.ref}
+            </button>)}
+          </section>)}
+        </details>}
         {data&&<section style={card}>
           <small>{shopping?'ZEPTO · CONFIRMED SPEND':'SUBSCRIPTIONS · RECORDED SPEND'}</small>
           <strong style={{fontSize:30}}>{money(shopping?data.orders.reduce((n,r)=>n+(r.id?r.paise:0),0):plans.reduce((n,p)=>n+p.total,0))}</strong>
@@ -90,17 +101,6 @@ export default function Commerce(){
             {upcoming.filter(p=>!calendar.some(c=>c.name===p.name)).map(p=><div key={p.name}>{p.name} · {date(p.next)}{p.estimated?' (estimate)':''}</div>)}
           </>}
         </section>}
-        {!!review.length&&<details style={card}><summary>Review receipt links · {review.length}</summary>
-          <small>Choose a recorded payment. Linking only changes the association. Verify merchant, time and amount.</small>
-          {review.map(({event:e,candidates,requested})=><section style={grid} key={e.key}>
-            <Line row={e}/>
-            {requested!=null&&<button style={button} disabled={busy} onClick={()=>run(()=>chooseLink(e.key,null))}>Resume automatic matching</button>}
-            {!candidates.length&&<small>No available payment with matching amount, direction and compatible reference.</small>}
-            {candidates.map(p=><button style={button} key={p.id} disabled={busy} onClick={()=>run(()=>chooseLink(e.key,p.id))}>
-              Link {p.merchant} · {money(p.paise)} · {new Date(p.at).toLocaleString('en-IN')} {p.app} {p.bank} {p.ref}
-            </button>)}
-          </section>)}
-        </details>}
         {paired()&&<>
           <button style={button} onClick={()=>go('connections')}>Connected apps</button>
           <button style={button} disabled={busy} onClick={()=>run(async()=>{await checkCaptures(true);load(await summary(state.txns));})}>Check saved alerts</button>

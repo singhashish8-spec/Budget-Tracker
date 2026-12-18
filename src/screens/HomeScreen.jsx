@@ -142,7 +142,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <Screen onRefresh={() => scanSms({ silent: false })}>
+    <Screen style={{paddingTop:'calc(env(safe-area-inset-top, 0px) + 22px)'}} onRefresh={() => scanSms({ silent: false })}>
       {/* Condensed header lives at the document root (portal) so it's genuinely
           fixed to the viewport — never clipped by the scroll container. It sits
           below the floating action icons (zIndex 42 < 45), left-aligned with room
@@ -166,7 +166,7 @@ export default function HomeScreen() {
         document.body,
       )}
 
-      <div style={{ padding: '0 4px', display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+      <div style={{ padding: '0 56px 0 4px', flexWrap: 'wrap', gap: 6, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <div style={{ position: 'relative' }}>
           <div style={{ fontFamily: fonts.heading, fontSize: type.screen, fontWeight: 700, letterSpacing: tracking.screen }}>Home</div>
           {/* Period selector — switch the month the whole dashboard shows. */}
@@ -229,14 +229,16 @@ export default function HomeScreen() {
           frameRate={state.frameRate}
           style={{ display: 'block', fontFamily: fonts.heading, fontSize: type.display, fontWeight: 700, letterSpacing: tracking.display, margin: '6px 0 14px' }}
         />
-        <ProgressBar pct={spendPct} height={6} color={colors.accentGreen1} track="rgba(247,244,238,0.15)" />
-        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
-          <div style={{ fontSize: type.body, color: colors.accentGreen3 }}>{spendPct}% of income spent</div>
-          <div style={{ fontSize: type.body }}>
-            <span style={{ color: colors.accentGreen3 }}>Income </span>
-            <Amount style={{ fontWeight: 600, color: colors.accentGreen2 }}>{fmt(income)}</Amount>
+        {income > 0 ? <>
+          <ProgressBar pct={spendPct} height={6} color={colors.accentGreen1} track="var(--c-track)" />
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+            <Amount style={{ fontSize: type.body, color: colors.accentGreen3 }}>{spendPct}% of income spent</Amount>
+            <div style={{ fontSize: type.body }}>
+              <span style={{ color: colors.accentGreen3 }}>Income </span>
+              <Amount style={{ fontWeight: 600, color: colors.accentGreen2 }}>{fmt(income)}</Amount>
+            </div>
           </div>
-        </div>
+        </> : <Amount style={{ color: colors.accentGreen3 }}>No income recorded for this period</Amount>}
       </div>
 
       {alerts > 0 && (
@@ -247,13 +249,13 @@ export default function HomeScreen() {
           <div style={{ width: 34, height: 34, borderRadius: '50%', background: colors.danger, color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: type.title, flexShrink: 0 }}>!</div>
           <div style={{ flex: 1 }}>
             <div style={{ fontSize: type.callout, fontWeight: 600, color: colors.dangerDark }}>{alerts} transaction{alerts === 1 ? '' : 's'} need{alerts === 1 ? 's' : ''} review</div>
-            <div style={{ fontSize: type.footnote, color: colors.dangerDark, opacity: 0.75 }}>We couldn't detect a category for these</div>
+            <div style={{ fontSize: type.footnote, color: colors.dangerDark, opacity: 0.75 }}>Choose a category</div>
           </div>
           <div style={{ fontSize: type.body, fontWeight: 600, color: colors.danger }}>Review</div>
         </button>
       )}
 
-      <ReceiptReview />
+      {!state.privacy && <ReceiptReview />}
       <div className="home-tools">
         {[
           ['upi','UPI','bank'], ['purchases','Shopping','box'],
