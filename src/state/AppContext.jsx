@@ -830,6 +830,7 @@ export function AppProvider({ children }) {
     state.eventBudgets,
     state.csvProfiles,
     state.merchantRules,
+    state.billRevision,
     set,
   ]);
 

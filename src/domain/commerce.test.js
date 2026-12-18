@@ -45,3 +45,40 @@ test('refund reduces total without counting the receipt twice',()=>{
   const r=project([pay(1,'Netflix'),{...pay(2,'Netflix',25),type:'income'}],[]);
   assert.equal(r.plans[0].total,10000);
 });
+
+import {forecast,breakdown} from './billing.js';
+test('weekly renewals repeat within a 30-day window without posting expenses',()=>{
+  const calendar=forecast([{name:'DramaBox',price:19900,cycle:'Weekly',next:at+day}],at);
+  assert.equal(calendar.length,5);
+  assert.equal(calendar.reduce((n,r)=>n+r.price,0),99500);
+  assert.equal(forecast([{price:99,next:at-1,cycle:'Weekly'}],at).length,0);
+});
+test('January anchor survives February',()=>{
+  const t=new Date(2027,0,31,12).getTime();
+  const result=forecast([{price:99,next:nextBill(t,'Monthly'),anchor:31,cycle:'Monthly'}],t,70);
+  assert.deepEqual(result.map(r=>new Date(r.at).getDate()),[28,31]);
+});
+test('manual receipt links are reversible and do not create expenses',()=>{
+  const events=[{...bill,key:'bill.event.a'}];
+  const payments=[pay(1),pay(2)];
+  const manual=id=>project(payments,events,{},[],[{key:'bill.choice.bill.event.a',id}]);
+  assert.equal(manual('2').orders.find(r=>r.linked).id,'2');
+  assert.equal(manual('').review[0].candidates.length,2);
+  assert.equal(manual('2').orders.reduce((a,b)=>a+b.paise,0),25000);
+  assert.ok(!manual('missing').orders.some(r=>r.linked));
+});
+test('conflicting payment references cannot be linked even manually',()=>{
+  const r=project([pay(1)],[{...bill,ref:'123456789012',key:'e'}],{},[{key:'upi.label.1',ref:'123456789013'}],[{key:'bill.choice.e',id:'1'}]);
+  assert.equal(r.review[0].candidates.length,0);
+  assert.ok(!r.orders.some(x=>x.linked));
+});
+test('product category learning keeps totals and incomplete receipts do not allocate',()=>{
+  const r=project([pay(1)],[bill],{},[],[],[{key:'bill.rule.milk',category:'Groceries'}]);
+  assert.deepEqual(breakdown(r.orders),[['Groceries',12500]]);
+  assert.deepEqual(breakdown([{...r.orders[0],paise:15000}]),[]);
+  assert.equal(receipt('Zepto\nMilk ₹75\nBread ₹50',at,'Receipt').paise,0);
+});
+test('a trial or pre-debit notice alone never invents an upcoming debit',()=>{
+  const r=project([],[receipt('DramaBox weekly trial ₹199',at,'Receipt')]);
+  assert.equal(r.plans[0].next,0);
+});

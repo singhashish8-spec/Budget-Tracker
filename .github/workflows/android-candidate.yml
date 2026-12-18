@@ -25,7 +25,15 @@ jobs:
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
       - run: npm run verify
-      - run: npx cap sync android
+      - name: Embed the original RC4 web build before testing the candidate over air
+        run: |
+          set -eu
+          test "$(cat web-version.txt)" = "1.9.1"
+          mv dist "$RUNNER_TEMP/candidate-web"
+          git worktree add --detach "$RUNNER_TEMP/rc4" f329368c18d9ffb820c32d80009db5db54469a86
+          (cd "$RUNNER_TEMP/rc4" && npm ci --legacy-peer-deps --no-audit --no-fund && npm run build)
+          cp -r "$RUNNER_TEMP/rc4/dist" dist
+          npx cap sync android
       - run: python3 scripts/check-pair.py
       - run: |
           javac -d /tmp/policy android/app/src/{main/java/com/budgettracker/app/CapturePolicy,test/java/com/budgettracker/app/CapturePolicyCheck}.java
@@ -35,8 +43,8 @@ jobs:
 
       - name: Build signed debug web fixtures for activation and failed boot
         run: |
-          echo 1.9.1 > web-version.txt
-          npm run build
+          mv dist "$RUNNER_TEMP/embedded-web"
+          mv "$RUNNER_TEMP/candidate-web" dist
           (cd android && bash gradlew -q :app:signingReport) > "$RUNNER_TEMP/report"
           debug_store=$(awk '/^Variant: debug$/{d=1} d&&/^Store: /{sub(/^Store: /,"");print;exit}' "$RUNNER_TEMP/report")
           test -f "$debug_store"

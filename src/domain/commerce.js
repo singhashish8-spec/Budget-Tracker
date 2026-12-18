@@ -1,3 +1,4 @@
+import {pairBills,categories} from './billing.js';
 import {upiRef,sourceBank,paymentTime} from './upi.js';
 
 const brands=['Zepto','Netflix','JioHotstar','Amazon Prime','DramaBox','FlickReels','ReelShort','ShortMax','GoodShort','Pocket FM','Kuku FM','YouTube Premium','Spotify','SonyLIV','ZEE5','Audible','Google One','Disney Plus','Prime Video'];
@@ -11,13 +12,13 @@ export function service(text){
   return brands.find(b=>s.includes(clean(b)))||'';
 }
 function group(label){
+  if(/discount|coupon|savings/i.test(label))return 'Discount';
+  if(/delivery|handling|fee|gst|tax/i.test(label))return 'Fees & tax';
   if(/milk|paneer|curd|cheese|butter/i.test(label))return 'Dairy';
   if(/soap|shampoo|toothpaste|sanitary|skin care/i.test(label))return 'Personal care';
   if(/cleaner|detergent|dishwash|tissue/i.test(label))return 'Household';
   if(/chocolate|chips|cookie|biscuit/i.test(label))return 'Snacks';
   if(/bread|atta|rice|dal|tomato|onion|banana|apple|potato|egg/i.test(label))return 'Groceries';
-  if(/delivery|handling|fee|gst|tax/i.test(label))return 'Fees & tax';
-  if(/discount|coupon|savings/i.test(label))return 'Discount';
   return 'Other';
 }
 export function details(s){
@@ -36,7 +37,7 @@ export function receipt(text,at,source){
     /failed|declined/i.test(s)?'Failed':/paused/i.test(s)?'Paused':/expired/i.test(s)?'Expired':
     /\btrial\b/i.test(s)?'Trial':/will be|scheduled|pre.debit|mandate (?:created|registered|approved)/i.test(s)?'Notice':
     /delivered/i.test(s)?'Delivered':/renewed|paid|debited|charged|successful/i.test(s)?'Payment':'Observed';
-  const money=s.match(/(?:grand total|total paid|amount paid|amount payable|bill total|^total)\s*:?\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/im)||
+  let money=s.match(/(?:grand total|total paid|amount paid|amount payable|bill total|^total)\s*:?\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/im)||
     s.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i);
   const products=[];
   if(name==='Zepto')for(const line of s.split(/\r?\n/)){
@@ -46,6 +47,7 @@ export function receipt(text,at,source){
     products.push({label:m[1],category,paise:num(m[2])*(category==='Discount'?-1:1)});
     if(products.length>=150)break;
   }
+  if(products.length&&(!money||!/total|payable|amount paid/i.test(money[0])))money=null;
   if(!name&&!/subscription|membership|autopay|mandate|renewal|GPA\./i.test(s))return null;
   const due=s.match(/(?:renews? on|next (?:payment|billing|renewal)(?: date)?)\s*:?\s*(\d{4}-\d\d-\d\d|\d{1,2} [a-z]{3,9} \d{4})/i)?.[1];
   return {name:name||'Unidentified billing',at,order,cycle,status,source,products,paise:num(money?.[1]),
@@ -60,14 +62,15 @@ export function nextBill(at,cycle){
   }else return 0;
   return d.getTime();
 }
-export function project(txns,events,texts={},labels=[]){
+export function project(txns,events,texts={},labels=[],choices=[],rules=[]){
+  const learned=new Map(rules.filter(r=>categories.includes(r.category)).map(r=>[r.key,r.category]));
   const map=new Map(labels.map(l=>[l.key.slice(10),l]));
   const payments=txns.map(t=>{
     const raw=(texts[t.id]||[]).join(' '),label=map.get(t.id)||{};
     const data=receipt(t.merchant+' '+raw,paymentTime(t),t.source);
     const meta=details(raw);
     return {...meta,id:t.id,at:paymentTime(t),name:data?.name||'',merchant:t.merchant,
-      bank:label.bank||meta.bank,ref:label.ref||meta.ref,app:label.app,cycle:data?.cycle||'',
+      account:label.masked||meta.account,vpa:label.vpa||meta.vpa,bank:label.bank||meta.bank,ref:label.ref||meta.ref,app:label.app,cycle:data?.cycle||'',
       status:data?.status==='One-off'?'One-off':'Payment',source:t.source,
       paise:Math.round(t.amount*100)*(t.type==='income'?-1:1)};
   });
@@ -76,23 +79,20 @@ export function project(txns,events,texts={},labels=[]){
     if(!e.name||!Number.isFinite(e.at)||!Array.isArray(e.products))continue;
     const key=e.name+'|'+(e.order||e.ref||e.key)+(e.status==='Refund'?'|refund':'');
     const old=bills.get(key);
-    bills.set(key,{...e,ref:e.ref||old?.ref,paise:e.paise||old?.paise,cycle:e.cycle||old?.cycle,
+    if(old&&((e.ref&&old.ref&&e.ref!==old.ref)||(e.paise&&old.paise&&e.paise!==old.paise))){
+      bills.set(key+'|'+e.key,{...e});
+      continue;
+    }
+    bills.set(key,{...e,key:old?.key||e.key,ref:e.ref||old?.ref,paise:e.paise||old?.paise,cycle:e.cycle||old?.cycle,
       at:old?.at||e.at,products:e.products.length?e.products:old?.products||[]});
   }
-  const links=new Map();
   for(const e of bills.values()){
-    if(['Notice','Cancelled','Failed','Paused','Expired','Trial'].includes(e.status))continue;
-    const hit=payments.filter(p=>Math.abs(p.paise)===e.paise&&(p.paise<0)===(e.status==='Refund')&&
-      (e.ref&&p.ref?e.ref===p.ref:p.name===e.name&&p.name!=='Unidentified billing'&&(e.source==='Receipt'&&e.order?new Date(p.at).toDateString()===new Date(e.at).toDateString():Math.abs(p.at-e.at)<15*60000)));
-    if(hit.length===1){
-      const id=hit[0].id;
-      const prev=links.get(id);
-      if(!links.has(id))links.set(id,e);
-      else if(prev?.ref&&prev.ref===hit[0].ref&&e.ref!==hit[0].ref)continue;
-      else if(e.ref&&e.ref===hit[0].ref&&prev&&prev.ref!==hit[0].ref)links.set(id,e);
-      else links.set(id,null);
-    }
+    e.products=e.products.map(p=>{
+      const rule=learned.get('bill.rule.'+encodeURIComponent(p.label.trim().toLowerCase()));
+      return rule&&categories.includes(p.category)?{...p,category:rule}:p;
+    });
   }
+  const {links,review}=pairBills(bills.values(),payments,choices);
   const groups=new Map(),orders=[],unmatched=[],extras=[];
   const add=(name,row)=>{
     if(!groups.has(name))groups.set(name,[]);
@@ -100,10 +100,10 @@ export function project(txns,events,texts={},labels=[]){
   };
   const linked=new Set();
   for(const p of payments){
-    const e=links.get(p.id);
+    const pair=links.get(p.id),e=pair?.event;
     if(e)linked.add(e);
     const name=e?.name||p.name;
-    const row={...p,name,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
+    const row={...p,name,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
       status:p.paise<0?'Refund':e?.status||p.status,linked:!!e};
     if(name==='Zepto')orders.push(row);
     else if(row.status==='One-off')extras.push(row);
@@ -128,11 +128,12 @@ export function project(txns,events,texts={},labels=[]){
       if(gaps.every(g=>g>=365&&g<=366))cycle='Yearly';
     }
     const stopped=['Cancelled','Failed','Paused','Expired','Refund'].includes(latest.status);
-    const next=stopped?0:latest.due||nextBill(paid[0]?.at||latest.at,cycle);
-    return {name,rows,cycle,price,next,status:latest.status,estimated:!latest.due,
+    const next=stopped?0:latest.due||(paid.length?nextBill(paid[0].at,cycle):0);
+    const anchor=paid.length&&!latest.due?new Date(paid[0].at).getDate():undefined;
+    return {name,rows,cycle,price,next,anchor,prior:paid[1]?.paise,status:latest.status,estimated:!latest.due,
       total:rows.reduce((a,r)=>a+(r.id?r.paise:0),0),count:paid.length,
       annual:next?price*({Weekly:52,Monthly:12,Yearly:1}[cycle]||0):0,
       changed:paid.length>1&&price!==paid[1].paise};
   });
-  return {plans,orders,unmatched,extras};
+  return {plans,orders,unmatched,extras,review};
 }

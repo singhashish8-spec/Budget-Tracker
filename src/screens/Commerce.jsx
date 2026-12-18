@@ -4,7 +4,8 @@ import {useApp} from '../state/useApp';
 import {colors} from '../theme/tokens';
 import {fmtInr} from '../utils/currency';
 import {receipt} from '../domain/commerce.js';
-import {storeEvent,summary} from '../services/commerce.js';
+import {forecast,breakdown,categories} from '../domain/billing.js';
+import {storeEvent,summary,chooseLink,classify} from '../services/commerce.js';
 import {clearBillEvents} from '../db/repo';
 import {paired} from '../services/shell.js';
 
@@ -16,20 +17,26 @@ const input={...button,color:colors.ink,background:colors.bgApp,width:'100%',box
 const money=p=>fmtInr(p/100);
 const date=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
 
-function Line({row}){
+function Line({row,run}){
   return <div style={{...grid,gap:6,paddingBlock:10,borderTop:'1px solid '+colors.divider}}>
     <b>{row.name} · {row.paise?money(row.paise):'No amount'}</b>
     <small>{date(row.at)} · {row.status} · {row.source}</small>
     <span>{row.id?(row.linked?'Linked payment':'Ledger payment'):'Evidence only · excluded from spend'}</span>
+        {row.match&&<small>Matched by · {row.match}</small>}
+    {row.eventKey&&run&&<button style={button} onClick={()=>run(()=>chooseLink(row.eventKey,''))}>Unlink receipt</button>}
     {row.order&&<small>Order {row.order}</small>}
-    <small>{[row.app,row.bank,row.account&&'A/c …'+row.account,row.ref&&'Ref '+row.ref].filter(Boolean).join(' · ')}</small>
-    {!!row.products?.length&&<details><summary>{row.products.length} receipt lines</summary>
-      {row.products.map((p,i)=><p key={i}>{p.label} · {money(p.paise)}<br/><small>{p.category}</small></p>)}
+    <small>{[row.app,row.bank,row.account&&'A/c …'+row.account,row.vpa,row.ref&&'Ref '+row.ref].filter(Boolean).join(' · ')}</small>
+    {!!row.products?.length&&<details><summary>{row.products.length} receipt {row.products.length===1?'line':'lines'}</summary>
+      {row.products.map((p,i)=><p key={i}>{p.label} · {money(p.paise)}<br/> {run&&categories.includes(p.category)?
+        <select style={input} aria-label={'Category for '+p.label} value={p.category} onChange={e=>{
+          const value=e.target.value;
+          run(()=>classify(p.label,value));
+        }}>{categories.map(x=><option key={x}>{x}</option>)}</select>:<small>{p.category}</small>}</p>)}
       {row.products.reduce((n,p)=>n+p.paise,0)!==row.paise&&<small>Partial breakdown. Check fees and discounts against the original.</small>}
     </details>}
   </div>;
 }
-function Lines({rows}){return rows.map((r,i)=><Line key={r.id||r.key||i} row={r}/>);}
+function Lines({rows,run}){return rows.map((r,i)=><Line key={r.id||r.key||i} row={r} run={run}/>);}
 
 export default function Commerce(){
   const {state,goBack,go,checkCaptures}=useApp();
@@ -38,6 +45,7 @@ export default function Commerce(){
   const [day,choose]=useState(new Date().toLocaleDateString('sv-SE'));
   const [busy,block]=useState(false);
   const [name,identify]=useState('');
+  const [query,search]=useState('');
   const [cycle,period]=useState('');
   useEffect(()=>{
     let live=true;
@@ -50,6 +58,10 @@ export default function Commerce(){
   }
   const plans=data?.plans||[];
   const upcoming=plans.filter(p=>p.next>Date.now()).sort((a,b)=>a.next-b.next);
+  const calendar=forecast(plans);
+  const split=breakdown(data?.orders||[]);
+  const review=(data?.review||[]).filter(x=>(x.event.name==='Zepto')===shopping);
+  const matches=r=>[r.name,r.order,r.merchant,r.bank,r.ref,r.app,...(r.products||[]).map(p=>p.label)].join(' ').toLowerCase().includes(query.trim().toLowerCase());
   const preview=text.trim()?receipt((name?name+' ':'')+text,new Date(day+'T12:00').getTime(),'Receipt'):null;
   if(preview&&name.trim()&&preview.name==='Unidentified billing')preview.name=name.trim();
   if(preview&&cycle)preview.cycle=cycle;
@@ -61,13 +73,34 @@ export default function Commerce(){
         {data&&<section style={card}>
           <small>{shopping?'ZEPTO · CONFIRMED SPEND':'SUBSCRIPTIONS · RECORDED SPEND'}</small>
           <strong style={{fontSize:30}}>{money(shopping?data.orders.reduce((n,r)=>n+(r.id?r.paise:0),0):plans.reduce((n,p)=>n+p.total,0))}</strong>
-          {shopping?<span>Orders and invoices never add a second expense.</span>:<>
+          {shopping?<>
+            <span>Orders and invoices never add a second expense.</span>
+            {!!split.length&&<details><summary>Spending by product category</summary>
+              <small>Only fully itemised, linked purchases. Refunds are shown separately.</small>
+              {split.map(([key,value])=><p key={key}>{key} · {money(value)}</p>)}
+            </details>}
+            <small>Change a product category to apply it to all receipts with the same label.</small>
+          </>:<>
             <span>{plans.length} services · {money(upcoming.reduce((n,p)=>n+p.annual,0))} estimated per year</span>
-            <b>Upcoming renewals</b>
-            {!upcoming.length&&<small>No upcoming dates identified.</small>}
-            {upcoming.map(p=><div key={p.name}>{p.name} · {date(p.next)}{p.estimated?' (estimate)':''}</div>)}
+            <b>Next 30 days · {money(calendar.reduce((n,r)=>n+r.price,0))} projected</b>
+            <small>Includes repeat charges. Estimates never add money to your ledger.</small>
+            {calendar.map(r=><div key={r.name+r.at}>{date(r.at)} · {r.name} · {money(r.price)}{r.estimate?' (estimate)':''}</div>)}
+            <b>Later renewals</b>
+            {!upcoming.some(p=>!calendar.some(c=>c.name===p.name))&&<small>No later dates identified.</small>}
+            {upcoming.filter(p=>!calendar.some(c=>c.name===p.name)).map(p=><div key={p.name}>{p.name} · {date(p.next)}{p.estimated?' (estimate)':''}</div>)}
           </>}
         </section>}
+        {!!review.length&&<details style={card}><summary>Review receipt links · {review.length}</summary>
+          <small>Choose a recorded payment. Linking only changes the association. Verify merchant, time and amount.</small>
+          {review.map(({event:e,candidates,requested})=><section style={grid} key={e.key}>
+            <Line row={e}/>
+            {requested!=null&&<button style={button} disabled={busy} onClick={()=>run(()=>chooseLink(e.key,null))}>Resume automatic matching</button>}
+            {!candidates.length&&<small>No available payment with matching amount, direction and compatible reference.</small>}
+            {candidates.map(p=><button style={button} key={p.id} disabled={busy} onClick={()=>run(()=>chooseLink(e.key,p.id))}>
+              Link {p.merchant} · {money(p.paise)} · {new Date(p.at).toLocaleString('en-IN')} {p.app} {p.bank} {p.ref}
+            </button>)}
+          </section>)}
+        </details>}
         {paired()&&<>
           <button style={button} onClick={()=>go('connections')}>Connected apps</button>
           <button style={button} disabled={busy} onClick={()=>run(async()=>{await checkCaptures(true);load(await summary(state.txns));})}>Check saved alerts</button>
@@ -90,25 +123,26 @@ export default function Commerce(){
             })}>Save receipt details</button>
           </div>
         </details>
+        <input style={input} type="search" placeholder="Search service, item, order or payment" value={query} onChange={e=>search(e.target.value)}/>
         {data&&(shopping?<section style={card}>
           <b>Orders and payments</b>
           {!data.orders.length&&<p>Allow Zepto in Connected apps or import a Zepto receipt.</p>}
-          <Lines rows={[...data.orders].sort((a,b)=>b.at-a.at)}/>
+          <Lines run={run} rows={data.orders.filter(matches).sort((a,b)=>b.at-a.at)}/>
         </section>:<>
           {!plans.length&&<p>Allow Google Play billing alerts or import a subscription receipt. Transactions from supported services appear here automatically.</p>}
-          {plans.map(p=><details key={p.name} style={card}>
+          {plans.filter(p=>p.rows.some(matches)).map(p=><details key={p.name} style={card}>
             <summary><b>{p.name}</b> · {p.cycle||'Interval unknown'} · {money(p.price)}</summary>
             <p>{p.count} payments · {money(p.total)} net paid</p>
-            <p>Latest event · {p.status}{p.changed?' · Price changed':''}</p>
+            <p>Latest event · {p.status}{p.changed?' · Previous charge '+money(p.prior):''}</p>
             {p.next>0&&<p>{p.estimated?'Estimated renewal':'Receipt date for renewal'} · {date(p.next)}{p.next<Date.now()?' · Verify status':''}</p>}
-            <Lines rows={p.rows}/>
+            <Lines run={run} rows={p.rows}/>
           </details>)}
-          {!!data.extras.length&&<section style={card}><b>One-time purchases</b><Lines rows={data.extras}/></section>}
-          {!!data.unmatched.length&&<section style={card}><b>Unidentified billing</b><Lines rows={data.unmatched}/></section>}
+          {!!data.extras.length&&<section style={card}><b>One-time purchases</b><Lines run={run} rows={data.extras.filter(matches)}/></section>}
+          {!!data.unmatched.length&&<section style={card}><b>Unidentified billing</b><Lines run={run} rows={data.unmatched.filter(matches)}/></section>}
         </>)}
         <small>Grouped by service. Predictions can be wrong. Check your provider for current access and cancellation.</small>
         <button style={{...button,color:colors.danger}} disabled={busy} onClick={()=>run(async()=>{
-          if(window.confirm('Delete all saved order and subscription receipt details? Ledger payments and previous backups remain.'))await clearBillEvents();
+          if(window.confirm('Delete all saved order and subscription receipt details? Category rules and receipt links will also be cleared. Ledger payments and previous backups remain.'))await clearBillEvents();
         })}>Clear imported billing details</button>
       </>}
     </div>

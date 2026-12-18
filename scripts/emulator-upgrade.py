@@ -116,6 +116,12 @@ for expected in ['1.9.1','1.9.1','1.9.0']:
         click(action)
     wait("document.body.innerText.includes('Web "+expected+"')",'verified version '+expected)
     stop()
+    if expected=='1.9.1':
+        ws=launch(None)
+        click('Open menu')
+        click('Subscriptions')
+        wait("document.body.innerText.includes('Next 30 days')",'RC4 air renewal forecast')
+        stop()
 print('Signed activation, replay protection, tamper rejection, interrupted boot and offline rollback passed')
 
 # Only the isolated CI emulator with the debug test package and fictional ledger.

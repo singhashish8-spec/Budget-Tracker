@@ -31,6 +31,7 @@ export default function HamburgerDrawer() {
           right: 0,
           bottom: 0,
           width: '76%',
+          overflowY: "auto",
           background: colors.bgApp,
           padding: 'calc(env(safe-area-inset-top, 0px) + 60px) 16px 30px',
           display: 'flex',

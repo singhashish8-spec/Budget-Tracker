@@ -3,6 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
+[Session 49](sessions/2026-12-18-session-49.md) · Preparing web 1.9.1 for RC4.
 [Session 48](sessions/2026-12-18-session-48.md) · RC4 (11) web 1.9.0 private APK verified. Two candidate passes and signed launch checks passed. Real alerts and physical-device checks pending.
 [Session 47](sessions/2026-12-18-session-47.md) · Zepto + BHIM + bank SMS pilot and automated personal subscription tracking. Planning only.
 

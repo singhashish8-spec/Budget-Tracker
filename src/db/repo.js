@@ -916,7 +916,7 @@ export async function applyUpi(item, link = '') {
 }
 
 export async function clearBillEvents(){
-  await (await getDb()).run("DELETE FROM settings WHERE key GLOB 'bill.event.*'");
+  await (await getDb()).run("DELETE FROM settings WHERE key GLOB 'bill.event.*' OR key GLOB 'bill.choice.*' OR key GLOB 'bill.rule.*'");
   await persist();
   window.dispatchEvent(new Event('bill-change'));
 }
