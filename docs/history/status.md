@@ -3,6 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
+[Session 60](sessions/2026-12-18-session-60.md) · Aurora 1.10.0 release requested.
 [Session 59](sessions/2026-12-18-session-59.md) · Aurora 1.10.0 candidate passed web and Android checks. RC4 release request unchanged at 1.9.2.
 [Session 58](sessions/2026-12-18-session-58.md) · Aurora selected. Standalone design preview only.
 [Session 57](sessions/2026-12-18-session-57.md) · Three interactive design alternatives for evaluation.
