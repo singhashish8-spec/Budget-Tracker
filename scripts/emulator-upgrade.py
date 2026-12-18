@@ -14,7 +14,15 @@ def adb(*args):
 def launch(apk):
     if apk:
         assert 'Success' in adb('install', '-r', apk)
-    adb('shell','am','start','-W','-n',package+'/.MainActivity')
+    for attempt in range(20):
+        try:
+            adb('shell','am','start','-W','-n',package+'/.MainActivity')
+            break
+        except subprocess.CalledProcessError as exc:
+            print(exc.output,flush=True)
+            if attempt==19:
+                raise
+            time.sleep(2)
     pid = adb('shell','pidof',package).split()[0]
     adb('forward','tcp:9222','localabstract:webview_devtools_remote_'+pid)
     for i in range(45):
@@ -116,6 +124,7 @@ for _ in range(120):
     time.sleep(1)
 else:
     raise AssertionError('emulator boot timed out')
+time.sleep(5)
 adb('shell','input','keyevent','82')
 ws=launch(None)
 wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'reboot persistence')

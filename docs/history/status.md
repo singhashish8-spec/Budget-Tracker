@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
-[Session 45](sessions/2026-12-18-session-45.md) · RC3 priority work on isolated branch. Local verification passed. Android activation and rollback verified in 50215385233. Reboot and recovery checks pending.
+[Session 45](sessions/2026-12-18-session-45.md) · RC3 priority work on isolated branch. Local verification passed. Android activation and rollback verified in 50215385233. Signed draft verified. Reboot test retry pending.
 
 [Session 44](sessions/2026-12-18-session-44.md) · RC2 gap review. Secure air updates and device validation remain open.
 
