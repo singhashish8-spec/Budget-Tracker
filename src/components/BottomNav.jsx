@@ -16,8 +16,8 @@ const TABS = [
   { key: 'home', label: 'Home', icon: 'home' },
   { key: 'transactions', label: 'Activity', icon: 'receipt' },
   null, // center FAB slot
-  { key: 'budgets', label: 'Budgets', icon: 'pie' },
-  { key: 'insights', label: 'More', icon: 'grid' },
+  { key: 'insights', label: 'Insights', icon: 'trendUp' },
+  { key: 'explore', label: 'Explore', icon: 'grid' },
 ];
 // Every slot (4 real tabs + the FAB) is an equal-width flex:1 column, so a
 // slot's fraction of the row is just 1/TABS.length regardless of what's in
@@ -41,7 +41,7 @@ const GOO_MS = 220;
 const MORPH_RADIUS = 24;
 
 export default function BottomNav() {
-  const { state, set, go: goTab } = useApp();
+  const { state, set, openMenu, go: goTab } = useApp();
   const [choosing, setChoosing] = useState(false);
   const [morphOrigin, setMorphOrigin] = useState(null);
   const [morphed, setMorphed] = useState(false);
@@ -107,7 +107,7 @@ export default function BottomNav() {
 
   return (
     <div
-      className="bt-material"
+      className="bt-material aurora-nav" role="navigation" aria-label="Main"
       style={{
         position: 'fixed',
         left: 0,
@@ -158,7 +158,8 @@ export default function BottomNav() {
             onClick={() => {
               if (state.screen === tab.key) return;
               haptics.select();
-              goTab(tab.key);
+              if (tab.key === 'explore') openMenu();
+              else goTab(tab.key);
             }}
             aria-current={state.screen === tab.key ? 'page' : undefined}
             style={{
@@ -168,7 +169,7 @@ export default function BottomNav() {
               alignItems: 'center',
               gap: 3,
               cursor: 'pointer',
-              color: state.screen === tab.key ? colors.primary : colors.textTertiary,
+              color: state.screen === tab.key ? colors.primary : colors.textSecondary,
               padding: '4px 0',
               position: 'relative',
             }}
@@ -199,7 +200,7 @@ export default function BottomNav() {
         ) : (
           <div key="fab" style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
             <button
-              ref={fabRef}
+              className="aurora-add" ref={fabRef}
               onClick={openChoosing}
               style={{
                 width: 54,

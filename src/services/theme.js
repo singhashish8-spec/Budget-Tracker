@@ -36,6 +36,7 @@ export const MODES = [
 // primitives, because they only move CSS variables that all screens already
 // read through theme/tokens.js.
 export const SURFACES = [
+  { key: 'aurora', label: 'Aurora', hint: 'Soft gradients and floating navigation' },
   { key: 'standard', label: 'Paper', hint: 'Warm and calm — the original look' },
   { key: 'carbon', label: 'Carbon', hint: 'True black, built for OLED' },
   { key: 'glass', label: 'Frosted glass', hint: 'Translucent, accent-tinted depth' },
@@ -72,7 +73,7 @@ export const FONT_SCALES = [
 ];
 
 const CACHE_KEY = 'bt-theme';
-const DEFAULTS = { mode: 'system', accent: 'green', surface: 'standard' };
+const DEFAULTS = { mode: 'system', accent: 'indigo', surface: 'aurora' };
 
 // Display preferences that live outside colour/theme — motion level, comfort
 // scale and the privacy blur. Cached separately so they can be applied before
@@ -123,7 +124,7 @@ export function loadCachedDisplay() {
   return { ...DISPLAY_DEFAULTS };
 }
 
-export function applyTheme({ mode = 'system', accent = 'green', surface = 'standard' } = {}) {
+export function applyTheme({ mode = 'system', accent = 'indigo', surface = 'aurora' } = {}) {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
 
@@ -163,7 +164,7 @@ export function loadCachedTheme() {
   try {
     const v = JSON.parse(localStorage.getItem(CACHE_KEY));
     if (v && typeof v.mode === 'string' && typeof v.accent === 'string') {
-      return { surface: 'standard', ...v }; // default surface for pre-existing caches
+      return { surface: 'aurora', ...v }; // default surface for pre-existing caches
     }
   } catch { /* ignore */ }
   return { ...DEFAULTS };

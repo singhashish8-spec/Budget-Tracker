@@ -33,6 +33,23 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         if not attempt:
             page.reload()
+    page.locator('html[data-surface=aurora]').wait_for()
+    for width, mode in [(320,'light'),(384,'dark'),(430,'light')]:
+        page.set_viewport_size({'width':width,'height':810})
+        page.emulate_media(color_scheme=mode)
+        page.locator('.home-tools').wait_for()
+        assert page.evaluate('Array.from(document.querySelectorAll(".home-tools button, .aurora-nav button")).every(b=>b.scrollWidth<=b.clientWidth+1 && b.getBoundingClientRect().right<=innerWidth)')
+        if os.getenv('AURORA_PREVIEW'):
+            page.screenshot(path=f'aurora-{width}.png')
+    page.set_viewport_size({'width':360,'height':800})
+    page.get_by_role('button',name='Explore',exact=True).click()
+    page.get_by_label('Search tools').fill('zepto')
+    page.locator('.tool-entry').get_by_text('Purchases',exact=True).click()
+    page.get_by_text('Import a receipt', exact=True).wait_for()
+    page.reload()
+    page.locator('.home-tools').get_by_text('Subscriptions',exact=True).click()
+    page.get_by_text('Next 30 days',exact=False).first.wait_for()
+    page.reload()
     def open_tool(name):
         page.get_by_role('button', name='Open menu').click()
         page.get_by_text('Settings', exact=True).first.click()
@@ -104,14 +121,14 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
                                  ('Subscriptions','DramaBox Weekly subscription ₹199','DramaBox')]:
         page.reload()
         page.get_by_role('button',name='Open menu').click()
-        page.get_by_text(name,exact=True).first.click()
+        page.locator('.tool-entry').get_by_text(name,exact=True).first.click()
         page.get_by_text('Import a receipt',exact=True).click()
         page.get_by_placeholder('Paste receipt text').fill(sample)
         page.get_by_text('Save receipt details',exact=True).click()
         page.get_by_text('Details saved in',exact=False).wait_for()
         page.reload()
         page.get_by_role('button',name='Open menu').click()
-        page.get_by_text(name,exact=True).first.click()
+        page.locator('.tool-entry').get_by_text(name,exact=True).first.click()
         page.get_by_text(result,exact=False).filter(visible=True).first.wait_for()
         if name=='Purchases':
             page.get_by_text('Matched by · Same UPI reference').wait_for()

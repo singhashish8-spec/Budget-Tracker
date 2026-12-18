@@ -1,0 +1,27 @@
+name: Aurora web checks
+on:
+  push:
+    branches: [work/personal-rc3-45]
+    paths: ['src/**', 'scripts/browser-smoke.py', '.github/workflows/aurora-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: npm run verify
+      - run: pip install playwright && AURORA_PREVIEW=1 CHROMIUM_BIN="$(which google-chrome)" python3 scripts/browser-smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aurora-screens
+          path: dist/aurora-*.png
+          retention-days: 1

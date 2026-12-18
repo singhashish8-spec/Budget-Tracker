@@ -229,7 +229,7 @@ export default function SettingsScreen() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {SURFACES.map((s) => {
-              const on = (state.themeSurface || 'standard') === s.key;
+              const on = (state.themeSurface || 'aurora') === s.key;
               return (
                 <button
                   key={s.key}
@@ -683,6 +683,7 @@ function ToggleRow({ title, sub, on, onToggle, border }) {
 // than tokens on purpose — the swatch has to show a theme that ISN'T currently
 // applied, so it can't read the live CSS variables.
 const SKIN_PREVIEW = {
+  aurora: { page: 'linear-gradient(125deg,#baf5ef,#d7caff,#f8cce8)', surface: '#ffffffbc', border: '#ffffff', borderWidth: 1, shadow: '0 4px 10px #49389218' },
   standard: { page: '#F7F4EE', surface: '#FFFFFF', border: '#E7E2D9', borderWidth: 1, shadow: '0 2px 5px rgba(16,20,24,0.10)' },
   carbon: { page: '#000000', surface: '#0E0E11', border: '#232329', borderWidth: 1, shadow: 'none' },
   glass: { page: '#E8EDF2', surface: 'rgba(255,255,255,0.55)', border: 'rgba(255,255,255,0.85)', borderWidth: 1, shadow: '0 2px 8px rgba(16,20,24,0.10)' },

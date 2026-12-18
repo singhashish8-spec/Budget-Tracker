@@ -106,7 +106,7 @@ export default function Screen({ gap = 14, style, children, onRefresh, ...rest }
         // bounce/glow) fights this custom one for the same gesture.
         overscrollBehaviorY: onRefresh ? 'contain' : undefined,
         position: 'relative',
-        padding: `calc(env(safe-area-inset-top, 0px) + ${spacing.screenTop}px) ${spacing.screenSide}px ${spacing.screenBottom}px`,
+        padding: `calc(env(safe-area-inset-top, 0px) + ${spacing.screenTop}px) ${spacing.screenSide}px calc(${spacing.screenBottom}px + env(safe-area-inset-bottom, 0px))`,
         ...style,
       }}
       {...rest}

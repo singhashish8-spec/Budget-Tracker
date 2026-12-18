@@ -1,3 +1,4 @@
+import { summary } from '../services/commerce';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { colors, fonts, radii, tracking, type } from '../theme/tokens';
@@ -208,9 +209,92 @@ export default function HomeScreen() {
         )}
       </div>
 
+      <div ref={heroRef} className="aurora-hero" style={{ background: colors.surfaceDark, borderRadius: radii.card, padding: '20px 18px', color: colors.onPrimary }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+          <div style={{ fontSize: type.footnote, letterSpacing: 1, textTransform: 'uppercase', color: colors.accentGreen3, fontWeight: 600 }}>{spentLabel}</div>
+          <button
+            onClick={() => { haptics.select(); togglePrivacy(); }}
+            title={state.privacy ? 'Show balances' : 'Hide balances'}
+            aria-label={state.privacy ? 'Show balances' : 'Hide balances'}
+            style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'rgba(247,244,238,0.10)', color: colors.accentGreen3, flexShrink: 0 }}
+          >
+            <EyeIcon off={state.privacy} />
+          </button>
+        </div>
+        {/* The one figure in the app that counts up — it's the headline, and a
+            number that lands reads as considered rather than merely printed. */}
+        <CountUp
+          value={spend}
+          format={fmt}
+          frameRate={state.frameRate}
+          style={{ display: 'block', fontFamily: fonts.heading, fontSize: type.display, fontWeight: 700, letterSpacing: tracking.display, margin: '6px 0 14px' }}
+        />
+        <ProgressBar pct={spendPct} height={6} color={colors.accentGreen1} track="rgba(247,244,238,0.15)" />
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+          <div style={{ fontSize: type.body, color: colors.accentGreen3 }}>{spendPct}% of income spent</div>
+          <div style={{ fontSize: type.body }}>
+            <span style={{ color: colors.accentGreen3 }}>Income </span>
+            <Amount style={{ fontWeight: 600, color: colors.accentGreen2 }}>{fmt(income)}</Amount>
+          </div>
+        </div>
+      </div>
+
+      {alerts > 0 && (
+        <button
+          onClick={() => { haptics.select(); goReview(); }}
+          style={{ display: 'flex', alignItems: 'center', gap: 12, background: colors.dangerTint, border: `1px solid ${colors.dangerBorder}`, borderRadius: radii.cardTight, padding: '13px 14px', cursor: 'pointer', textAlign: 'left', width: '100%' }}
+        >
+          <div style={{ width: 34, height: 34, borderRadius: '50%', background: colors.danger, color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: type.title, flexShrink: 0 }}>!</div>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: type.callout, fontWeight: 600, color: colors.dangerDark }}>{alerts} transaction{alerts === 1 ? '' : 's'} need{alerts === 1 ? 's' : ''} review</div>
+            <div style={{ fontSize: type.footnote, color: colors.dangerDark, opacity: 0.75 }}>We couldn't detect a category for these</div>
+          </div>
+          <div style={{ fontSize: type.body, fontWeight: 600, color: colors.danger }}>Review</div>
+        </button>
+      )}
+
+      <ReceiptReview />
+      <div className="home-tools">
+        {[
+          ['upi','UPI','bank'], ['purchases','Shopping','box'],
+          ['subscriptions','Subscriptions','calendar'], ['budgets','Budgets','pie'],
+        ].map(([route,label,icon])=>(
+          <button key={route} onClick={()=>{ haptics.select(); go(route); }}>
+            <span><Icon name={icon} size={22}/></span>{label}
+          </button>
+        ))}
+      </div>
       <QuickAddBar />
 
       <DuplicateBanner />
+      <Card style={{ gap: 2 }}>
+        <SectionHeader title="Recent" action="See all" onAction={() => go('transactions')} style={{ marginBottom: 8 }} />
+        {recent.length === 0 && <EmptyState text="No transactions yet — tap + to add one" />}
+        <List>
+        {recent.map((t) => {
+          const cat = categories.find((c) => c.id === t.cat);
+          const uncat = !t.cat;
+          const isIncome = t.type === 'income';
+          return (
+            <ListRow
+              key={t.id}
+              onClick={() => openCategorySheet(t.id)}
+              leading={<Mono label={uncat ? '?' : cat.mono} color={uncat ? colors.danger : cat.color} size={36} />}
+              title={t.merchant}
+              subtitle={uncat ? 'Needs review — tap to categorise' : `${txnWhen(t)} · ${cat.label}`}
+              subtitleColor={uncat ? colors.danger : colors.textSecondary}
+              subtitleWeight={uncat ? 600 : 400}
+              trailing={(
+                <Amount style={{ fontSize: type.callout, fontWeight: 600, color: isIncome ? colors.primary : colors.ink }}>
+                  {isIncome ? '+' : '−'}{fmt(t.amount)}
+                </Amount>
+              )}
+            />
+          );
+        })}
+        </List>
+      </Card>
+
 
       {priceRises.length > 0 && (
         <Card tight style={{ background: colors.warningTint, borderColor: colors.warningBorder, gap: 8 }}>
@@ -280,50 +364,6 @@ export default function HomeScreen() {
           })}
         </Card>
       )}
-
-      {alerts > 0 && (
-        <button
-          onClick={() => { haptics.select(); goReview(); }}
-          style={{ display: 'flex', alignItems: 'center', gap: 12, background: colors.dangerTint, border: `1px solid ${colors.dangerBorder}`, borderRadius: radii.cardTight, padding: '13px 14px', cursor: 'pointer', textAlign: 'left', width: '100%' }}
-        >
-          <div style={{ width: 34, height: 34, borderRadius: '50%', background: colors.danger, color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: type.title, flexShrink: 0 }}>!</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: type.callout, fontWeight: 600, color: colors.dangerDark }}>{alerts} transaction{alerts === 1 ? '' : 's'} need review</div>
-            <div style={{ fontSize: type.footnote, color: colors.dangerDark, opacity: 0.75 }}>We couldn't detect a category for these</div>
-          </div>
-          <div style={{ fontSize: type.body, fontWeight: 600, color: colors.danger }}>Review</div>
-        </button>
-      )}
-
-      <div ref={heroRef} style={{ background: colors.surfaceDark, borderRadius: radii.card, padding: '20px 18px', color: colors.onPrimary }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-          <div style={{ fontSize: type.footnote, letterSpacing: 1, textTransform: 'uppercase', color: colors.accentGreen3, fontWeight: 600 }}>{spentLabel}</div>
-          <button
-            onClick={() => { haptics.select(); togglePrivacy(); }}
-            title={state.privacy ? 'Show balances' : 'Hide balances'}
-            aria-label={state.privacy ? 'Show balances' : 'Hide balances'}
-            style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'rgba(247,244,238,0.10)', color: colors.accentGreen3, flexShrink: 0 }}
-          >
-            <EyeIcon off={state.privacy} />
-          </button>
-        </div>
-        {/* The one figure in the app that counts up — it's the headline, and a
-            number that lands reads as considered rather than merely printed. */}
-        <CountUp
-          value={spend}
-          format={fmt}
-          frameRate={state.frameRate}
-          style={{ display: 'block', fontFamily: fonts.heading, fontSize: type.display, fontWeight: 700, letterSpacing: tracking.display, margin: '6px 0 14px' }}
-        />
-        <ProgressBar pct={spendPct} height={6} color={colors.accentGreen1} track="rgba(247,244,238,0.15)" />
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12 }}>
-          <div style={{ fontSize: type.body, color: colors.accentGreen3 }}>{spendPct}% of income spent</div>
-          <div style={{ fontSize: type.body }}>
-            <span style={{ color: colors.accentGreen3 }}>Income </span>
-            <Amount style={{ fontWeight: 600, color: colors.accentGreen2 }}>{fmt(income)}</Amount>
-          </div>
-        </div>
-      </div>
 
       <Card style={{ gap: 13 }}>
         <SectionHeader title="Top spending" action="Budgets" onAction={() => go('budgets')} />
@@ -421,33 +461,6 @@ export default function HomeScreen() {
         </Card>
       )}
 
-      <Card style={{ gap: 2 }}>
-        <SectionHeader title="Recent" action="See all" onAction={() => go('transactions')} style={{ marginBottom: 8 }} />
-        {recent.length === 0 && <EmptyState text="No transactions yet — tap + to add one" />}
-        <List>
-        {recent.map((t) => {
-          const cat = categories.find((c) => c.id === t.cat);
-          const uncat = !t.cat;
-          const isIncome = t.type === 'income';
-          return (
-            <ListRow
-              key={t.id}
-              onClick={() => openCategorySheet(t.id)}
-              leading={<Mono label={uncat ? '?' : cat.mono} color={uncat ? colors.danger : cat.color} size={36} />}
-              title={t.merchant}
-              subtitle={uncat ? 'Needs review — tap to categorise' : `${txnWhen(t)} · ${cat.label}`}
-              subtitleColor={uncat ? colors.danger : colors.textSecondary}
-              subtitleWeight={uncat ? 600 : 400}
-              trailing={(
-                <Amount style={{ fontSize: type.callout, fontWeight: 600, color: isIncome ? colors.primary : colors.ink }}>
-                  {isIncome ? '+' : '−'}{fmt(t.amount)}
-                </Amount>
-              )}
-            />
-          );
-        })}
-        </List>
-      </Card>
     </Screen>
   );
 }
@@ -461,4 +474,25 @@ function EyeIcon({ off }) {
       {off && <path d="M3 3l18 18" />}
     </svg>
   );
+}
+
+function ReceiptReview() {
+  const {state,go} = useApp();
+  const [counts,setCounts] = useState([]);
+  useEffect(()=>{
+    let active = true;
+    summary(state.txns).then(({review=[]})=>{
+      if (!active) return;
+      const shopping = review.filter(item=>item.event.name==='Zepto').length;
+      setCounts([shopping, review.length-shopping]);
+    }).catch(()=>{ if(active) setCounts([]); });
+    return ()=>{active=false;};
+  },[state.txns,state.billRevision]);
+  return counts.map((count,i)=>count>0 ? (
+    <button key={i} className="review-link" onClick={()=>go(i?'subscriptions':'purchases')}>
+      <Icon name="receipt" size={21}/>
+      <span>Review {count} {i?'subscription':'shopping'} receipt{count===1?'':'s'}</span>
+      <span aria-hidden="true">›</span>
+    </button>
+  ):null);
 }

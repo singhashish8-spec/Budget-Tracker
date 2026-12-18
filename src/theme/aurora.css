@@ -1,0 +1,82 @@
+/* Opaque fallbacks first. Only floating chrome needs a live backdrop blur. */
+:root[data-surface="aurora"] {
+  --c-bgApp:#f2f0ff; --c-bgDesk:#e9e5fc; --c-ink:#211f43;
+  --c-textSecondary:#514e70; --c-textTertiary:#625f7a;
+  --c-cardSurface:#ffffffd9; --c-cardBorder:#ffffffed; --c-divider:#33226720;
+  --c-chromeSurface:#faf9fff5; --c-track:#d9d5ef;
+  --c-cardShadow:0 7px 24px #46378e0d;
+  --wash:radial-gradient(ellipse at 0 5%,#adf3ef,transparent 47%),
+    radial-gradient(ellipse at 100% 24%,#f6c8eb,transparent 49%),
+    linear-gradient(#cbc8ff,#f2f0ff 87%);
+  --hero:linear-gradient(125deg,#ffffffbf,#ffffff69);
+  --hero-accent:#503ba6;
+}
+:root[data-surface="aurora"][data-theme="dark"] {
+  --c-bgApp:#151428; --c-bgDesk:#101022; --c-ink:#faf8ff;
+  --c-textSecondary:#d7d4ee; --c-textTertiary:#bcbad4;
+  --c-cardSurface:#24233def; --c-cardBorder:#ffffff24; --c-divider:#ffffff21;
+  --c-chromeSurface:#23213df7; --c-track:#494460;
+  --wash:radial-gradient(ellipse at 0 5%,#144555,transparent 49%),
+    radial-gradient(ellipse at 100% 24%,#50274f,transparent 50%),
+    linear-gradient(#312958,#151428 87%);
+  --hero:linear-gradient(125deg,#282948eb,#312445c9);
+  --hero-accent:#c6baff;
+  --c-primary:#c6baff!important; --c-onPrimary:#171432; --c-surfaceDark:#ded6ff!important; --c-accentGreen3:#393363!important; --c-accentGreen2:#312a63!important;
+  --c-primaryTint:#aea1ff29!important;
+}
+@media(prefers-color-scheme:dark){
+:root[data-surface="aurora"]:not([data-theme="light"]) {
+  --c-bgApp:#151428; --c-bgDesk:#101022; --c-ink:#faf8ff;
+  --c-textSecondary:#d7d4ee; --c-textTertiary:#bcbad4;
+  --c-cardSurface:#24233def; --c-cardBorder:#ffffff24; --c-divider:#ffffff21;
+  --c-chromeSurface:#23213df7; --c-track:#494460;
+  --wash:radial-gradient(ellipse at 0 5%,#144555,transparent 49%),
+    radial-gradient(ellipse at 100% 24%,#50274f,transparent 50%),
+    linear-gradient(#312958,#151428 87%);
+  --hero:linear-gradient(125deg,#282948eb,#312445c9);
+  --hero-accent:#c6baff;
+  --c-primary:#c6baff!important; --c-onPrimary:#171432; --c-surfaceDark:#ded6ff!important; --c-accentGreen3:#393363!important; --c-accentGreen2:#312a63!important;
+  --c-primaryTint:#aea1ff29!important;
+}
+}
+[data-surface="aurora"] .app-shell {background-image:var(--wash)}
+[data-surface="aurora"] .aurora-hero {
+  background:var(--hero)!important; color:var(--c-ink)!important;
+  --c-accentGreen3:var(--c-textSecondary); --c-accentGreen2:var(--hero-accent);
+  --c-accentGreen1:var(--hero-accent);
+  border:1px solid var(--c-cardBorder); border-radius:26px!important;
+  box-shadow:var(--c-cardShadow); overflow-wrap:anywhere;
+}
+[data-surface="aurora"] .aurora-hero button {background:var(--c-primaryTint)!important}
+[data-surface="aurora"] .aurora-nav {
+  inset:auto 9px calc(8px + env(safe-area-inset-bottom,0px))!important;
+  margin:auto; max-width:530px; padding:8px!important;
+  border:1px solid var(--c-cardBorder); border-radius:30px;
+  box-shadow:0 8px 28px #20165026;
+}
+[data-surface="aurora"] .aurora-nav > [aria-hidden] {bottom:6px!important}
+[data-surface="aurora"] .aurora-add {
+  background:linear-gradient(145deg,#8464ee,#4936b0)!important;
+  color:white!important; box-shadow:0 5px 15px #4628af46!important;
+  border-radius:19px!important; margin-top:-16px!important;
+}
+[data-surface="aurora"] .bt-material {backdrop-filter:blur(16px)}
+.home-tools {display:grid;grid-template-columns:1fr 1fr 1.45fr 1fr;gap:2px}
+.home-tools button {
+  display:grid;justify-items:center;gap:6px;align-content:start;
+  font-size:clamp(11px,3.15vw,14px);font-weight:600;color:var(--c-ink);
+  min-width:0;overflow-wrap:anywhere;padding:3px 0;cursor:pointer;
+}
+.home-tools button span {
+  background:var(--c-cardSurface);color:var(--c-primary);
+  width:48px;height:48px;display:grid;place-items:center;
+  border-radius:50%;box-shadow:var(--c-cardShadow);
+}
+.tool-search,.review-link {
+  background:var(--c-cardSurface);color:var(--c-ink);border:1px solid var(--c-cardBorder);
+  border-radius:17px;padding:12px 14px;width:100%;font-size:16px;min-height:50px;
+}
+.review-link {display:flex;gap:12px;align-items:center;text-align:left;cursor:pointer;font-weight:600}
+.review-link span:first-of-type {flex:1}
+.tool-entry,.tool-search {flex-shrink:0}
+.home-tools button:focus-visible,.tool-entry:focus-visible,.aurora-nav button:focus-visible {outline:2px solid var(--c-primary)}

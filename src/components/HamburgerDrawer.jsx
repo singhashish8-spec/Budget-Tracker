@@ -1,9 +1,13 @@
+import { useState } from 'react';
 import { paired } from '../services/shell.js';
 import { colors, fonts } from '../theme/tokens';
 import { useApp } from '../state/useApp';
 import * as haptics from '../services/haptics';
 
 const ITEMS = [
+  { key: 'budgets', label: 'Budgets', mono: 'BG', color: colors.primary, tintBg: colors.primaryTint },
+  { key: 'csvImport', label: 'Import CSV', mono: 'IN', color: colors.primary, tintBg: colors.primaryTint },
+  { key: 'sms', label: 'SMS auto-tracking', mono: 'SM', color: colors.primary, tintBg: colors.primaryTint },
   ...(paired()?[{key:'connections',label:'Connected apps',mono:'CA',color:colors.primary,tintBg:colors.primaryTint}]:[]),
   { key: 'upi', label: 'UPI activity', mono: 'UP', color: colors.primary, tintBg: colors.primaryTint },
   {key:'purchases',label:'Purchases',mono:'PU',color:colors.primary,tintBg:colors.primaryTint},
@@ -20,6 +24,13 @@ const ITEMS = [
 export default function HamburgerDrawer() {
   const { state, go, closeMenu } = useApp();
   if (!state.menuOpen) return null;
+  return <Explore state={state} go={go} closeMenu={closeMenu} />;
+}
+
+function Explore({state, go, closeMenu}) {
+  const [query, search] = useState('');
+  const items = ITEMS.filter(i => (!i.needsZeroBased || state.zeroBased) &&
+    (i.label + ' ' + i.key + ' ' + ({purchases:'shopping zepto orders receipt',settings:'appearance theme updates privacy backup',subscriptions:'renewals netflix',upi:'bhim payments',connections:'notifications'}[i.key] || '')).toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 55 }}>
@@ -30,10 +41,10 @@ export default function HamburgerDrawer() {
           top: 0,
           right: 0,
           bottom: 0,
-          width: '76%',
+          width: 'min(100%, 440px)',
           overflowY: "auto",
           background: colors.bgApp,
-          padding: 'calc(env(safe-area-inset-top, 0px) + 60px) 16px 30px',
+          padding: 'calc(env(safe-area-inset-top, 0px) + 18px) 16px calc(30px + env(safe-area-inset-bottom, 0px))',
           display: 'flex',
           flexDirection: 'column',
           gap: 8,
@@ -41,12 +52,15 @@ export default function HamburgerDrawer() {
           boxShadow: '-12px 0 32px rgba(27,31,35,0.18)',
         }}
       >
-        <div style={{ padding: '0 6px 10px' }}>
-          <div style={{ fontFamily: fonts.heading, fontSize: 20, fontWeight: 700 }}>Budget Tracker</div>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+          <div style={{ fontFamily: fonts.heading, fontSize: 20, fontWeight: 700 }}>Explore</div>
+          <button style={{padding:12,color:colors.primary}} onClick={closeMenu}>Close</button>
         </div>
-        {ITEMS.filter((i) => !i.needsZeroBased || state.zeroBased).map((item) => (
+        <input type="search" className="tool-search" placeholder="Search tools and settings" aria-label="Search tools" value={query} onChange={e=>search(e.target.value)} />
+        {!items.length && <p>No matching tools. Try “shopping” or “UPI”.</p>}
+        {items.map((item) => (
           <button
-            key={item.key}
+            key={item.key} className="tool-entry"
             onClick={() => { haptics.select(); go(item.key); }}
             style={{
               display: 'flex',

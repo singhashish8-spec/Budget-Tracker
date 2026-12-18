@@ -93,8 +93,8 @@ const initialState = {
   toastTone: 'success',
   currency: 'INR',
   themeMode: 'system', // 'system' | 'light' | 'dark'
-  themeAccent: 'green',
-  themeSurface: 'standard', // any SURFACES key in services/theme.js
+  themeAccent: 'indigo',
+  themeSurface: 'aurora', // any SURFACES key in services/theme.js
   motionPref: 'on', // 'on' (full) | 'reduced' | 'off'
   // How much the glass/spatial skins are allowed to spend: 'max' | 'balanced' |
   // 'off'. Chosen automatically from the device on first run, overridable in
@@ -242,8 +242,8 @@ export function AppProvider({ children }) {
           repo.getSetting('impulseThreshold', '5000'),
           repo.getSetting('zeroBased', '0'),
           repo.getSetting('themeMode', 'system'),
-          repo.getSetting('themeAccent', 'green'),
-          repo.getSetting('themeSurface', 'standard'),
+          repo.getSetting('themeAccent', 'indigo'),
+          repo.getSetting('themeSurface', 'aurora'),
           repo.getSetting('motionPref', 'on'),
           // null (not '') on purpose — "never chosen" has to be
           // distinguishable from a stored choice so the first run can
@@ -299,8 +299,8 @@ export function AppProvider({ children }) {
           impulseThreshold: impulseThresholdStr == null ? 5000 : Number(impulseThresholdStr) || 0,
           zeroBased: zeroBasedStr === '1',
           themeMode: themeModeStr || 'system',
-          themeAccent: themeAccentStr || 'green',
-          themeSurface: themeSurfaceStr || 'standard',
+          themeAccent: themeAccentStr || 'indigo',
+          themeSurface: themeSurfaceStr || 'aurora',
           motionPref: motionPrefStr || 'on',
           depth: resolvedDepth,
           frameRate: FRAME_RATE_KEYS.includes(frameRateStr) ? frameRateStr : 'auto',
@@ -311,7 +311,7 @@ export function AppProvider({ children }) {
           loading: false,
         });
         // Re-apply from the authoritative (DB) values in case the cache differed.
-        applyTheme({ mode: themeModeStr || 'system', accent: themeAccentStr || 'green', surface: themeSurfaceStr || 'standard' });
+        applyTheme({ mode: themeModeStr || 'system', accent: themeAccentStr || 'indigo', surface: themeSurfaceStr || 'aurora' });
         applyDisplay({ motion: motionPrefStr || 'on', privacy: privacyStr === '1', depth: resolvedDepth });
         setHapticLevel(hapticLevelStr || 'full');
         // Screenshots and the recents preview follow hide-balances.
