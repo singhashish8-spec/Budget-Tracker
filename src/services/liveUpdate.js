@@ -45,7 +45,7 @@ export function isNewerVersion(candidate, current) {
 }
 
 export async function initLiveUpdates() {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!Capacitor.isNativePlatform() || paired()) return;
   // Tell the plugin THIS bundle loaded successfully, so it won't auto-roll-back
   // to the previous one. Must happen every launch.
   try {

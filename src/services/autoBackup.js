@@ -46,7 +46,7 @@ async function writeSnapshot() {
   const json = await encodeSnapshot(data);
   const result = { ok: false, cloud: false, durable: false, at: null };
 
-  for (const t of TARGETS) {
+  for (const t of TARGETS.filter(target=>target.directory===Directory.Data)) {
     try {
       const file = { directory: t.directory, path: FILE };
       if (t.directory === Directory.Data) {

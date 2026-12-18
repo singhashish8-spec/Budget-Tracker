@@ -87,11 +87,16 @@ final class CaptureStore {
             if (source.equals(CapturePolicy.SOURCES.get(queue.getJSONObject(i).getString("package")))) queue.remove(i);
         save();
     }
+    static void eraseKey() throws Exception {
+        KeyStore ks=KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if(ks.containsAlias(KEY))ks.deleteEntry(KEY);
+    }
     private SecretKey key(boolean create) throws Exception {
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
         if (ks.containsAlias(KEY)) return (SecretKey)ks.getKey(KEY,null);
-        if (!create) throw new InvalidKeyException();
+        if (!create || queue.length()>0) throw new InvalidKeyException();
         KeyGenerator gen = KeyGenerator.getInstance("AES","AndroidKeyStore");
         gen.init(new KeyGenParameterSpec.Builder(KEY,KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());

@@ -25,3 +25,4 @@ export async function acknowledge(eventId){
   if(eventId) await shell.acknowledge({ids:[eventId]});
 }
 export const forgetSource=source=>shell.forgetSource({source});
+export const reconnectListener=()=>shell.reconnect();

@@ -10,7 +10,11 @@ public class BankNotificationListenerService extends NotificationListenerService
     @Override public void onListenerDisconnected() {
         CaptureStore.connected=false;
         CaptureStore.IO.execute(()->{
-            try { new CaptureStore(this); } catch (Exception e) { failed=true; }
+            try {
+                CaptureStore store=new CaptureStore(this);
+                if(store.granted&&!store.sources.isEmpty())requestRebind(
+                    new android.content.ComponentName(this,BankNotificationListenerService.class));
+            } catch (Exception e) { failed=true; }
         });
     }
     @Override public void onNotificationPosted(StatusBarNotification sbn) {

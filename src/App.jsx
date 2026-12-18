@@ -1,6 +1,7 @@
+import {confirmBoot,hasAir,air} from './services/air.js';
 import Connections from './screens/Connections';
 import UpiScreen from './screens/UpiScreen';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { colors, fonts, type } from './theme/tokens';
 import { setActiveCurrency } from './utils/currency';
 import { useApp } from './state/useApp';
@@ -40,6 +41,11 @@ const DEEP_SCREENS = new Set(['connections','upi', 'detail', 'settings', 'goals'
 function Shell() {
   const { state } = useApp();
   setActiveCurrency(state.currency);
+  useEffect(()=>{
+    if(state.loading||state.loadError||!hasAir())return;
+    const frame=requestAnimationFrame(()=>confirmBoot().catch(()=>{}));
+    return ()=>cancelAnimationFrame(frame);
+  },[state.loading,state.loadError]);
 
   if (state.loading) {
     return <SkeletonHome />;
@@ -196,7 +202,8 @@ function DatabaseErrorScreen({ message }) {
         Try again
       </button>
 
-      {needsUpgrade ? null : !confirming ? (
+      {hasAir()&&<button onClick={()=>air.restore().catch(()=>{})} style={{color:colors.primary,padding:14}}>Restart with built-in version</button>}
+      {needsUpgrade || hasAir() ? null : !confirming ? (
         <button
           onClick={() => setConfirming(true)}
           style={{ fontSize: type.body, color: colors.textTertiary, cursor: 'pointer', padding: 10, marginTop: 4 }}

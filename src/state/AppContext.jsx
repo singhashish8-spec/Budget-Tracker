@@ -434,6 +434,13 @@ export function AppProvider({ children }) {
         if (appLockRef.current && onboardedRef.current) set({ locked: true });
         return;
       }
+      if(paired()) shellStatus().then(info=>{
+        const current=backStateRef.current;
+        const allowed=info.granted?info.sources:[];
+        set({rcsCaptureEnabled:allowed.length>0,
+          captureQueue:current.captureQueue.filter(c=>!c.eventId||allowed.includes(c.app))});
+        if(current.rcsCaptureEnabled&&!allowed.length)showToast('Notification capture paused. Review Connected apps.');
+      }).catch(()=>set({rcsCaptureEnabled:false,captureQueue:backStateRef.current.captureQueue.filter(c=>!c.eventId)}));
       if (appLockRef.current || backStateRef.current.locked) return;
       if (onboardedRef.current && smsOnRef.current) autoScanRef.current?.({ silent: true });
       if (onboardedRef.current) checkCapturesRef.current?.();

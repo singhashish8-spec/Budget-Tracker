@@ -21,6 +21,7 @@ public class ShellPlugin extends Plugin {
                 android.content.SharedPreferences prefs=ctx.getSharedPreferences("bt_notification_capture",0);
                 if (action.equals("reset")) {
                     if (!prefs.edit().clear().commit()) throw new java.io.IOException();
+                    CaptureStore.eraseKey();
                     BankNotificationListenerService.failed=false;
                     call.resolve();
                     return;
@@ -36,6 +37,11 @@ public class ShellPlugin extends Plugin {
                     case "read":
                         if (!store.granted) throw new SecurityException();
                         out.put("items",store.read());
+                        break;
+                    case "reconnect":
+                        if(!store.granted) throw new SecurityException();
+                        if(!CaptureStore.connected) android.service.notification.NotificationListenerService.requestRebind(
+                            new android.content.ComponentName(ctx,BankNotificationListenerService.class));
                         break;
                     case "status":
                         android.content.pm.PackageInfo info=ctx.getPackageManager().getPackageInfo(ctx.getPackageName(),0);
@@ -70,6 +76,7 @@ public class ShellPlugin extends Plugin {
             }
         });
     }
+    @PluginMethod public void reconnect(PluginCall c){ run(c,"reconnect"); }
     @PluginMethod public void getCapabilities(PluginCall c){ run(c,"status"); }
     @PluginMethod public void selectSources(PluginCall c){ run(c,"select"); }
     @PluginMethod public void forgetSource(PluginCall c){ run(c,"forget"); }

@@ -1,7 +1,8 @@
 name: Android candidate checks
 on:
   push:
-    branches: [work/android-foundation-36, work/personal-rc2-43]
+    branches: [work/android-foundation-36, work/personal-rc2-43, work/personal-rc3-45]
+    paths-ignore: ["docs/**", ".github/workflows/personal-rc3.yml"]
 permissions:
   contents: read
 jobs:
@@ -32,9 +33,15 @@ jobs:
       - run: cd android && bash gradlew :app:assembleDebug :app:testDebugUnitTest
       - run: python3 scripts/check-pair.py android/app/build/outputs/apk/debug/app-debug.apk
 
+      - name: Build signed debug web fixtures for activation and failed boot
+        run: |
+          echo 1.8.1 > web-version.txt
+          npm run build
+          bash scripts/air-check.sh "$HOME/.android/debug.keystore" android/app/src/androidTest/assets
+          cd android && bash gradlew :app:assembleDebugAndroidTest
       - name: Build baseline with the same debug key
         run: |
-          git worktree add --detach "$RUNNER_TEMP/bt-previous" f9210d4fc27a0051b8e33f7ea23081dc7d3e9665
+          git worktree add --detach "$RUNNER_TEMP/bt-previous" 0f0a263e755bed829f0927c62a8218a745bdaecd
           sudo chgrp "$(id -gn)" /dev/kvm
           sudo chmod g+rw /dev/kvm
           bash scripts/rehearse-upgrade.sh

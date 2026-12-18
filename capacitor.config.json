@@ -13,5 +13,19 @@
       "autoUpdate": false,
       "resetWhenUpdate": true
     }
+  },
+  "android": {
+    "includePlugins": [
+      "@aparajita/capacitor-biometric-auth",
+      "@capacitor-community/sqlite",
+      "@capacitor/app",
+      "@capacitor/camera",
+      "@capacitor/clipboard",
+      "@capacitor/filesystem",
+      "@capacitor/haptics",
+      "@capacitor/local-notifications",
+      "@capacitor/share",
+      "capacitor-sms-inbox"
+    ]
   }
 }

@@ -1,4 +1,6 @@
-import { paired, shellStatus, resetCapture } from '../services/shell.js';
+import AirPanel from './AirPanel.jsx';
+import {hasAir} from '../services/air.js';
+import { paired, shellStatus, resetCapture, reconnectListener } from '../services/shell.js';
 import PlanningTools from './PlanningTools';
 import { useEffect, useRef, useState } from 'react';
 import { colors } from '../theme/tokens';
@@ -472,14 +474,14 @@ export default function SettingsScreen() {
                 <div style={{ fontSize: 12.5, color: state.lastAutoBackup.durable ? colors.successText : colors.warningDark, marginTop: 2, lineHeight: 1.5 }}>
                   {state.lastAutoBackup.durable
                     ? 'Verified a copy in Documents.'
-                    : 'No verified Documents copy. Export a backup before reinstalling.'}
+                    : 'Export a protected JSON before reinstalling or changing phones.'}
                 </div>
               </>
             ) : (
               <div style={{ fontSize: 12.5, color: colors.textSecondary, marginTop: 2 }}>Saves by itself a few seconds after your data changes.</div>
             )}
             <div style={{ fontSize: 12, color: colors.textTertiary, marginTop: 6, lineHeight: 1.5 }}>
-              JSON backups contain unencrypted financial records. Keep them private. Cloud upload and recovery on another device have not been verified.
+              New automatic copies stay in app storage. Older Documents copies may still exist. Automatic and unprotected JSON copies are unencrypted. Cloud upload and recovery on another device have not been verified.
             </div>
           </div>
         </div>
@@ -582,13 +584,14 @@ export default function SettingsScreen() {
       {/* App updates */}
       {section==='updates' && paired() && <div style={card}>
         <b>Android diagnostics</b>
-        <p>Embedded web {import.meta.env.VITE_APP_VERSION} · Air updates paused for testing</p>
+        {hasAir()?<AirPanel/>:<p>Embedded web {import.meta.env.VITE_APP_VERSION}</p>}
         {!health?'Checking…':health.error?'Bridge unavailable. Manual tracking remains available.':<>
           <p>APK {health.version} ({health.code}) · Bridge {health.bridge}</p>
           <p>Access {health.granted?'granted':'off'} · Listener {health.connected?'connected':'disconnected'}</p>
+          {health.granted&&!health.connected&&<button style={{padding:14,color:colors.primary}} onClick={()=>reconnectListener().then(()=>showToast('Reconnect requested. Refresh to check.')).catch(()=>showToast('Review Android notification access.'))}>Reconnect listener</button>}
           <p>Active sources · {health.sources.join(', ')||'None'}</p>
           <p>{health.pending} queued · {health.dropped} expired or overflowed</p>
-          {health.failed && <p>Capture failed. Check permissions and import missing records manually.</p>}
+          {health.failed && <p>Capture failed. Check access and free space. If the capture key is lost, clear and disable capture to reset it. This removes queued alerts and permission history. Saved payments stay.</p>}
           {health.legacy && <p>Older alerts are isolated. Clearing capture removes them too.</p>}
         </>}
         <div style={{ display: 'grid', gap: 16, marginTop: 20 }}>

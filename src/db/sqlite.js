@@ -157,6 +157,11 @@ async function openDb() {
   if (!isDBOpen) {
     await db.open();
   }
+  if(isNative()){
+    const result=await db.query('PRAGMA quick_check(1)');
+    if(result.values?.[0]?.quick_check!=='ok')throw Error('Database integrity check failed');
+    await db.query('PRAGMA secure_delete=ON');
+  }
   await runMigrations(db);
   return db;
 }

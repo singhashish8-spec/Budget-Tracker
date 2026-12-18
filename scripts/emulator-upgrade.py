@@ -62,6 +62,7 @@ adb('shell','svc','data','disable')
 ws=launch(sys.argv[1])
 for action in ('Get started','Continue','Start tracking','Add a transaction','Add manually'):
     click(action)
+    if action=='Start tracking': click('Continue without capture')
 fill('0','123.45')
 fill('What was it for? (optional)','Fixture Merchant')
 click('Add spend')
@@ -69,12 +70,29 @@ wait("document.body.innerText.includes('Fixture Merchant')",'prior expense')
 stop()
 for apk in [sys.argv[2],None]:
     ws=launch(apk)
-    if apk:
-        wait("document.body.innerText.includes('Choose your sources') && document.body.innerText.includes('Permission history')",'fresh consent')
-        click('Continue without capture')
     wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'expense survives')
     for action in ('Open menu','Settings','App updates'):
         click(action)
     wait("document.body.innerText.includes('Bridge 2') && document.body.innerText.includes('Active sources · None')",'bridge and default privacy')
     stop()
 print('Offline debug upgrade and restart passed')
+
+assert 'Success' in adb('install','-r','android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')
+def stage(fixture):
+    result=adb('shell','am','instrument','-w','-e','fixture',fixture,'-e','class',package+'.AirStageTest',
+               package+'.test/androidx.test.runner.AndroidJUnitRunner')
+    assert 'OK (1 test)' in result,result
+stage('good.bt')
+for expected in ['1.8.1','1.8.1','1.8.0']:
+    if expected=='1.8.0':
+        stage('bad.bt')
+        ws=launch(None)
+        wait("document.body.innerText.includes('Interrupted test')",'failed candidate started')
+        stop()
+    ws=launch(None)
+    wait("document.body.innerText.includes('Fixture Merchant')",'ledger survived')
+    for action in ('Open menu','Settings','App updates'):
+        click(action)
+    wait("document.body.innerText.includes('Web "+expected+"')",'verified version '+expected)
+    stop()
+print('Signed activation, replay protection, tamper rejection, interrupted boot and offline rollback passed')

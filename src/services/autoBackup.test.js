@@ -23,7 +23,7 @@ test('automatic rotation, corrupt primary fallback, failed writes, clear and emp
   globalThis.mockFiles = {
     readFile: f => ({ data: storage.get(key(f)) }),
     writeFile(f) {
-      if (f.directory !== 'Data') throw new Error('No access');
+      if (f.directory !== 'Data') storage.set('unexpected external write',true);
       storage.set(key(f), truncate && f.path.includes('autobackup') ? '{' : f.data);
     },
     deleteFile: f => storage.delete(key(f)),
@@ -44,6 +44,7 @@ test('automatic rotation, corrupt primary fallback, failed writes, clear and emp
   snapshot = { ...legacy, exportedAt: '2026-02-01T00:00:00Z' };
   truncate = true;
   assert.equal((await writeAutoBackup()).ok, false);
+  assert.equal(storage.has('unexpected external write'),false);
   const fallback = await readAutoBackup();
   assert.equal(fallback.previous, true);
   assert.equal(fallback.exportedAt, legacy.exportedAt);
