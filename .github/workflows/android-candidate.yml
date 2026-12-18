@@ -35,7 +35,7 @@ jobs:
 
       - name: Build signed debug web fixtures for activation and failed boot
         run: |
-          echo 1.8.1 > web-version.txt
+          echo 1.9.1 > web-version.txt
           npm run build
           (cd android && bash gradlew -q :app:signingReport) > "$RUNNER_TEMP/report"
           debug_store=$(awk '/^Variant: debug$/{d=1} d&&/^Store: /{sub(/^Store: /,"");print;exit}' "$RUNNER_TEMP/report")

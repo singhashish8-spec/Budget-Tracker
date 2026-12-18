@@ -91,8 +91,8 @@ def stage(fixture):
                package+'.test/androidx.test.runner.AndroidJUnitRunner')
     assert 'OK (1 test)' in result,result
 stage('good.bt')
-for expected in ['1.8.1','1.8.1','1.8.0']:
-    if expected=='1.8.0':
+for expected in ['1.9.1','1.9.1','1.9.0']:
+    if expected=='1.9.0':
         stage('bad.bt')
         ws=launch(None)
         wait("document.body.innerText.includes('Interrupted test')",'failed candidate started')

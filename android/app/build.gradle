@@ -15,8 +15,8 @@ android {
         applicationId "com.budgettracker.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10
-        versionName "2.0.0-rc3"
+        versionCode 11
+        versionName "2.0.0-rc4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -75,3 +75,4 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+dependencies { implementation 'com.google.mlkit:text-recognition:16.0.1' }

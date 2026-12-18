@@ -15,10 +15,10 @@ import javax.net.ssl.HttpsURLConnection;
 
 @CapacitorPlugin(name="AirUpdates")
 public final class AirUpdates extends Plugin {
-    private static final String URL_PATH="https://raw.githubusercontent.com/singhashish8-spec/Budget-Tracker/air-android-10/current.bt";
+    private static final String URL_PATH="https://raw.githubusercontent.com/singhashish8-spec/Budget-Tracker/air-android-11/current.bt";
     private static final ExecutorService IO=Executors.newSingleThreadExecutor();
-    private static SharedPreferences prefs(Context c){return c.getSharedPreferences("air10",0);}
-    private static File root(Context c){return new File(c.getNoBackupFilesDir(),"air10");}
+    private static SharedPreferences prefs(Context c){return c.getSharedPreferences("air11",0);}
+    private static File root(Context c){return new File(c.getNoBackupFilesDir(),"air11");}
     private static File payload(Context c,long seq){return new File(root(c),seq+".bt");}
     private static PublicKey key(Context c) throws Exception {
         android.content.pm.Signature[] certs=c.getPackageManager().getPackageInfo(c.getPackageName(),PackageManager.GET_SIGNATURES).signatures;

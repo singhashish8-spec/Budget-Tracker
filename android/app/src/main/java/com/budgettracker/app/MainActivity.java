@@ -7,7 +7,7 @@ import com.getcapacitor.BridgeActivity;
 import com.google.android.material.color.DynamicColors;
 
 public class MainActivity extends BridgeActivity {
-    String airVersion="1.8.0";
+    String airVersion="1.9.0";
 
     @Override protected void load() {
         java.io.File web=AirUpdates.boot(this);
@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppIntegrationPlugin.class);
         registerPlugin(NativeToolsPlugin.class);
+        registerPlugin(BillReader.class);
         registerPlugin(ShellPlugin.class);
         registerPlugin(AirUpdates.class);
         getSharedPreferences(com.getcapacitor.plugin.WebView.WEBVIEW_PREFS_NAME,0)

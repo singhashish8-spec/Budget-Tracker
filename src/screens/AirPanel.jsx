@@ -26,7 +26,7 @@ export default function AirPanel(){
     {info?.next&&<strong>Web {info.next} is ready. Finish your edits and close the app from Recents, then reopen it.</strong>}
     <button style={style} disabled={busy||!!info?.next} onClick={check}>{busy?'Verifying…':'Check for air updates'}</button>
     <span role="status">{message}</span>
-    {(info?.next||info?.version&&info.version!=='1.8.0')&&<button style={style} disabled={busy} onClick={()=>{
+    {(info?.next||info?.version&&info.version!=='1.9.0')&&<button style={style} disabled={busy} onClick={()=>{
       if(window.confirm('Restart using the built-in web version? Saved records stay. Unsaved edits will be lost.'))air.restore().catch(()=>say('Could not restart.'));
     }}>Restore built-in web version</button>}
   </div>;

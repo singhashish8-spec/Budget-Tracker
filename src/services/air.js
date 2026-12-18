@@ -13,7 +13,7 @@ let started=false;
 export async function confirmBoot(){
   if(!hasAir()||started)return;
   const shell=await shellStatus();
-  if(shell?.code!==10||shell.bridge!==2||LATEST_SCHEMA_VERSION!==14)return;
+  if(shell?.code!==11||shell.bridge!==2||LATEST_SCHEMA_VERSION!==14)return;
   await air.ready({version:import.meta.env.VITE_APP_VERSION,schema:LATEST_SCHEMA_VERSION});
   started=true;
   const status=await air.status();

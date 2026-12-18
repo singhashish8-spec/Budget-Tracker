@@ -8,9 +8,9 @@ import java.nio.charset.StandardCharsets;
 
 /** Wire format: signature length, signature, domain-bound header and ZIP. */
 public final class AirPackage {
-    public static final String DOMAIN="BudgetTracker/com.budgettracker.app/direct/10/bridge2/schema14/backup4/";
+    public static final String DOMAIN="BudgetTracker/com.budgettracker.app/direct/11/bridge2/schema14/backup4/";
     static final int MAX=8*1024*1024;
-    static final long FLOOR=1008000L; // embedded 1.8.0
+    static final long FLOOR=1009000L; // embedded 1.9.0
     public final long sequence;
     public final String version;
     private final byte[] archive;

@@ -30,6 +30,9 @@
         <package android:name="net.one97.paytm" />
         <package android:name="in.amazon.mShop.android.shopping" />
         <package android:name="com.google.android.apps.messaging" />
+        <package android:name="com.zeptoconsumerapp" />
+        <package android:name="com.android.vending" />
+        <package android:name="com.samsung.android.messaging" />
     </queries>
     <application
         android:allowBackup="true"
