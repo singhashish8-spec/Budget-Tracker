@@ -103,8 +103,14 @@ def stage(fixture):
     result=adb('shell','am','instrument','-w','-e','fixture',fixture,'-e','class',package+'.AirStageTest',
                package+'.test/androidx.test.runner.AndroidJUnitRunner')
     assert 'OK (1 test)' in result,result
+stage('prior.bt')
+ws=launch(None)
+for action in ('Open menu','Settings','App updates'):
+    click(action)
+wait("document.body.innerText.includes('Embedded version selected.') && document.body.innerText.includes('Web 1.9.0')",'reproduced embedded selection after 1.9.1')
+stop()
 stage('good.bt')
-for expected in ['1.9.1','1.9.1','1.9.0']:
+for expected in ['1.9.2','1.9.2','1.9.0']:
     if expected=='1.9.0':
         stage('bad.bt')
         ws=launch(None)
@@ -114,9 +120,11 @@ for expected in ['1.9.1','1.9.1','1.9.0']:
     wait("document.body.innerText.includes('Fixture Merchant')",'ledger survived')
     for action in ('Open menu','Settings','App updates'):
         click(action)
+    if expected=='1.9.2':
+        wait("document.body.innerText.includes('Recovery options')",'new recovery controls')
     wait("document.body.innerText.includes('Web "+expected+"')",'verified version '+expected)
     stop()
-    if expected=='1.9.1':
+    if expected=='1.9.2':
         ws=launch(None)
         click('Open menu')
         click('Subscriptions')

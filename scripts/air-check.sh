@@ -9,13 +9,14 @@ if [ -z "${1:-}" ]; then
   keytool -genkeypair -alias "$ALIAS" -keyalg RSA -keystore "$ks" -storepass android -dname CN=Test -validity 1
 fi
 java -m jdk.compiler/com.sun.tools.javac.Main -d "$temp" "$base/AirPackage.java" scripts/{SignAir,TestAir}.java
-java -cp "$temp" com.budgettracker.app.SignAir "$ks" dist 1.9.1 "$temp/test.bt"
+java -cp "$temp" com.budgettracker.app.SignAir "$ks" dist 1.9.2 "$temp/test.bt"
 java -cp "$temp" com.budgettracker.app.TestAir "$ks" "$temp/test.bt"
 if [ -n "${2:-}" ]; then
   mkdir -p "$2"
+  java -cp "$temp" com.budgettracker.app.SignAir "$ks" "$RUNNER_TEMP/prior-web/dist" 1.9.1 "$2/prior.bt"
   cp "$temp/test.bt" "$2/good.bt"
   mkdir "$temp/bad"
   echo '<html>Interrupted test</html>' >"$temp/bad/index.html"
   cp dist/favicon.svg "$temp/bad/"
-  java -cp "$temp" com.budgettracker.app.SignAir "$ks" "$temp/bad" 1.9.2 "$2/bad.bt"
+  java -cp "$temp" com.budgettracker.app.SignAir "$ks" "$temp/bad" 1.9.3 "$2/bad.bt"
 fi

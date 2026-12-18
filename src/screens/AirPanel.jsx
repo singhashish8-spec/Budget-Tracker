@@ -21,13 +21,16 @@ export default function AirPanel(){
     <b>Signed air updates · Web {info?.version||import.meta.env.VITE_APP_VERSION}</b>
     <span>Schema 14 · {info?.freeMB??'…'} MB free</span>
     {info?.freeMB<64&&<strong>Free up storage before updating. Keep your backup.</strong>}
-    {info?.reason&&<span>{info.reason}</span>}
+    {info?.reason&&!info.next&&<span>{info.reason}</span>}
     {info?.checked>0&&<small>Last checked {new Date(info.checked).toLocaleString('en-IN')}</small>}
-    {info?.next&&<strong>Web {info.next} is ready. Finish your edits and close the app from Recents, then reopen it.</strong>}
+    {info?.next&&<strong>Web {info.next} is downloaded. Save your edits, swipe Budget Tracker away from Recents and open it again. No install button is needed.</strong>}
     <button style={style} disabled={busy||!!info?.next} onClick={check}>{busy?'Verifying…':'Check for air updates'}</button>
     <span role="status">{message}</span>
-    {(info?.next||info?.version&&info.version!=='1.9.0')&&<button style={style} disabled={busy} onClick={()=>{
-      if(window.confirm('Restart using the built-in web version? Saved records stay. Unsaved edits will be lost.'))air.restore().catch(()=>say('Could not restart.'));
-    }}>Restore built-in web version</button>}
+    {info?.version&&!info.next&&info.version!=='1.9.0'&&<details>
+      <summary>Recovery options</summary>
+      <p>Restoring removes your current web update. You will need a newer release to update again.</p>
+      <button style={style} disabled={busy} onClick={()=>{
+      if(window.confirm('Return to web 1.9.0? This update cannot be installed again. Saved records stay. Unsaved edits will be lost.'))air.restore().catch(()=>say('Could not restart.'));
+    }}>Restore built-in web version</button></details>}
   </div>;
 }

@@ -16,6 +16,13 @@ public class AirStageTest {
         try {AirUpdates.stage(target,invalid);fail("tampering accepted");}
         catch(java.security.SignatureException expected){}
         assertTrue(AirUpdates.stage(target,data));
+        if ("prior.bt".equals(name)) {
+            AirUpdates.fallback(target,"Embedded version selected.");
+            android.content.SharedPreferences prefs=target.getSharedPreferences("air11",0);
+            assertFalse(prefs.contains("pending"));
+            assertFalse(prefs.contains("active"));
+            assertEquals(1009001L,prefs.getLong("highest",0));
+        }
         assertFalse(AirUpdates.stage(target,data));
     }
 }
