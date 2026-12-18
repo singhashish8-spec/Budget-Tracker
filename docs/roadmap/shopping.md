@@ -2,6 +2,10 @@
 
 Goal — Review purchases across Amazon India, Flipkart, Zepto, Blinkit and later merchants in one private timeline. Show what was ordered, paid, delivered, returned and actually refunded. Preserve manual use without notification access.
 
+## First pilot · Zepto + BHIM + bank SMS
+
+Replace Google Pay as the initial test route. Keep other UPI sources available. Require one ledger expense across payment alerts and bank debit, linked to one Zepto order when corroborated. Attach late itemised receipts to the existing bill. Preserve separate same-value purchases, uncertain links, fees, discounts and partial refunds. Test with redacted samples in every arrival order. See [subscription tracking](subscriptions.md) for recurring charges.
+
 ## A · Consent and source audit
 
 Android [isolates application data](https://source.android.com/docs/security/app-sandbox). A [notification listener](https://developer.android.com/reference/android/service/notification/NotificationListenerService) can receive newly posted and visible active notifications. It cannot retrieve a complete archive of private orders. No blanket app-reading permission. Do not collect passwords, OTPs, cookies or scrape private screens.

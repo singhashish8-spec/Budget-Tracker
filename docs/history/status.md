@@ -3,6 +3,8 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
+[Session 47](sessions/2026-12-18-session-47.md) · Zepto + BHIM + bank SMS pilot and automated personal subscription tracking. Planning only.
+
 [Session 46](sessions/2026-12-18-session-46.md) · UPI enrichment and single-bill shopping proposal only. No deployment.
 
 [Session 45](sessions/2026-12-18-session-45.md) · Signed private RC3 (10) with web 1.8.0. Run 50220852092 passed including reboot and recovery. Physical checks and live air delivery remain open.
