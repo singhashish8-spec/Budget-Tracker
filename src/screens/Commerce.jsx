@@ -5,7 +5,7 @@ import {colors} from '../theme/tokens';
 import {fmtInr} from '../utils/currency';
 import {receipt} from '../domain/commerce.js';
 import {forecast,breakdown,categories} from '../domain/billing.js';
-import {storeEvent,summary,chooseLink,classify} from '../services/commerce.js';
+import {storeEvent,summary,chooseLink,classify,assignZepto} from '../services/commerce.js';
 import {clearBillEvents} from '../db/repo';
 import {paired} from '../services/shell.js';
 
@@ -24,6 +24,8 @@ function Line({row,run}){
     <span>{row.id?(row.linked?'Linked payment':'Ledger payment'):'Evidence only · excluded from spend'}</span>
         {row.match&&<small>Matched by · {row.match}</small>}
     {row.eventKey&&run&&<button style={button} onClick={()=>run(()=>chooseLink(row.eventKey,''))}>Unlink receipt</button>}
+    {row.identity&&<small>Merchant identified by · {row.identity}</small>}
+    {row.manual&&run&&<button style={button} onClick={()=>run(()=>assignZepto(row.id,false))}>Undo Zepto label</button>}
     {row.order&&<small>Order {row.order}</small>}
     <small>{[row.app,row.bank,row.account&&'A/c …'+row.account,row.vpa,row.ref&&'Ref '+row.ref].filter(Boolean).join(' · ')}</small>
     {!!row.products?.length&&<details><summary>{row.products.length} receipt {row.products.length===1?'line':'lines'}</summary>
@@ -46,6 +48,9 @@ export default function Commerce(){
   const [busy,block]=useState(false);
   const [name,identify]=useState('');
   const [query,search]=useState('');
+  const [term,setTerm]=useState('');
+  const [selected,pick]=useState('');
+  const candidates=(data?.available||[]).filter(p=>[p.merchant,p.ref,p.bank,p.app,p.paise/100,date(p.at)].join(' ').toLowerCase().includes(term.trim().toLowerCase()));
   const [cycle,period]=useState('');
   useEffect(()=>{
     let live=true;
@@ -70,6 +75,20 @@ export default function Commerce(){
       <button style={{...button,justifySelf:'start'}} onClick={goBack}>Back</button>
       <h2>{shopping?'Purchases':'Subscriptions'}</h2>
       {state.privacy?<p>Turn off Hide balances to view this section.</p>:<>
+        {shopping&&data&&<details style={card}>
+          <summary>Missing a Zepto purchase?</summary>
+          <small>Choose the existing debit from Activity. This labels it as Zepto without adding an expense. Only select a payment you recognise.</small>
+          <input style={input} placeholder="Find payment by name, amount or reference" value={term} onChange={e=>{setTerm(e.target.value);pick('');}}/>
+          <select style={input} aria-label="Existing Zepto payment" value={selected} onChange={e=>pick(e.target.value)}>
+            <option value="">Choose payment…</option>
+            {candidates.slice(0,100).map(p=><option key={p.id} value={p.id}>{date(p.at)} · {p.merchant} · {money(p.paise)} · {p.ref||p.app||p.source}</option>)}
+          </select>
+          {candidates.length>100&&<small>Showing the 100 most recent matches. Narrow your search.</small>}
+          {!candidates.length&&<small>No unassigned payment found. Check Activity and Review inbox.</small>}
+          <button style={button} disabled={!selected||busy} onClick={()=>run(async()=>{
+            await assignZepto(selected,true);pick('');setTerm('');search('');say('Zepto label saved. Spending unchanged.');
+          })}>Show in Shopping</button>
+        </details>}
         {!!review.length&&<details open style={card}><summary>Review receipt links · {review.length}</summary>
           <small>Choose a recorded payment. Linking only changes the association. Verify merchant, time and amount.</small>
           {review.map(({event:e,candidates,requested})=><section style={grid} key={e.key}>

@@ -2,8 +2,8 @@ import * as repo from '../db/repo';
 import {project} from '../domain/commerce.js';
 
 export async function summary(txns){
-  const [events,texts,labels,choices,rules]=await Promise.all([repo.reviewRows('bill.event.'),repo.listSmsTextByTxn(),repo.reviewRows('upi.label.'),repo.reviewRows('bill.choice.'),repo.reviewRows('bill.rule.')]);
-  return project(txns,events,texts,labels,choices,rules);
+  const [events,texts,labels,choices,rules,assignments]=await Promise.all([repo.reviewRows('bill.event.'),repo.listSmsTextByTxn(),repo.reviewRows('upi.label.'),repo.reviewRows('bill.choice.'),repo.reviewRows('bill.rule.'),repo.reviewRows('bill.merchant.')]);
+  return project(txns,events,texts,labels,choices,rules,assignments);
 }
 export async function storeEvent(event,id){
   const value=JSON.stringify(event);
@@ -21,5 +21,14 @@ export async function chooseLink(key,id){
 }
 export async function classify(label,category){
   await repo.setSetting('bill.rule.'+encodeURIComponent(label.trim().toLowerCase()),JSON.stringify({category}));
+  window.dispatchEvent(new Event('bill-change'));
+}
+
+export async function assignZepto(id,enabled){
+  if(enabled){
+    const fresh=await summary(await repo.listTransactions());
+    if(!fresh.available.some(t=>t.id===id))throw Error('This payment changed. Reopen Shopping.');
+  }
+  await repo.setSetting('bill.merchant.'+id,JSON.stringify({name:enabled?'Zepto':''}));
   window.dispatchEvent(new Event('bill-change'));
 }

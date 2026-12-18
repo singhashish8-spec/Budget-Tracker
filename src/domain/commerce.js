@@ -62,14 +62,25 @@ export function nextBill(at,cycle){
   }else return 0;
   return d.getTime();
 }
-export function project(txns,events,texts={},labels=[],choices=[],rules=[]){
+function zeptoIdentity(label){
+  // Only accept a complete merchant identifier. A substring in a personal handle is not enough.
+  const local=String(label.vpa||'').split('@')[0];
+  if(/^(?:zepto|kiranakart)(?:[._-]?(?:pay|online|technologies|payments))?$/i.test(local))return true;
+  return /^(?:zepto|kiranakart)(?: technologies)?(?: (?:private|pvt) (?:limited|ltd))?\.?$/i.test(String(label.payee||'').trim());
+}
+export function project(txns,events,texts={},labels=[],choices=[],rules=[],assignments=[]){
+  const assigned=new Set(assignments.filter(a=>a.name==='Zepto').map(a=>a.key.slice('bill.merchant.'.length)));
   const learned=new Map(rules.filter(r=>categories.includes(r.category)).map(r=>[r.key,r.category]));
   const map=new Map(labels.map(l=>[l.key.slice(10),l]));
   const payments=txns.filter(t=>!['Duplicate','Own transfer'].includes(t.adjustment)).map(t=>{
     const raw=(texts[t.id]||[]).join(' '),label=map.get(t.id)||{};
     const data=receipt(t.merchant+' '+raw,paymentTime(t),t.source);
     const meta=details(raw);
-    return {...meta,id:t.id,at:paymentTime(t),name:data?.name||'',merchant:t.merchant,
+    const known=data?.name&&data.name!=='Unidentified billing';
+    const manual=!known&&assigned.has(t.id);
+    const detected=!known&&zeptoIdentity({...label,vpa:label.vpa||meta.vpa});
+    return {...meta,id:t.id,at:paymentTime(t),name:manual||detected?'Zepto':data?.name||'',merchant:t.merchant,
+      manual,identity:manual?'Your selection':detected?'UPI merchant details':'',
       account:label.masked||meta.account,vpa:label.vpa||meta.vpa,bank:label.bank||meta.bank,ref:label.ref||meta.ref,app:label.app,cycle:data?.cycle||'',
       status:data?.status==='One-off'?'One-off':'Payment',source:t.source,
       paise:Math.round(t.amount*100)*(t.type==='income'?-1:1)};
@@ -104,6 +115,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[]){
     if(e)linked.add(e);
     const name=e?.name||p.name;
     const row={...p,name,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
+      ref:p.ref||e?.ref||'',
       status:p.paise<0?'Refund':e?.status||p.status,linked:!!e};
     if(name==='Zepto')orders.push(row);
     else if(row.status==='One-off')extras.push(row);
@@ -135,5 +147,6 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[]){
       annual:next?price*({Weekly:52,Monthly:12,Yearly:1}[cycle]||0):0,
       changed:paid.length>1&&price!==paid[1].paise};
   });
-  return {plans,orders,unmatched,extras,review};
+  const available=payments.filter(p=>p.paise>0 && !links.has(p.id) && (!p.name||p.name==='Unidentified billing'));
+  return {plans,orders,unmatched,extras,review,available};
 }

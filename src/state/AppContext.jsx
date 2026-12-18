@@ -1,8 +1,9 @@
-import { compatible, combine, reasonForReview } from '../domain/reconciliation.js';
+import { uniquePayment } from '../domain/paymentMatch.js';
+import { combine, reasonForReview } from '../domain/reconciliation.js';
 import {receipt,service,details} from '../domain/commerce.js';
 import {summary,storeEvent} from '../services/commerce.js';
 import { paired, shellStatus, acknowledge } from '../services/shell.js';
-import { upiNotification, upiPackage, sourceBank, isUpi, upiRef, upiHistory, upiMatches } from '../domain/upi.js';
+import { upiNotification, upiPackage, sourceBank, isUpi, upiHistory, upiMatches } from '../domain/upi.js';
 import { AppStateContext } from './useApp.js';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -1325,13 +1326,12 @@ export function AppProvider({ children }) {
             : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? (t.type==='expense'&&service(t.rawSms)==='Zepto'?'groceries':t.autoCat) ?? null;
           if (reviewed.has('sms-'+key)||reviewed.has(reviewId)) continue;
           reviewed.add(reviewId);
-          const ref=isUpi(t.rawSms)?upiRef(t.rawSms):'';
+          const ref=isUpi(t.rawSms)?details(t.rawSms).ref:'';
           const meta=details(t.rawSms);
           const upiInfo=isUpi(t.rawSms)?{app:'',ref,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
           const matches=isUpi(t.rawSms)?upiMatches({...t,ref,occurredAt:t.date},upiRows):[];
-          const same=matches.filter(x=>ref && x.ref===ref && x.amount===t.amount);
-          if (same.length===1 && compatible(same[0],upiInfo)) {
-            const row=same[0];
+          const row=uniquePayment({...upiInfo,type:t.type,amount:t.amount},matches);
+          if (row) {
             await repo.applyUpi({...row,...combine(row,upiInfo),source:'sms',occurredAt:t.date},row.id);
             continue;
           }
@@ -1460,6 +1460,16 @@ export function AppProvider({ children }) {
         const enabled=paired() ? (await shellStatus()).sources : JSON.parse(await repo.getSetting('local.upiApps','[]'));
         const items = await getCapturedNotifications(enabled.includes('Amazon Pay'));
         const receipts=new Set(paired() ? (await repo.reviewRows('local.capture.')).map(r=>r.key) : []);
+        async function linkAlert(parsed,it){
+          if(!parsed.ref)return false;
+          const labels=await repo.reviewRows('upi.label.');
+          if(!labels.some(l=>l.ref===parsed.ref))return false;
+          const history=upiHistory(await repo.listTransactions(),{},labels);
+          const match=uniquePayment(parsed,history);
+          if(!match)return false;
+          await repo.applyUpi({...parsed,source:'notification',eventId:it.eventId,occurredAt:it.postedAt},match.id);
+          return true;
+        }
         for (const it of items) {
           if (it.eventId && receipts.has('local.capture.'+it.eventId)) {
             resolved.add(it.eventId);
@@ -1481,16 +1491,10 @@ export function AppProvider({ children }) {
           if (app && enabled.includes(app)) {
             const parsed=upiNotification(it);
             if (!parsed) { await acknowledge(it.eventId); continue; }
-            if(parsed.ref){
-              const rows=await repo.reviewRows('upi.label.');
-              const hit=rows.filter(r=>r.ref===parsed.ref&&(!r.app||r.app===app));
-              const txn=hit.length===1&&(await repo.listTransactions()).find(t=>t.id===hit[0].key.slice(10)&&t.type===parsed.type&&t.amount===parsed.amount);
-              if(txn&&compatible(parsed,hit[0])){
-                await repo.applyUpi({...parsed,source:'notification',eventId:it.eventId,occurredAt:it.postedAt},txn.id);
-                resolved.add(it.eventId);
-                await acknowledge(it.eventId);
-                continue;
-              }
+            if(await linkAlert(parsed,it)){
+              resolved.add(it.eventId);
+              await acknowledge(it.eventId);
+              continue;
             }
             if(service(content)==='Zepto'&&parsed.type==='expense')parsed.cat='groceries';
             const signature=it.eventId || JSON.stringify([app,it.postedAt,parsed.ref,parsed.amount,parsed.type,parsed.merchant]);
@@ -1503,16 +1507,15 @@ export function AppProvider({ children }) {
           if (app) continue;
           if (it.eventId) {
             const message=parseSms(it.text);
-            if(message&&s.accounts.sms&&isUpi(it.text)&&upiRef(it.text)){
-              const rows=await repo.reviewRows('upi.label.');
-              const match=rows.filter(r=>r.ref===upiRef(it.text));
-              if(match.length===1 && compatible(match[0],{bank:sourceBank('',it.text)}) &&
-                  (await repo.listTransactions()).some(t=>t.id===match[0].key.slice(10)&&t.type===message.type&&t.amount===message.amount)){
-                await acknowledge(it.eventId);
-                continue;
+            if(message){
+              const meta=details(it.text);
+              const upiInfo=isUpi(it.text)?{app:'',bank:sourceBank(it.title,it.text),ref:meta.ref,masked:meta.account,vpa:meta.vpa}:undefined;
+              if(upiInfo&&await linkAlert({...message,...upiInfo},it)){
+                resolved.add(it.eventId);
+              }else{
+                await repo.enqueueReview([{...message,reason:reasonForReview(it.text),upiInfo,id:'alert-'+it.eventId,source:'notification',postedAt:it.postedAt}]);
               }
             }
-            if (message) await repo.enqueueReview([{...message,reason:reasonForReview(it.text),upiInfo:isUpi(it.text)?{app:'',bank:sourceBank('',it.text),ref:upiRef(it.text)}:undefined,id:'alert-'+it.eventId,source:'notification',postedAt:it.postedAt}]);
             await acknowledge(it.eventId);
             continue;
           }

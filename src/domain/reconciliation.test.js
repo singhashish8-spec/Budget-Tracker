@@ -56,3 +56,29 @@ test('same payee amount and minute is insufficient. Failures, pending payments a
   for(const status of ['pending','failed','declined'])assert.equal(parseSms('INR 10 debited via UPI. Status '+status),null);
   for(const text of ['Self transfer','Refund credited','Debit reversed']) assert.ok(reasonForReview(text));
 });
+
+test('BHIM + SMS + Zepto stays one expense whichever payment source came first',async()=>{
+  const {uniquePayment}=await import('./paymentMatch.js');
+  const {receipt,project}=await import('./commerce.js');
+  const {upiNotification}=await import('./upi.js');
+  const ref='123456789012',at=Date.UTC(2026,11,18,7);
+  const alert=upiNotification({package:'in.org.npci.upiapp',text:'You paid ₹800.25 to Zepto via UPI Ref '+ref});
+  const sms={amount:800.25,type:'expense',ref,masked:'0025',bank:'Union Bank of India'};
+  for(const [first,next] of [[sms,alert],[alert,sms]]){
+    const original={...first,id:'payment',merchant:'Zepto',occurred_at:at};
+    const matched=uniquePayment(next,[original]);
+    assert.equal(matched.id,'payment');
+    const info=combine(matched,next);
+    const order=receipt('Zepto Order ZX9988\nMilk ₹500\nBread ₹300.25\nGrand total ₹800.25\nUPI Ref '+ref,at,'Receipt');
+    const ledger=[original];
+    const {orders}=project(ledger,[order,order],{},[{...info,key:'upi.label.payment'}]);
+    assert.equal(orders.length,1);
+    assert.equal(orders[0].app,'BHIM');
+    assert.equal(orders[0].bank,'Union Bank of India');
+    assert.equal(orders[0].products.length,2);
+    assert.equal(homeTotals(ledger).spend,800.25);
+    for(const change of [{amount:800},{ref:''},{type:'income'},{ref:'123456789013'},{bank:'Other',masked:'0011',app:'Paytm'}])
+      assert.equal(uniquePayment({...next,...change},ledger),null);
+    assert.equal(uniquePayment(next,[original,{...original,id:'another'}]),null);
+  }
+});

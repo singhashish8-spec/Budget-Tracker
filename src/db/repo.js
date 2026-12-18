@@ -988,14 +988,14 @@ export async function applyUpi(item, link = '') {
     if (!link) await insertTransactionRow(db,{...item,id,method:'upi',account:item.bank||item.app||'UPI',
       date:new Date(item.occurredAt).toLocaleDateString('en-IN'),smsDate:item.source==='sms'?item.occurredAt:null});
     const sources=[...new Set([...(Array.isArray(previous?.sources)?previous.sources:[]),previous?.source,item.editing?'edit':item.source].filter(Boolean))];
-    const info={sources,masked:item.masked||previous?.masked||"",vpa:item.vpa||previous?.vpa||"",app:item.app||previous?.app||'',bank:item.bank||previous?.bank||'',ref:item.ref||previous?.ref||''};
+    const info={sources,payee:item.source==='notification'&&!item.editing?item.merchant.slice(0,120):previous?.payee||'',masked:item.masked||previous?.masked||"",vpa:item.vpa||previous?.vpa||"",app:item.app||previous?.app||'',bank:item.bank||previous?.bank||'',ref:item.ref||previous?.ref||''};
     await db.run('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)',['upi.label.'+id,JSON.stringify(info)]);
   });
   await persist();
 }
 
 export async function clearBillEvents(){
-  await (await getDb()).run("DELETE FROM settings WHERE key GLOB 'bill.event.*' OR key GLOB 'bill.choice.*' OR key GLOB 'bill.rule.*'");
+  await (await getDb()).run("DELETE FROM settings WHERE key GLOB 'bill.event.*' OR key GLOB 'bill.choice.*' OR key GLOB 'bill.rule.*' OR key GLOB 'bill.merchant.*'");
   await persist();
   window.dispatchEvent(new Event('bill-change'));
 }

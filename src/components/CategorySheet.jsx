@@ -1,3 +1,4 @@
+import PaymentDetails from './PaymentDetails';
 import { enteredRupees } from '../domain/money.ts';
 import { useEffect, useState } from 'react';
 import { colors, tint, CATEGORIES } from '../theme/tokens';
@@ -167,6 +168,7 @@ export default function CategorySheet() {
 
   return (
     <Sheet onClose={closeCategorySheet} header={header} footer={footer}>
+      {!editing && <PaymentDetails key={txn.id} txn={txn}/>}
       {/* Edit form — collapses in above the picker when you tap Edit. */}
       <Collapse open={editing}>
         {draft && (

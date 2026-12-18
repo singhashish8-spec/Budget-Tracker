@@ -13,7 +13,7 @@ export function compatible(a,b){
 }
 export function combine(a={},b={}){
   if(!compatible(a,b)) throw Error('Conflicting bank, account, app or reference. Check both records.');
-  const info=Object.fromEntries(['app','bank','ref','masked','vpa'].map(k=>[k,a[k]||b[k]||'']));
+  const info=Object.fromEntries(['app','bank','ref','masked','vpa','payee'].map(k=>[k,a[k]||b[k]||'']));
   info.sources=[...new Set([...(Array.isArray(a.sources)?a.sources:[]),...(Array.isArray(b.sources)?b.sources:[])])];
   return info;
 }

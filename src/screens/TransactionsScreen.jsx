@@ -1,3 +1,4 @@
+import PaymentDetails from '../components/PaymentDetails';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { colors, fonts, radii, tint, tracking, type } from '../theme/tokens';
 import { fmt } from '../utils/currency';
@@ -503,6 +504,7 @@ function TxnRow({
       )}
 
       <Collapse open={isOpen}>
+        {isOpen && <PaymentDetails key={t.id} txn={t}/>}
         <div style={{ padding: '2px 0 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {hasMsg && <div style={msgBox}>{msgs.join('\n\n— — —\n\n')}</div>}
           {t.note && <div style={{ fontSize: 12.5, color: colors.textSecondary, fontStyle: 'italic' }}>“{t.note}”</div>}

@@ -82,3 +82,22 @@ test('a trial or pre-debit notice alone never invents an upcoming debit',()=>{
   const r=project([],[receipt('DramaBox weekly trial ₹199',at,'Receipt')]);
   assert.equal(r.plans[0].next,0);
 });
+
+test('processor-only Activity debit appears in Shopping from BHIM payee or explicit choice with no new spend',()=>{
+  const ledger=[pay(1,'Payment processor',800)];
+  const tag={key:'bill.merchant.1',name:'Zepto'};
+  const show=(label={},tags=[])=>project(ledger,[],{},[{key:'upi.label.1',app:'BHIM',...label}],[],[],tags);
+  assert.equal(show().available.length,1);
+  assert.equal(show().orders.length,0);
+  for(const result of [show({payee:'Kiranakart Technologies Private Limited'}),show({vpa:'zepto@ybl'}),show({},[tag])]){
+    assert.equal(result.orders.length,1);
+    assert.equal(result.orders[0].id,'1');
+    assert.equal(result.orders[0].paise,80000);
+    assert.equal(result.available.length,0);
+    assert.equal(result.orders[0].products.length,0);
+  }
+  assert.equal(show({vpa:'notzepto@ybl'}).orders.length,0);
+  assert.equal(show({},[{...tag,name:''}]).orders.length,0);
+  assert.equal(ledger[0].merchant,'Payment processor');
+  assert.equal(ledger.length,1);
+});

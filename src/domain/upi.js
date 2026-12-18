@@ -47,7 +47,7 @@ export function upiHistory(txns,texts,labels) {
     const body=(texts[t.id]||[]).filter(isUpi).join(' ');
     if (!label && !body && !isUpi(t.method) && !isUpi(t.account) && !(t.source==='csv' && isUpi(t.merchant))) return [];
     const masked=label?.masked||body.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
-    return [{...t,masked,sources:label?.sources||[],...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||'',bank:label?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
+    return [{...t,masked,payee:label?.payee||'',sources:label?.sources||[],...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||'',bank:label?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
   }).sort((a,b)=>paymentTime(b)-paymentTime(a));
 }
 export function upiCsv(text){
