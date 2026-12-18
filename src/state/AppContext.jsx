@@ -1,3 +1,5 @@
+import {receipt,service,details} from '../domain/commerce.js';
+import {summary,storeEvent} from '../services/commerce.js';
 import { paired, shellStatus, acknowledge } from '../services/shell.js';
 import { upiNotification, upiPackage, sourceBank, isUpi, upiRef, upiHistory, upiMatches } from '../domain/upi.js';
 import { AppStateContext } from './useApp.js';
@@ -517,6 +519,12 @@ export function AppProvider({ children }) {
   }, [state.loading, state.onboarded]);
 
   // Reminders are rebuilt from scratch whenever the underlying data changes.
+  useEffect(()=>{
+    const refresh=()=>set({billRevision:Date.now()});
+    window.addEventListener('bill-change',refresh);
+    return ()=>window.removeEventListener('bill-change',refresh);
+  },[set]);
+
   // Android wipes scheduled alarms on reboot and some manufacturers drop them
   // under battery optimisation, so rescheduling on every open is what keeps the
   // set alive — a reminder you can't trust is worse than no reminder.
@@ -529,11 +537,12 @@ export function AppProvider({ children }) {
       set({ notifPermission: allowed });
       if (!allowed) return;
       await notify.registerActions();
-      if (!cancelled) await notify.syncSchedule({ warranties: state.warranties, reminders: state.reminders });
+      const plans=await summary(state.txns).then(x=>x.plans).catch(()=>[]);
+      if (!cancelled) await notify.syncSchedule({ plans, warranties: state.warranties, reminders: state.reminders });
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.loading, state.onboarded, state.warranties, state.reminders]);
+  }, [state.loading, state.onboarded, state.warranties, state.reminders,state.txns,state.billRevision]);
 
   const showToastRef = useRef(null);
   // A toast is the app's "that worked" announcement, so it carries the matching
@@ -1340,10 +1349,11 @@ export function AppProvider({ children }) {
           // single month. A user rule always outranks it.
           const autoCat = t.bnpl
             ? null
-            : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? t.autoCat ?? null;
+            : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? (t.type==='expense'&&service(t.rawSms)==='Zepto'?'groceries':t.autoCat) ?? null;
           if (reviewed.has('sms-'+key)) continue;
           const ref=isUpi(t.rawSms)?upiRef(t.rawSms):'';
-          const upiInfo=isUpi(t.rawSms)?{app:'',ref,bank:sourceBank(t.address,t.rawSms)}:undefined;
+          const meta=details(t.rawSms);
+          const upiInfo=isUpi(t.rawSms)?{app:'',ref,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
           const matches=isUpi(t.rawSms)?upiMatches({...t,ref,occurredAt:t.date},upiRows):[];
           const same=matches.find(x=>ref && x.ref===ref && x.amount===t.amount);
           if (same) {
@@ -1462,6 +1472,7 @@ export function AppProvider({ children }) {
       const ignores = new Set(await repo.listSmsIgnores());
       const queued = new Set(s.captureQueue.map((c) => c.signature));
       const next = [];
+      const resolved=new Set();
 
       if (s.rcsCaptureEnabled && await isNotificationAccessEnabled()) {
         const enabled=paired() ? (await shellStatus()).sources : JSON.parse(await repo.getSetting('local.upiApps','[]'));
@@ -1469,13 +1480,37 @@ export function AppProvider({ children }) {
         const receipts=new Set(paired() ? (await repo.reviewRows('local.capture.')).map(r=>r.key) : []);
         for (const it of items) {
           if (it.eventId && receipts.has('local.capture.'+it.eventId)) {
+            resolved.add(it.eventId);
             await acknowledge(it.eventId);
             continue;
           }
           const app=upiPackage(it.package);
+          const content=[it.title,it.text].join(' ');
+          const zepto=it.package==='com.zeptoconsumerapp', play=it.package==='com.android.vending';
+          const billing=/\b(autopay|mandate|subscription|pre-debit)\b/i.test(content);
+          if(zepto||play||billing){
+            const event=receipt((zepto?'Zepto ':'')+content,it.postedAt,zepto?'Zepto':play?'Google Play':app||'Messages');
+            if(event)await storeEvent(event,it.eventId);
+            if(zepto||play||!event||event.status!=='Payment'){
+              await acknowledge(it.eventId);
+              continue;
+            }
+          }
           if (app && enabled.includes(app)) {
             const parsed=upiNotification(it);
             if (!parsed) { await acknowledge(it.eventId); continue; }
+            if(parsed.ref){
+              const rows=await repo.reviewRows('upi.label.');
+              const hit=rows.filter(r=>r.ref===parsed.ref&&(!r.app||r.app===app));
+              const txn=hit.length===1&&(await repo.listTransactions()).find(t=>t.id===hit[0].key.slice(10)&&t.type===parsed.type&&t.amount===parsed.amount);
+              if(txn){
+                await repo.applyUpi({...parsed,eventId:it.eventId,occurredAt:it.postedAt},txn.id);
+                resolved.add(it.eventId);
+                await acknowledge(it.eventId);
+                continue;
+              }
+            }
+            if(service(content)==='Zepto'&&parsed.type==='expense')parsed.cat='groceries';
             const signature=it.eventId || JSON.stringify([app,it.postedAt,parsed.ref,parsed.amount,parsed.type,parsed.merchant]);
             if (!queued.has(signature)) {
               queued.add(signature);
@@ -1486,7 +1521,14 @@ export function AppProvider({ children }) {
           if (app) continue;
           if (it.eventId) {
             const message=parseSms(it.text);
-            if (message) await repo.enqueueReview([{...message,id:'alert-'+it.eventId,source:'notification',postedAt:it.postedAt}]);
+            if(message&&s.accounts.sms&&isUpi(it.text)&&upiRef(it.text)){
+              const rows=await repo.reviewRows('upi.label.');
+              if(rows.some(r=>r.ref===upiRef(it.text))){
+                await acknowledge(it.eventId);
+                continue;
+              }
+            }
+            if (message) await repo.enqueueReview([{...message,upiInfo:isUpi(it.text)?{app:'',bank:sourceBank('',it.text),ref:upiRef(it.text)}:undefined,id:'alert-'+it.eventId,source:'notification',postedAt:it.postedAt}]);
             await acknowledge(it.eventId);
             continue;
           }
@@ -1515,11 +1557,18 @@ export function AppProvider({ children }) {
       if (current.locked) return;
       const approved = next.filter(c => c.source === 'clipboard' ? current.clipboardCaptureEnabled : current.rcsCaptureEnabled);
       const fresh=approved.filter(c=>!current.captureQueue.some(old=>old.id===c.id));
-      if (fresh.length) set({ captureQueue: [...current.captureQueue, ...fresh] });
+      if (fresh.length||resolved.size) set({ captureQueue: [...current.captureQueue.filter(x=>!resolved.has(x.eventId)), ...fresh] });
+      if(resolved.size)set({txns:await repo.listTransactions()});
     } catch {
       /* best-effort — never interrupt the user */
     }
   }, [set]);
+
+  useEffect(()=>{
+    if(!state.onboarded||state.locked||!state.rcsCaptureEnabled)return;
+    const timer=setInterval(()=>{if(!document.hidden)checkCaptures(true);},12000);
+    return ()=>clearInterval(timer);
+  },[state.onboarded,state.locked,state.rcsCaptureEnabled,checkCaptures]);
 
   const confirmCapture = useCallback(
     async (item) => {

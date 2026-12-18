@@ -32,7 +32,9 @@ export function upiNotification(item) {
       /\b(?:failed|pending|unsuccessful|declined|request|otp|cashback|reward|offer|order|mandate|scheduled)\b/i.test(text)) return null;
   const parsed=parseSms(text);
   if (!parsed) return null;
-  return {app,bank:sourceBank('',text),ref:upiRef(text),amount:parsed.amount,type:parsed.type,merchant:parsed.merchant};
+  const account=text.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
+  const vpa=text.match(/\b[\w.-]{2,64}@(?!gmail|yahoo|outlook)[a-z]{2,25}\b(?!\.)/i)?.[0];
+  return {...(account?{masked:account}:{}),...(vpa?{vpa}:{}),app,bank:sourceBank('',text),ref:upiRef(text),amount:parsed.amount,type:parsed.type,merchant:parsed.merchant};
 }
 export const paymentTime=t=>t.occurredAt??t.occurred_at??t.sms_date??t.created_at??t.postedAt;
 export function upiHistory(txns,texts,labels) {
@@ -41,7 +43,7 @@ export function upiHistory(txns,texts,labels) {
     const label=index.get(t.id);
     const body=(texts[t.id]||[]).filter(isUpi).join(' ');
     if (!label && !body && !isUpi(t.method) && !isUpi(t.account) && !(t.source==='csv' && isUpi(t.merchant))) return [];
-    return [{...t,app:label?.app||'',bank:label?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
+    return [{...t,...(label?.masked?{masked:label.masked}:{}),...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||'',bank:label?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
   }).sort((a,b)=>paymentTime(b)-paymentTime(a));
 }
 export function upiCsv(text){

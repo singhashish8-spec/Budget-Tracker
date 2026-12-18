@@ -39,7 +39,7 @@ export default function Connections(){
     try{await task();await refresh();}catch{failure();}finally{block(false);}
   }
   function toggle(name,on){
-    if(!on&&!window.confirm('Allow Budget Tracker to review payment notification text from '+name+' on this phone?')) return;
+    if(!on&&!window.confirm('Allow Budget Tracker to process payment, order or billing notifications from '+name+' on this phone?')) return;
     change(async()=>{
       const current=await shellStatus();
       if(!on&&(!current.granted||!current.installed.includes(name)))throw Error();
@@ -53,7 +53,7 @@ export default function Connections(){
       {error&&<p role="alert">{error}</p>}
       <div style={card}>
         <b>{info?.decided?'Notification access':'Choose your sources · off by default'}</b>
-        <span>Android can send notifications from all apps. Only the sources you allow below are checked for payments. No sign-in or access to private payment history.</span>
+        <span>Android can send notifications from all apps. Only the sources you allow below are checked for payments, Zepto orders or subscriptions. Structured bill details are saved in the ledger and its backups. Clear imported details in Subscriptions. No sign-in or access to private payment history.</span>
         <span>Eligible titles and text are encrypted on this device for review for up to 7 days, with a 300-alert limit. Disconnecting pauses capture. Reconnecting can show retained alerts.</span>
         {info&&<b>Android access {info.granted?'on':'off'} · Listener {info.connected?'connected':'disconnected'}</b>}
         <button style={action} onClick={()=>openNotificationSettings().catch(failure)}>Manage Android access</button>
@@ -66,7 +66,7 @@ export default function Connections(){
         const on=info.sources.includes(name);
         return <section style={card} key={name}>
           <b>{name} · {on?'Allowed':'Off'}</b>
-          <small>{info.installed.includes(name)?'Installed':'Not detected on this profile'} · {name==='Google Messages'?'Payment messages go to Review inbox. SMS inbox access is separate.':'Payment alerts go to UPI activity.'}</small>
+          <small>{info.installed.includes(name)?'Installed':'Not detected on this profile'} · {['Zepto','Google Play'].includes(name)?'Order or billing details go to Purchases and Subscriptions.':name.endsWith('Messages')?'Payment messages go to Review inbox. SMS inbox access is separate.':'Payment alerts go to UPI activity.'}</small>
           <span>Last alert saved · {info.last[name]?time(info.last[name]):'None recorded'}</span>
           <button style={action} disabled={busy||(!on&&(!info.granted||!info.installed.includes(name)))} onClick={()=>toggle(name,on)}>{on?'Disconnect':'Allow'} {name}</button>
           <button style={{...action,color:colors.danger}} disabled={busy} onClick={()=>{

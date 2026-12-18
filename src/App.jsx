@@ -36,7 +36,8 @@ const TAB_SCREENS = ['home', 'transactions', 'budgets', 'insights'];
 // Screens reached by drilling in animate differently from the top-level tabs:
 // deep screens slide in from the right (a sense of "going in"), tabs cross-fade
 // up (siblings, not a hierarchy).
-const DEEP_SCREENS = new Set(['connections','upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
+import Commerce from './screens/Commerce.jsx';
+const DEEP_SCREENS = new Set(['subscriptions','purchases','connections','upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
 
 function Shell() {
   const { state } = useApp();
@@ -93,6 +94,7 @@ function Shell() {
         {state.screen === 'patterns' && <PatternsScreen />}
         {state.screen === 'sms' && <SmsScreen />}
         {state.screen === 'connections' && <Connections />}
+        {['subscriptions','purchases'].includes(state.screen)&&<Commerce key={state.screen}/>}
         {state.screen === 'upi' && <UpiScreen />}
         {state.screen === 'settings' && <SettingsScreen />}
       </div>

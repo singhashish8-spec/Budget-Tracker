@@ -60,11 +60,6 @@ export default function UpiScreen(){
       .catch(()=>showToast('Could not read UPI history','error'));
     return ()=>{active=false;};
   },[state.txns,showToast]);
-  useEffect(()=>{
-    if (!apps.length || !state.rcsCaptureEnabled || state.locked || state.privacy) return;
-    const timer=setInterval(()=>{ if(!document.hidden) checkCaptures(true); },5000);
-    return ()=>clearInterval(timer);
-  },[apps.length,state.rcsCaptureEnabled,state.locked,state.privacy,checkCaptures]);
   const alerts=state.captureQueue.filter(t=>t.app && apps.includes(t.app));
   const item=edit||rows[0]||alerts[0];
   const shown=history.filter(t=>(!filter||t.app===filter) && [t.merchant,label(t),t.ref].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
@@ -128,7 +123,7 @@ export default function UpiScreen(){
         {shown.slice(0,limit).map(t=><div key={t.id} style={card}>
           <b>{t.merchant} · {amount(t)}</b>
           <span>{label(t)}</span>
-          <small>{date(t)} · {t.source}{t.ref?' · Ref …'+t.ref.slice(-4):''}</small>
+          <small>{date(t)} · {t.source} · {new Date(paymentTime(t)).toLocaleTimeString('en-IN')}{t.ref?' · Ref '+t.ref:''}{t.masked?' · A/c …'+t.masked:''}{t.vpa?' · '+t.vpa:''}</small>
           {!item && <button style={button} onClick={e=>{select(t);e.currentTarget.closest('[data-upi-scroll]').scrollTop=0;}}>Edit labels</button>}
         </div>)}
         {shown.length>limit && <button style={button} onClick={()=>more(limit+50)}>Show more</button>}

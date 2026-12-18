@@ -36,7 +36,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 02e3ab9a86c39ceb50ddda79328124157df1aa45
+          ref: a617e19a784b25b51718ad0f8db8f59fb6628cbd
           persist-credentials: false
           path: signing
       - uses: actions/checkout@v4
@@ -76,7 +76,7 @@ jobs:
           python3 - <<'PY'
           import json,base64,subprocess,os,pathlib
           url='repos/'+os.environ['GITHUB_REPOSITORY']
-          branch='air-android-10'
+          branch='air-android-11'
           def api(path,body=None):
               args=['gh','api',url+path]
               if body is not None: args+=['--input','-']
@@ -96,5 +96,5 @@ jobs:
           else:
               api('/git/refs',{'ref':'refs/heads/'+branch,'sha':commit['sha']})
           PY
-          curl --retry 6 --retry-all-errors -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/air-android-10/current.bt?v=$version" -o received.bt
+          curl --retry 6 --retry-all-errors -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/air-android-11/current.bt?v=$version" -o received.bt
           cmp received.bt current.bt

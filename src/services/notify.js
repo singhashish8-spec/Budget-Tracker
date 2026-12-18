@@ -120,7 +120,7 @@ function buildBillNotifications(reminders, now) {
 
 // Wipe and rebuild the whole schedule. Called on app open and whenever the
 // underlying warranties or bills change.
-export async function syncSchedule({ warranties, reminders }, now = new Date()) {
+export async function syncSchedule({ warranties, reminders, plans=[] }, now = new Date()) {
   if (!notificationsSupported()) return { scheduled: 0 };
   if (!(await hasNotificationPermission())) return { scheduled: 0, denied: true };
 
@@ -133,7 +133,13 @@ export async function syncSchedule({ warranties, reminders }, now = new Date()) 
     /* nothing pending, or the list is unavailable — carry on and schedule */
   }
 
-  const list = [...buildWarrantyNotifications(warranties, now), ...buildBillNotifications(reminders, now)]
+  const renewal=plans.flatMap(p=>{
+    if(!p.next||!p.cycle||p.estimated&&p.count<3)return [];
+    const at=new Date(p.next-({Weekly:1,Monthly:3,Yearly:15}[p.cycle]||1)*DAY);
+    if(at<=now)return [];
+    return [{id:idFor('renewal',p.name),title:'Upcoming subscription',body:'Open Budget Tracker to review an upcoming renewal.',schedule:{at}}];
+  });
+  const list = [...renewal,...buildWarrantyNotifications(warranties, now), ...buildBillNotifications(reminders, now)]
     // Android caps how many alarms an app may hold; keep the soonest.
     .sort((a, b) => a.schedule.at - b.schedule.at)
     .slice(0, 48);

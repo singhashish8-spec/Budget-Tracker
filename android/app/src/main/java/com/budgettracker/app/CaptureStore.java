@@ -42,9 +42,9 @@ final class CaptureStore {
         granted = granted(context);
         history=new JSONArray(prefs.getString("history","[]"));
         last=new JSONObject(prefs.getString("last","{}"));
-        decided=prefs.getBoolean("consentV3",false);
+        decided=prefs.getBoolean("consentV4",false);
         sources=new HashSet<>();
-        if(decided) sources.addAll(prefs.getStringSet("chosenV3",Collections.emptySet()));
+        if(decided) sources.addAll(prefs.getStringSet("chosenV4",Collections.emptySet()));
         boolean observed=!prefs.contains("grantObserved") || prefs.getBoolean("grantObserved",false)!=granted;
         if(observed) record(granted?"Access observed on":"Access observed off","Android");
         if(!granted && !sources.isEmpty()) {
@@ -62,8 +62,8 @@ final class CaptureStore {
         if (observed || rows.length()!=queue.length() || prefs.contains("sources")) save();
     }
     void save() throws Exception {
-        if (!prefs.edit().remove("sources").putStringSet("chosenV3",new HashSet<>(sources))
-                .putBoolean("consentV3",decided).putBoolean("grantObserved",granted)
+        if (!prefs.edit().remove("sources").putStringSet("chosenV4",new HashSet<>(sources))
+                .putBoolean("consentV4",decided).putBoolean("grantObserved",granted)
                 .putString("history",history.toString()).putString("last",last.toString()).putString("v2",queue.toString())
                 .putInt("dropped",dropped).commit()) throw new java.io.IOException();
     }

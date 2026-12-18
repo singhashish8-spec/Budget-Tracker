@@ -6,6 +6,8 @@ import * as haptics from '../services/haptics';
 const ITEMS = [
   ...(paired()?[{key:'connections',label:'Connected apps',mono:'CA',color:colors.primary,tintBg:colors.primaryTint}]:[]),
   { key: 'upi', label: 'UPI activity', mono: 'UP', color: colors.primary, tintBg: colors.primaryTint },
+  {key:'purchases',label:'Purchases',mono:'PU',color:colors.primary,tintBg:colors.primaryTint},
+  {key:'subscriptions',label:'Subscriptions',mono:'SU',color:colors.primary,tintBg:colors.primaryTint},
   { key: 'settings', label: 'Settings', mono: 'ST', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'goals', label: 'Savings goals', mono: 'SG', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'reminders', label: 'Bill reminders', mono: 'BR', color: colors.warning, tintBg: colors.warningTint },

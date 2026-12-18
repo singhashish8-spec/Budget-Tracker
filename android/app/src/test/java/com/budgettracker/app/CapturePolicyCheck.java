@@ -13,6 +13,10 @@ public class CapturePolicyCheck {
         for (String blocked:new String[]{"OTP","verification","one-time","PIN","pending","order","failed","request"})
             assert !CapturePolicy.accepts(phone,blocked+" Paid INR 200 via UPI");
         assert !CapturePolicy.accepts("in.amazon.mShop.android.shopping","Paid Rs. 50");
+        assert CapturePolicy.accepts("com.zeptoconsumerapp","Your order ZX1234 is confirmed");
+        assert !CapturePolicy.accepts("com.zeptoconsumerapp","Order delivered OTP 1234");
+        assert CapturePolicy.accepts("com.android.vending","DramaBox subscription renewed");
+        assert !CapturePolicy.accepts("com.android.vending","Try a new game");
         assert !CapturePolicy.active(0,CapturePolicy.TTL);
         assert CapturePolicy.active(1,CapturePolicy.TTL);
         System.out.println("Capture policy checks passed");

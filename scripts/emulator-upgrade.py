@@ -78,10 +78,19 @@ wait("document.body.innerText.includes('Fixture Merchant')",'prior expense')
 stop()
 for apk in [sys.argv[2],None]:
     ws=launch(apk)
+    if apk:
+        wait("document.body.innerText.includes('Choose your sources') && document.body.innerText.includes('Zepto') && document.body.innerText.includes('Google Play')",'commerce source consent')
+        click('Continue without capture')
     wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'expense survives')
     for action in ('Open menu','Settings','App updates'):
         click(action)
     wait("document.body.innerText.includes('Bridge 2') && document.body.innerText.includes('Active sources · None')",'bridge and default privacy')
+    stop()
+for screen in ['Purchases','Subscriptions']:
+    ws=launch(None)
+    click('Open menu')
+    click(screen)
+    wait("document.body.innerText.includes('Import a receipt')",'new commerce screen '+screen)
     stop()
 print('Offline debug upgrade and restart passed')
 

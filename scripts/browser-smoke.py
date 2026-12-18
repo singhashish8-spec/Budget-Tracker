@@ -100,6 +100,21 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     open_upi()
     page.get_by_text('1 confirmed · Sent ₹450.25',exact=True).wait_for()
     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    for name, sample, result in [('Purchases','Zepto order ZX1234\nMilk ₹50\nGrand total ₹50','ZX1234'),
+                                 ('Subscriptions','DramaBox Weekly subscription ₹199','DramaBox')]:
+        page.reload()
+        page.get_by_role('button',name='Open menu').click()
+        page.get_by_text(name,exact=True).first.click()
+        page.get_by_text('Import a receipt',exact=True).click()
+        page.get_by_placeholder('Paste receipt text').fill(sample)
+        page.get_by_text('Save receipt details',exact=True).click()
+        page.get_by_text('Details saved in',exact=False).wait_for()
+        page.reload()
+        page.get_by_role('button',name='Open menu').click()
+        page.get_by_text(name,exact=True).first.click()
+        page.get_by_text(result,exact=False).first.wait_for()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    print('Zepto and subscription import and restart passed')
     assert not errors, errors
     browser.close()
     server.shutdown()
