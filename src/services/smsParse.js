@@ -258,6 +258,7 @@ export function rejectionReason(body) {
   if (OTP_RE.test(s)) return 'otp';
   if (!AMOUNT_RE.test(s)) return 'no-amount';
   if (REQUEST_RE.test(s)) return 'payment-request';
+  if (/\b(?:pending|processing|on hold|awaiting confirmation)\b/i.test(s)) return 'pending';
   if (FAILED_RE.test(s)) return 'failed';
   if (MANDATE_SETUP_RE.test(s)) return 'mandate-setup';
 
@@ -320,39 +321,22 @@ export function parseSms(body) {
   };
 }
 
-// Two SMS describe the SAME payment when they share amount+type and land
-// within this window — e.g. your UPI app and your bank both text you for one
-// transaction. Only used when neither message carries a reference number.
+// Time and merchant alone never prove identity.
 export const DEDUP_WINDOW_MS = 5 * 60 * 1000;
-
-function normMerchant(m) {
-  return String(m || '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-// Collapses the two texts one payment often generates (UPI app + bank) into a
-// single transaction, keeping the earliest and recording what was folded in on
-// `mergedFrom` so the UI can show it and offer to split it back out.
-//
-// Matching on amount+time alone was wrong: two genuine payments of the same
-// amount minutes apart were silently merged into one. So the reference number
-// decides whenever both messages carry one (different ref = different payment,
-// always). Only when neither has a ref do we fall back to time proximity — and
-// even then the payee has to match.
 export function dedupeParsed(items) {
   const sorted = [...items].sort((a, b) => a.date - b.date);
   const kept = [];
   for (const it of sorted) {
     const dup = kept.find((k) => {
       if (k.type !== it.type || k.amount !== it.amount) return false;
-      if (k.ref && it.ref) return k.ref === it.ref;
-      if (Math.abs(k.date - it.date) > DEDUP_WINDOW_MS) return false;
-      return normMerchant(k.merchant) === normMerchant(it.merchant);
+      if (k.ref && it.ref && /^\d{12}$/.test(k.ref)) return k.ref===it.ref;
+      return !!k.rawSms && k.rawSms===it.rawSms && k.address===it.address && k.date===it.date;
     });
     if (dup) {
       if (!dup.mergedFrom) dup.mergedFrom = [];
       dup.mergedFrom.push({ rawSms: it.rawSms, address: it.address, date: it.date });
     } else {
-      kept.push(it);
+      kept.push({...it});
     }
   }
   return kept;

@@ -22,6 +22,7 @@ import PatternsScreen from './screens/PatternsScreen';
 import SmsScreen from './screens/SmsScreen';
 import SettingsScreen from './screens/SettingsScreen';
 import TopBar from './components/TopBar';
+import PlanningTools from './screens/PlanningTools';
 import BottomNav from './components/BottomNav';
 import CategorySheet from './components/CategorySheet';
 import AddTransactionSheet from './components/AddTransactionSheet';
@@ -32,7 +33,7 @@ import HamburgerDrawer from './components/HamburgerDrawer';
 import SkeletonHome from './components/SkeletonHome';
 import GlassFilters from './components/GlassFilters';
 
-const TAB_SCREENS = ['home', 'transactions', 'budgets', 'insights'];
+const TAB_SCREENS = ['home', 'transactions', 'budgets', 'insights', 'inbox'];
 // Screens reached by drilling in animate differently from the top-level tabs:
 // deep screens slide in from the right (a sense of "going in"), tabs cross-fade
 // up (siblings, not a hierarchy).
@@ -80,6 +81,10 @@ function Shell() {
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
       >
         {state.screen === 'onboarding' && <Onboarding />}
+        {state.screen === 'inbox' && <div style={{overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 64px) 14px 108px'}}>
+          <h2>Review inbox</h2>
+          <PlanningTools section="inbox"/>
+        </div>}
         {state.screen === 'home' && <HomeScreen />}
         {state.screen === 'transactions' && <TransactionsScreen />}
         {state.screen === 'budgets' && <BudgetsScreen />}

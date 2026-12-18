@@ -480,6 +480,7 @@ function TxnRow({
               <div style={{ fontSize: 12.5, color: colors.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {txnWhen(t)}{!uncat && cat ? ` · ${cat.label}` : ''}
               </div>
+              {t.adjustment && <small>{t.adjustment} · Net <Amount>{fmt(t.netPaise/100)}</Amount></small>}
               {uncat && (
                 <div style={{ fontSize: 12, color: colors.danger, fontWeight: 600 }}>Needs review — tap to categorise</div>
               )}

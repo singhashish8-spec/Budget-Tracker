@@ -1,3 +1,4 @@
+import { compatible, kinds, prefix } from '../domain/reconciliation.js';
 import { shoppingReview } from '../domain/shopping.ts';
 import { useEffect, useState } from 'react';
 import { useApp } from '../state/useApp';
@@ -24,7 +25,7 @@ function Select({value,change,options,label}) {
     <option value="">Select…</option>{options.map(([id,name])=><option key={id} value={id}>{name}</option>)}
   </select></label>;
 }
-const describe=t=>[t.id,iso(new Date(t.occurred_at||t.sms_date||t.created_at))+' · '+t.merchant+' · '+fmtInr(t.amount)+' · '+(t.account||t.source)];
+const describe=t=>[t.id,iso(new Date(t.occurred_at||t.sms_date||t.created_at))+' · '+t.merchant+' · '+fmtInr(t.amount)+' · '+(t.account||t.source)+(t.upiInfo?.ref?' · '+t.upiInfo.ref:'')];
 export default function PlanningTools({section}) {
   const {state,set,showToast,reloadData,go}=useApp();
   const [data,update]=useState(null);
@@ -34,7 +35,8 @@ export default function PlanningTools({section}) {
     const rows=['inbox','payday'].includes(section)?await repo.reviewRows('local.review.'):[];
     const sms=await repo.getSetting('local.reviewSms')==='1';
     const shop=section==='orders'?JSON.parse(await repo.getSetting('local.shop','{"enabled":[],"orders":[]}')):null;
-    update({records,rows,sms,shop});
+    const links=section==='inbox'?await repo.reviewRows(prefix):[];
+    update({records,rows,sms,shop,links});
   }
   useEffect(()=>{ refresh().catch(()=>showToast('Could not load records','error')); },[section,state.txns]); // eslint-disable-line react-hooks/exhaustive-deps
   async function run(fn){
@@ -49,6 +51,7 @@ export default function PlanningTools({section}) {
   const props={...data,run,state};
   return <fieldset disabled={busy} style={{...stack,padding:14,background:colors.cardSurface,border:0,borderRadius:16,minWidth:0}}>
     {section==='inbox' && <>
+      <Corrections {...props}/>
       <label><input type="checkbox" checked={data.sms} onChange={()=>run(()=>repo.setSetting('local.reviewSms',data.sms?'0':'1'))}/> Review future SMS before posting</label>
       <small>SMS access is separate. Pay-later messages always need review. Pending items and undo history stay on this device and are excluded from backups.</small>
       <Button onClick={()=>go('upi')}>UPI activity · {state.captureQueue.filter(x=>x.app).length} app alerts</Button>
@@ -75,13 +78,14 @@ function Candidate({row,txns,decide}){
   const [merchant,rename]=useState(row.merchant);
   const [amount,edit]=useState(String(row.amount));
   const [link,choose]=useState('');
-  const matches=txns.filter(t=>t.type===row.type && t.amount===Number(amount));
+  const matches=txns.filter(t=>t.type===row.type && t.amount===Number(amount)&&compatible(row.upiInfo,t.upiInfo));
   const item={...row,merchant,amount:Number(amount)};
   let valid=false;
   try { valid=transactionPaise(amount)>0 && !!merchant.trim(); } catch { /* incomplete */ }
   return <div style={stack}>
     <b>{row.source} · {row.account} · {row.type} · {iso(new Date(row.occurredAt||row.postedAt))}</b>
     <small>{row.reason||'Verify the payment before posting'}</small>
+    {row.upiInfo&&<small>{[row.upiInfo.app,row.upiInfo.bank,row.upiInfo.masked&&'••'+row.upiInfo.masked,row.upiInfo.ref].filter(Boolean).join(' · ')||'UPI details unavailable'}</small>}
     <Input label="Merchant" value={merchant} change={rename}/>
     <Input label="Amount (₹)" value={amount} change={edit}/>
     {!!matches.length && <><Select label="Possible matches by amount" value={link} change={choose} options={matches.map(describe)}/>
@@ -255,4 +259,44 @@ function Orders({state,shop,run}){
       </>}
     </>}
   </>;
+}
+
+function Corrections({links,run,state}){
+  const {reloadData}=useApp();
+  const [kind,selectKind]=useState('refund');
+  const [first,selectFirst]=useState('');
+  const [second,selectSecond]=useState('');
+  const [search,filter]=useState('');
+  const rows=state.txns;
+  const index=new Map(rows.map(t=>[t.id,t]));
+  const a=index.get(first),b=index.get(second);
+  const originals=rows.filter(t=>(kind==='duplicate'||t.type==='expense') && !t.linkedTo &&
+    (!t.adjustment||kind==='refund'&&t.adjustment==='Refund') && t.netPaise>0 &&
+    [t.merchant,t.account,t.upiInfo?.ref,t.amount].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const others=a?rows.filter(t=>!t.adjustment && a.id!==t.id &&
+    (kind==='duplicate'?t.type===a.type&&compatible(t.upiInfo,a.upiInfo):t.type==='income') &&
+    (kind==='refund'?t.amount_paise<=a.netPaise:t.amount_paise===a.amount_paise)):[];
+  const reset=()=>{selectFirst('');selectSecond('');};
+  return <details>
+    <summary style={{paddingBlock:14}}>Correct posted payments · {links.length} linked</summary>
+    <div style={stack}>
+      <small>Choose only payments you recognise. Amounts alone cannot prove a match. Both records stay in Activity. Refunds reduce spending in the original purchase period.</small>
+      <Select label="Correction" options={Object.entries(kinds)} value={kind} change={v=>{selectKind(v);reset();}}/>
+      <Input label="Find original by merchant, amount or reference" value={search} change={v=>{filter(v);reset();}}/>
+      <Select label="Original payment" value={first} change={v=>{selectFirst(v);selectSecond('');}} options={originals.slice(0,200).map(describe)}/>
+      {originals.length>200&&<small>Showing 200 most recent results. Narrow your search.</small>}
+      {a&&<Select label={kind==='duplicate'?'Duplicate entry':'Recorded credit'} options={others.map(describe)} value={second} change={selectSecond}/>}
+      {a&&!others.length&&<small>No eligible entry. Check the amount and payment direction.</small>}
+      {a&&b&&<p>{kind==='duplicate'?'Exclude the extra entry':kind==='transfer'?'Exclude both sides from income and spending':'Reduce spending and exclude the credit from income'} · {money(b.amount_paise)}</p>}
+      <Button disabled={!kind||!a||!b||!others.includes(b)} onClick={()=>run(async()=>{
+        await repo.reconcilePayment(kind,a,b);reset();await reloadData();
+      })}>Confirm correction</Button>
+      {links.map(l=><div key={l.key} style={stack}>
+        <b>{kinds[l.kind]} · {money(l.amount)}</b>
+        <span>{index.get(l.original)?.merchant} ↔ {index.get(l.other)?.merchant}</span>
+        {index.get(l.other)?.linkedTo!==l.original&&<small>Link is stale. Check both records.</small>}
+        <Button onClick={()=>run(async()=>{await repo.undoReconciliation(l);reset();await reloadData();})}>Undo correction</Button>
+      </div>)}
+    </div>
+  </details>;
 }

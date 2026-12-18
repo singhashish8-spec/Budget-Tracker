@@ -5,6 +5,7 @@ import { useApp } from '../state/useApp';
 import * as haptics from '../services/haptics';
 
 const ITEMS = [
+  {key:'inbox',label:'Review inbox',mono:'RI',color:colors.primary,tintBg:colors.primaryTint},
   { key: 'budgets', label: 'Budgets', mono: 'BG', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'csvImport', label: 'Import CSV', mono: 'IN', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'sms', label: 'SMS auto-tracking', mono: 'SM', color: colors.primary, tintBg: colors.primaryTint },
@@ -30,7 +31,7 @@ export default function HamburgerDrawer() {
 function Explore({state, go, closeMenu}) {
   const [query, search] = useState('');
   const items = ITEMS.filter(i => (!i.needsZeroBased || state.zeroBased) &&
-    (i.label + ' ' + i.key + ' ' + ({purchases:'shopping zepto orders receipt',settings:'appearance theme updates privacy backup',subscriptions:'renewals netflix',upi:'bhim payments',connections:'notifications'}[i.key] || '')).toLowerCase().includes(query.trim().toLowerCase()));
+    (i.label + ' ' + i.key + ' ' + ({inbox:'correct refund transfer duplicate reversal',purchases:'shopping zepto orders receipt',settings:'appearance theme updates privacy backup',subscriptions:'renewals netflix',upi:'bhim payments',connections:'notifications'}[i.key] || '')).toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 55 }}>

@@ -1,4 +1,5 @@
-import { upiApps, upiHistory } from '../domain/upi.js';
+import { prefix, reconcileRows, relationship, combine, compatible } from '../domain/reconciliation.js';
+import { upiApps, upiHistory, upiRef } from '../domain/upi.js';
 import { stageStatement } from '../services/csvImport.js';
 import { atomic } from './atomic.js';
 import { transactionPaise, exactRupees } from '../domain/money.ts';
@@ -35,11 +36,64 @@ export async function listTransactions() {
   // back to when it was recorded, so backdated or re-imported entries land in
   // the right place rather than jumping to the top.
   const res = await db.query(`SELECT * FROM transactions ORDER BY COALESCE(occurred_at, sms_date, created_at) DESC`);
-  return (res.values ?? []).map((t) => ({
-    ...t, cat: t.category_id,
-    // An older bundle may have edited only amount after the migration.
-    amount_paise: transactionPaise(t.amount),
-  }));
+  const {rows}=await financialRows(db,res.values??[]);
+  return rows;
+}
+
+async function financialRows(db,transactions) {
+  const settings=(await db.query("SELECT key,value FROM settings WHERE key GLOB 'reconcile.v1.*' OR key GLOB 'upi.label.*'")).values??[];
+  const labels=new Map(),links=[];
+  for(const {key,value} of settings){
+    if(key.startsWith(prefix)) links.push(JSON.parse(value));
+    else labels.set(key.slice(10),JSON.parse(value));
+  }
+  const rows=transactions.map(t=>({...t,cat:t.category_id,amount_paise:transactionPaise(t.amount),upiInfo:labels.get(t.id)}));
+  return {...reconcileRows(rows,links),links};
+}
+
+export async function reconcilePayment(kind, original, other) {
+  await atomic(await getDb(),async db=>{
+    const {rows,links,issues}=await financialRows(db,(await db.query('SELECT * FROM transactions')).values??[]);
+    if(issues.length) throw Error('Remove stale links before reconciling.');
+    const target=relationship(kind, original, other);
+    const check=reconcileRows(rows,[...links,target]);
+    if(check.issues.length) throw Error('Payment changed, already linked or exceeds the original amount.');
+    await db.run('INSERT INTO settings(key,value) VALUES (?,?)',[prefix+other.id,JSON.stringify(target)]);
+  });
+  await persist();
+}
+
+export async function undoReconciliation(item) {
+  await atomic(await getDb(),async db=>{
+    const key=prefix+item.other;
+    const current=(await db.query('SELECT value FROM settings WHERE key=?',[key])).values?.[0];
+    if(!current || Object.entries(JSON.parse(current.value)).some(([k,v])=>item[k]!==v)) throw Error('Refresh before undoing this link.');
+    await db.run('DELETE FROM settings WHERE key=?',[key]);
+  });
+  await persist();
+}
+
+async function ensureUnlinked(db,id){
+  const links=(await db.query("SELECT value FROM settings WHERE key GLOB 'reconcile.v1.*'")).values??[];
+  if(links.some(r=>{const l=JSON.parse(r.value);return l.original===id||l.other===id;}))
+    throw Error('Undo the link in Review inbox before changing this payment.');
+}
+
+async function checkReference(db,item,link){
+  const info=item.upiInfo;
+  if(!info)return;
+  const existing=(await db.query("SELECT t.id,s.value FROM transactions t LEFT JOIN settings s ON s.key='upi.label.'||t.id WHERE t.type=? AND (s.value IS NOT NULL OR t.id=?)",[item.type,link||''])).values??[];
+  if(info.ref){
+    if(existing.some(t=>t.id!==link && t.value && JSON.parse(t.value).ref===info.ref)) throw Error('Reference already recorded. Merge instead.');
+    const raw=(await db.query('SELECT t.id,l.raw_sms FROM sms_log l JOIN transactions t ON t.id=l.txn_id WHERE t.type=? AND l.raw_sms LIKE ?',[item.type,'%'+info.ref+'%'])).values??[];
+    if(raw.some(t=>t.id!==link&&upiRef(t.raw_sms)===info.ref))throw Error('Reference already recorded. Merge instead.');
+  }
+  if(link){
+    const old=existing.find(t=>t.id===link)?.value;
+    const raw=(await db.query('SELECT raw_sms FROM sms_log WHERE txn_id=?',[link])).values??[];
+    const ref=raw.map(t=>upiRef(t.raw_sms)).find(Boolean)||'';
+    return {old:old??null,value:JSON.stringify(combine(combine(JSON.parse(old||'{}'),{ref}),info))};
+  }
 }
 
 async function insertTransactionRow(db, txn) {
@@ -74,6 +128,7 @@ async function insertTransactionRow(db, txn) {
 export async function addTransaction(txn) {
   const db = await getDb();
   const id = txn.upiInfo ? await atomic(db,async conn=>{
+    await checkReference(conn,txn);
     const key=await insertTransactionRow(conn,{...txn,method:'upi'});
     await conn.run('INSERT INTO settings(key,value) VALUES (?,?)',['upi.label.'+key,JSON.stringify(txn.upiInfo)]);
     return key;
@@ -146,12 +201,14 @@ export async function updateTransaction(id, patch) {
   }
   if (!sets.length) return;
   const db = await getDb();
+  if (patch.amount!==undefined||patch.type!==undefined) await ensureUnlinked(db,id);
   await db.run(`UPDATE transactions SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
   await persist();
 }
 
 export async function deleteTransaction(id) {
   const db = await getDb();
+  await ensureUnlinked(db,id);
   // Detach any stored SMS rows first (keep the body as de-dup memory) so the
   // foreign key from sms_log.txn_id doesn't block the delete — see code 787.
   await db.run(`UPDATE sms_log SET txn_id = NULL WHERE txn_id = ?`, [id]);
@@ -185,6 +242,7 @@ export async function addTransactions(txns, onProgress) {
 export async function splitPostedTransaction(id, expectedPaise) {
   await atomic(await getDb(), async db => {
     const result = await db.query('SELECT * FROM transactions WHERE id = ?', [id]);
+    await ensureUnlinked(db,id);
     const original = result.values?.[0];
     if (!original || transactionPaise(original.amount) !== expectedPaise || expectedPaise < 2) {
       throw new Error('Transaction changed. Refresh before splitting.');
@@ -836,10 +894,19 @@ export async function decideReview(item, action, link) {
       if (!entry.action) throw Error('Already undone');
       if (entry.action==='post') {
         const row = (await db.query('SELECT * FROM transactions WHERE id=?',[entry.link])).values[0];
+        await ensureUnlinked(db,entry.link);
         if (!row || JSON.stringify(row)!==entry.snapshot) throw Error('Transaction changed. Review Activity.');
         await db.run('DELETE FROM transactions WHERE id=?',[entry.link]);
       }
       if (entry.upiInfo && entry.action==='post') await db.run('DELETE FROM settings WHERE key=?',['upi.label.'+entry.link]);
+      if(entry.evidence){
+        const name='upi.label.'+entry.link;
+        const current=(await db.query('SELECT value FROM settings WHERE key=?',[name])).values?.[0];
+        if(current?.value!==entry.evidence.value)throw Error('UPI labels changed. Check Activity before undoing.');
+        if(entry.evidence.old===null) await db.run('DELETE FROM settings WHERE key=?',[name]);
+        else await db.run('UPDATE settings SET value=? WHERE key=?',[entry.evidence.old,name]);
+        delete entry.evidence;
+      }
       delete entry.action;
       delete entry.snapshot;
       delete entry.link;
@@ -853,8 +920,7 @@ export async function decideReview(item, action, link) {
         if (action==='post') {
           entry.link=newId('txn');
           if (entry.upiInfo) {
-            const existing=(await db.query("SELECT value FROM settings WHERE key GLOB 'upi.label.*' AND substr(key,11) IN (SELECT id FROM transactions WHERE type=?)",[entry.type])).values||[];
-            if (entry.upiInfo.ref && existing.some(l=>JSON.parse(l.value).ref===entry.upiInfo.ref)) throw Error('Reference already recorded. Merge instead.');
+            await checkReference(db,entry);
             await db.run('INSERT INTO settings(key,value) VALUES (?,?)',['upi.label.'+entry.link,JSON.stringify(entry.upiInfo)]);
             entry.method='upi';
           }
@@ -864,6 +930,13 @@ export async function decideReview(item, action, link) {
         } else {
           const row=(await db.query('SELECT amount,type FROM transactions WHERE id=?',[link])).values[0];
           if (!row || row.type!==entry.type || row.amount!==entry.amount) throw Error('Payment changed');
+          if(entry.upiInfo){
+            const evidence=await checkReference(db,entry,link);
+            if(evidence.old!==evidence.value) {
+              entry.evidence=evidence;
+              await db.run('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)',['upi.label.'+link,evidence.value]);
+            }
+          }
           entry.link=link;
         }
       }
@@ -906,6 +979,7 @@ export async function applyUpi(item, link = '') {
     if (item.ref && history.some(t=>t.ref===item.ref && t.id!==link)) throw Error('Reference already recorded. Link to that payment.');
     if (link && !txns.some(t=>t.id===link && t.amount===item.amount)) throw Error('Check amount and direction');
     if (previous?.ref && item.ref && previous.ref!==item.ref) throw Error('Different references. Keep the payments separate.');
+    if (link && previous && !item.editing && !compatible(previous,item)) throw Error('Account or app conflict. Review the labels.');
     const id=link||newId('upi');
     if (!link) await insertTransactionRow(db,{...item,id,method:'upi',account:item.bank||item.app||'UPI',
       date:new Date(item.occurredAt).toLocaleDateString('en-IN'),smsDate:item.source==='sms'?item.occurredAt:null});

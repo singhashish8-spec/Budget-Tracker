@@ -1,3 +1,4 @@
+import { compatible } from '../domain/reconciliation.js';
 import { paired, acknowledge, shellStatus } from '../services/shell.js';
 import { useEffect, useState } from 'react';
 import { useApp } from '../state/useApp';
@@ -24,7 +25,7 @@ function Review({item,history,txns,save,skip,busy,editing}){
   const [bank,change]=useState(item.bank||'');
   const [merchant,rename]=useState(item.merchant);
   const [ref,setRef]=useState(item.ref||'');
-  const candidate={...item,merchant,app,bank:bank.trim(),ref,occurredAt:paymentTime(item)};
+  const candidate={...item,editing,merchant,app,bank:bank.trim(),ref,occurredAt:paymentTime(item)};
   const known=new Map(history.map(t=>[t.id,t]));
   const matches=editing?[]:upiMatches(candidate,txns.map(t=>known.get(t.id)||t));
   const exact=matches.some(t=>ref && t.ref===ref);
@@ -35,8 +36,8 @@ function Review({item,history,txns,save,skip,busy,editing}){
     <input aria-label="Bank name" placeholder="Bank name, if known" maxLength={60} style={field} value={bank} onChange={e=>change(e.target.value)}/>
     <input aria-label="UPI reference" placeholder="12-digit UPI reference, if known" readOnly={!!item.ref} inputMode="numeric" maxLength={12} style={field} value={ref} onChange={e=>setRef(e.target.value)}/>
     {matches.length>0 && <strong>{exact?'Reference already recorded':'Possible overlap — check before posting'}</strong>}
-    {matches.map(t=><button key={t.id} style={button} disabled={t.amount!==item.amount} onClick={()=>save(candidate,t.id)}>
-      {t.amount!==item.amount?'Amount conflict':'Link without adding'} · {date(t)} · {t.merchant} · {amount(t)} · {t.bank||t.account||t.source}
+    {matches.map(t=><button key={t.id} style={button} disabled={t.amount!==item.amount||!compatible(t,candidate)} onClick={()=>save(candidate,t.id)}>
+      {t.amount!==item.amount?'Amount conflict':!compatible(t,candidate)?'Account or app conflict':'Link without adding'} · {date(t)} · {t.merchant} · {amount(t)} · {t.bank||t.account||t.source}
     </button>)}
     {!exact && <button style={button} onClick={()=>save(candidate,editing?item.id:'')}>{editing?'Save labels':matches.length?'Record a separate payment':'Confirm payment'}</button>}
     <button style={button} onClick={skip}>{editing?'Cancel':'Skip'}</button>
@@ -62,7 +63,7 @@ export default function UpiScreen(){
   },[state.txns,showToast]);
   const alerts=state.captureQueue.filter(t=>t.app && apps.includes(t.app));
   const item=edit||rows[0]||alerts[0];
-  const shown=history.filter(t=>(!filter||t.app===filter) && [t.merchant,label(t),t.ref].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const shown=history.filter(t=>t.adjustment!=='Duplicate').filter(t=>(!filter||t.app===filter) && [t.merchant,label(t),t.ref].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const sum=type=>fmtInr(shown.reduce((s,t)=>t.type===type?addMoney(s,t.amount):s,0));
   async function run(fn){
     if(busy)return;
@@ -123,6 +124,7 @@ export default function UpiScreen(){
         {shown.slice(0,limit).map(t=><div key={t.id} style={card}>
           <b>{t.merchant} · {amount(t)}</b>
           <span>{label(t)}</span>
+          {t.adjustment&&<small>{t.adjustment} · Bank movements shown at full value</small>}
           <small>{date(t)} · {t.source} · {new Date(paymentTime(t)).toLocaleTimeString('en-IN')}{t.ref?' · Ref '+t.ref:''}{t.masked?' · A/c …'+t.masked:''}{t.vpa?' · '+t.vpa:''}</small>
           {!item && <button style={button} onClick={e=>{select(t);e.currentTarget.closest('[data-upi-scroll]').scrollTop=0;}}>Edit labels</button>}
         </div>)}

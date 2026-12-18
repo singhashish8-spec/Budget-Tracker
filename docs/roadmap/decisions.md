@@ -60,3 +60,4 @@ history in one screen.
 | Which UI direction was selected? | Session 56 · Minimal home with personalised spending and visible review actions, thumb-accessible navigation and a searchable Explore directory. Validate against the prototype before rollout. |
 | Which visual style did Ashish select? | Session 58 · Aurora, with translucent cards and floating navigation. |
 | How is Aurora applied? | Session 59 · Default Aurora and Indigo when unset. Respect existing selections. Home shows recorded spending. Use Explore for tools. Keep the original signed release channel. |
+| What sequence governs after Aurora? | Session 62 · Owner approved the numbered roadmap. Execute by phase, keep unfinished device checks explicit and publish only on instruction. |

@@ -1,3 +1,4 @@
+import { compatible, combine, reasonForReview } from '../domain/reconciliation.js';
 import {receipt,service,details} from '../domain/commerce.js';
 import {summary,storeEvent} from '../services/commerce.js';
 import { paired, shellStatus, acknowledge } from '../services/shell.js';
@@ -27,7 +28,7 @@ import * as notify from '../services/notify';
 import { consumePendingShare, consumeShortcut, setSecureScreen } from '../services/appIntegration';
 import { clearCapturedNotifications, isNotificationAccessEnabled, openNotificationSettings, getCapturedNotifications, addToCalendar as nativeAddToCalendar } from '../services/nativeTools';
 import { readClipboardText } from '../services/clipboardCapture';
-import { duplicateTxnIds } from './selectors';
+
 
 
 
@@ -1208,28 +1209,6 @@ export function AppProvider({ children }) {
   // Turn a detected recurring merchant into a real bill reminder: name it after
   // the merchant, use the average as the amount, and infer the due-day from the
   // most recent payment. Marks the pattern 'confirmed' so it reads "tracked".
-  // Remove bank-SMS transactions that were imported more than once (exact
-  // time + amount + direction), keeping one of each. Cash entries are untouched.
-  const cleanupDuplicates = useCallback(async () => {
-    const ids = duplicateTxnIds(backStateRef.current.txns || []);
-    if (!ids.length) { showToast('No duplicates found', 'none'); return 0; }
-    // Show a real progress overlay: removing hundreds of rows takes long enough
-    // on a phone to look frozen otherwise. Wrapped so a failure surfaces as a
-    // toast instead of vanishing silently (which read as "nothing happened").
-    set({ processing: true, procTitle: 'Removing duplicates', procSub: 'Keeping one of each — your cash entries are untouched', procProgress: { done: 0, total: ids.length } });
-    try {
-      const removed = await repo.deleteTransactions(ids, (done, total) => set({ procProgress: { done, total } }));
-      const txns = await repo.listTransactions();
-      set({ txns, processing: false, procProgress: null });
-      showToast(`Removed ${removed} duplicate${removed === 1 ? '' : 's'}`);
-      return removed;
-    } catch (err) {
-      set({ processing: false, procProgress: null });
-      showToast(err?.message || 'Couldn’t remove duplicates — please try again', 'error');
-      return 0;
-    }
-  }, [set, showToast]);
-
   const trackPatternAsBill = useCallback(
     async ({ signature, merchant, amount, cat }) => {
       const matches = (backStateRef.current.txns || []).filter((t) => (t.merchant || '').trim().toLowerCase() === signature);
@@ -1299,29 +1278,24 @@ export function AppProvider({ children }) {
         if (backStateRef.current.locked || (silent && !backStateRef.current.accounts.sms)) return;
         const { transactions: found, newest, unmatched } = await readNewTransactions(sinceMs, ignores, { deep });
 
-        // Exact de-dup: never import a message whose exact body we've already
-        // imported. This is precise (unlike the old amount+type+day check, which
-        // wrongly merged two different same-amount payments on one day) and is
-        // race-proof even if the high-water mark lags.
-        const importedBodies = new Set((await repo.listImportedSmsBodies()).map((b) => (b || '').trim()));
-        // Second, independent guard against duplicates: never add an SMS whose
-        // exact timestamp + amount + direction already exists as a transaction.
-        // This makes re-scanning idempotent even if the sms_log de-dup memory is
-        // ever lost (e.g. an old backup), which used to double every entry.
-        const txnKey = (ms, amt, type) => `${ms}|${Math.abs(amt)}|${type}`;
-        const existingKeys = new Set(
-          (await repo.listTransactions()).filter((x) => x.sms_date).map((x) => txnKey(x.sms_date, x.amount, x.type)),
-        );
-        // Old snapshots rounded SMS amounts and omitted the raw message log.
-        // Restrict fallback matching to rows already present before this scan.
-        const priorKeys = new Set(existingKeys);
+        const importedBodies = new Set((await repo.listImportedSmsBodies()).map(b=>(b||'').trim()));
+        const stored=await repo.listTransactions();
+        const txnKey=(ms,amt,type)=>[ms,amt,type].join('|');
+        const priorKeys=new Set(stored.filter(x=>x.sms_date).map(x=>txnKey(x.sms_date,x.amount,x.type)));
+        const candidates=new Map();
+        const remember=t=>{
+          const k=t.type+'|'+t.amount;
+          if(!candidates.has(k)) candidates.set(k,[]);
+          candidates.get(k).push(t);
+        };
+        stored.forEach(remember);
         // Merchant → category rules the user has set, so recurring payments file
         // themselves instead of landing in "needs review" every time.
         const ruleMap = Object.fromEntries((await repo.listMerchantRules()).map((r) => [r.signature, r.category_id]));
         const reviewSms = await repo.getSetting('local.reviewSms') === '1';
         const pendingSms = [];
         const upiRows=found.some(t=>isUpi(t.rawSms))
-          ? upiHistory(await repo.listTransactions(),await repo.listSmsTextByTxn(),await repo.reviewRows('upi.label.')) : [];
+          ? upiHistory(stored,await repo.listSmsTextByTxn(),await repo.reviewRows('upi.label.')) : [];
         const reviewed = new Set((await repo.reviewRows('local.review.sms-')).map(x=>x.id));
         let added = 0;
         let processed = 0;
@@ -1333,13 +1307,11 @@ export function AppProvider({ children }) {
             set({ procProgress: { done: processed, total: found.length } });
           }
           const bodyKey = (t.rawSms || '').trim();
-          if (importedBodies.has(bodyKey)) continue;
-          const key = txnKey(t.date, t.amount, t.type);
-          if (existingKeys.has(key) || priorKeys.has(txnKey(t.date, Math.round(t.amount), t.type))) {
-            importedBodies.add(bodyKey);
-            continue;
-          }
-          existingKeys.add(key);
+          const key = txnKey(t.date,t.amount,t.type);
+          const oldScan=priorKeys.has(key)||priorKeys.has(txnKey(t.date,Math.round(t.amount),t.type));
+          if (oldScan && importedBodies.has(bodyKey)) continue;
+          const reviewId='sms-'+key+'|'+(t.ref||'')+'|'+(t.address||'')+'|'+(t.merchant||'').slice(0,60);
+          const repeatedBody=importedBodies.has(bodyKey);
           importedBodies.add(bodyKey);
           const dayLabel = new Date(t.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
           // Auto-file if the user has taught us this merchant; BNPL still needs
@@ -1351,19 +1323,28 @@ export function AppProvider({ children }) {
           const autoCat = t.bnpl
             ? null
             : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? (t.type==='expense'&&service(t.rawSms)==='Zepto'?'groceries':t.autoCat) ?? null;
-          if (reviewed.has('sms-'+key)) continue;
+          if (reviewed.has('sms-'+key)||reviewed.has(reviewId)) continue;
+          reviewed.add(reviewId);
           const ref=isUpi(t.rawSms)?upiRef(t.rawSms):'';
           const meta=details(t.rawSms);
           const upiInfo=isUpi(t.rawSms)?{app:'',ref,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
           const matches=isUpi(t.rawSms)?upiMatches({...t,ref,occurredAt:t.date},upiRows):[];
-          const same=matches.find(x=>ref && x.ref===ref && x.amount===t.amount);
-          if (same) {
-            if (!same.bank && upiInfo.bank) await repo.applyUpi({...same,occurredAt:t.date,bank:upiInfo.bank},same.id);
+          const same=matches.filter(x=>ref && x.ref===ref && x.amount===t.amount);
+          if (same.length===1 && compatible(same[0],upiInfo)) {
+            const row=same[0];
+            await repo.applyUpi({...row,...combine(row,upiInfo),occurredAt:t.date},row.id);
             continue;
           }
-          if (reviewSms || t.bnpl || matches.length) {
-            pendingSms.push({upiInfo,id:'sms-'+key, source:'sms', merchant:t.merchant, account:t.address || 'SMS',
-              amount:t.amount, type:t.type, smsDate:t.date, cat:autoCat, reason:matches.length?'Possible UPI overlap':t.bnpl?'Pay later':'Verify payment'});
+          const possible=(candidates.get(t.type+'|'+t.amount)||[]).some(x=>{
+            const ts=x.occurred_at??x.sms_date??x.created_at;
+            if(ref&&x.upiInfo?.ref&&ref!==x.upiInfo.ref)return false;
+            return x.source==='csv'?new Date(ts).toDateString()===new Date(t.date).toDateString():Math.abs(ts-t.date)<=300000;
+          });
+          const reason=reasonForReview(t.rawSms)||(oldScan||repeatedBody||possible||matches.length?'Possible overlap':t.bnpl?'Pay later':'');
+          remember({type:t.type,amount:t.amount,sms_date:t.date,upiInfo});
+          if (reviewSms || reason) {
+            pendingSms.push({upiInfo,id:reviewId,source:'sms',merchant:t.merchant,account:t.address||'SMS',
+              amount:t.amount,type:t.type,smsDate:t.date,cat:autoCat,reason:reason||'Verify payment'});
             continue;
           }
           const id = await repo.addTransaction({
@@ -1504,7 +1485,7 @@ export function AppProvider({ children }) {
               const rows=await repo.reviewRows('upi.label.');
               const hit=rows.filter(r=>r.ref===parsed.ref&&(!r.app||r.app===app));
               const txn=hit.length===1&&(await repo.listTransactions()).find(t=>t.id===hit[0].key.slice(10)&&t.type===parsed.type&&t.amount===parsed.amount);
-              if(txn){
+              if(txn&&compatible(parsed,hit[0])){
                 await repo.applyUpi({...parsed,eventId:it.eventId,occurredAt:it.postedAt},txn.id);
                 resolved.add(it.eventId);
                 await acknowledge(it.eventId);
@@ -1524,12 +1505,14 @@ export function AppProvider({ children }) {
             const message=parseSms(it.text);
             if(message&&s.accounts.sms&&isUpi(it.text)&&upiRef(it.text)){
               const rows=await repo.reviewRows('upi.label.');
-              if(rows.some(r=>r.ref===upiRef(it.text))){
+              const match=rows.filter(r=>r.ref===upiRef(it.text));
+              if(match.length===1 && compatible(match[0],{bank:sourceBank('',it.text)}) &&
+                  (await repo.listTransactions()).some(t=>t.id===match[0].key.slice(10)&&t.type===message.type&&t.amount===message.amount)){
                 await acknowledge(it.eventId);
                 continue;
               }
             }
-            if (message) await repo.enqueueReview([{...message,upiInfo:isUpi(it.text)?{app:'',bank:sourceBank('',it.text),ref:upiRef(it.text)}:undefined,id:'alert-'+it.eventId,source:'notification',postedAt:it.postedAt}]);
+            if (message) await repo.enqueueReview([{...message,reason:reasonForReview(it.text),upiInfo:isUpi(it.text)?{app:'',bank:sourceBank('',it.text),ref:upiRef(it.text)}:undefined,id:'alert-'+it.eventId,source:'notification',postedAt:it.postedAt}]);
             await acknowledge(it.eventId);
             continue;
           }
@@ -1899,7 +1882,6 @@ export function AppProvider({ children }) {
       clearPatternPref,
       setMerchantCategory,
       trackPatternAsBill,
-      cleanupDuplicates,
       addCustomPattern,
       deleteCustomPattern,
       scanSms,
@@ -1995,7 +1977,6 @@ export function AppProvider({ children }) {
       clearPatternPref,
       setMerchantCategory,
       trackPatternAsBill,
-      cleanupDuplicates,
       addCustomPattern,
       deleteCustomPattern,
       scanSms,

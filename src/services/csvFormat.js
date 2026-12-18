@@ -34,7 +34,9 @@ export function categoryLabel(categories, catId) {
 export const CSV_HEADER = ['Date', 'Merchant', 'Account', 'Category', 'Type', 'Amount (INR)'];
 
 export function buildTransactionsCsv(txns, categories, bom = '﻿') {
+  const corrected=txns.some(t=>t.adjustment);
   const header = CSV_HEADER.map(csvCell);
+  if(corrected) header.push(csvCell('Correction'),csvCell('Net amount (INR)'));
   const rows = [header];
   txns.forEach((t) => {
     rows.push([
@@ -44,6 +46,7 @@ export function buildTransactionsCsv(txns, categories, bom = '﻿') {
       csvCell(categoryLabel(categories, t.cat)),
       csvCell(t.type),
       csvNumber(t.type === 'income' ? t.amount : -t.amount),
+      ...(corrected?[csvCell(t.adjustment||''),csvNumber((t.type==='income'?1:-1)*(t.netPaise==null?t.amount:t.netPaise/100))]:[]),
     ]);
   });
   return bom + rows.map((r) => r.join(',')).join('\n');

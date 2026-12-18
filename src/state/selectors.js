@@ -1,3 +1,4 @@
+import { net } from '../domain/reconciliation.js';
 import { addMoney } from '../domain/money.ts';
 import { fmt } from '../utils/currency.js';
 import { payCycleWindow, addMonthsClamped } from '../utils/date.js';
@@ -115,14 +116,14 @@ export function spendByCategory(txns) {
   txns
     .filter((t) => t.type === 'expense' && t.cat)
     .forEach((t) => {
-      byCat[t.cat] = addMoney(byCat[t.cat] || 0, t.amount);
+      byCat[t.cat] = addMoney(byCat[t.cat] || 0, net(t));
     });
   return byCat;
 }
 
 export function topCategories(txns, categories, limit = 4) {
   const byCat = spendByCategory(txns);
-  const sorted = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, limit);
+  const sorted = Object.entries(byCat).filter(([,amount])=>amount>0).sort((a, b) => b[1] - a[1]).slice(0, limit);
   const max = sorted.length ? sorted[0][1] : 1;
   return sorted.map(([id, amt]) => {
     const cat = categoryById(categories, id);
@@ -143,16 +144,16 @@ export function topCategories(txns, categories, limit = 4) {
 // the pay-cycle window makes the number mean what the label says.
 export function homeTotals(txns, window) {
   const list = inWindow(txns, window);
-  const spend = list.filter((t) => t.type === 'expense').reduce((a, t) => addMoney(a, t.amount), 0);
-  const income = list.filter((t) => t.type === 'income').reduce((a, t) => addMoney(a, t.amount), 0);
-  const spendPct = income ? Math.min(100, Math.round((spend / income) * 100)) : 0;
+  const spend = list.filter((t) => t.type === 'expense').reduce((a, t) => addMoney(a, net(t)), 0);
+  const income = list.filter((t) => t.type === 'income').reduce((a, t) => addMoney(a, net(t)), 0);
+  const spendPct = income ? Math.round((spend / income) * 100) : 0;
   return { spend, income, spendPct };
 }
 
 export function globalBudgetWarning(txns, budgets, window) {
   if (!budgets || budgets.length === 0) return null;
   const list = inWindow(txns, window);
-  const totalSpend = list.filter((t) => t.type === 'expense').reduce((a, t) => addMoney(a, t.amount), 0);
+  const totalSpend = list.filter((t) => t.type === 'expense').reduce((a, t) => addMoney(a, net(t)), 0);
   const totalBudgetLimit = budgets.reduce((a, b) => addMoney(a, (b.monthly_limit || b.limit || 0)), 0);
 
   if (totalBudgetLimit <= 0) return null;
@@ -205,7 +206,7 @@ export function budgetRows(txns, categories, budgets, { salaryDay = 0, now = new
     // ever recorded was summed, so a budget could never actually reset.
     const spent = inWindow(txns, win)
       .filter((t) => t.type === 'expense' && t.cat === b.cat)
-      .reduce((a, t) => addMoney(a, t.amount), 0);
+      .reduce((a, t) => addMoney(a, net(t)), 0);
 
     const pct = b.limit ? Math.round((spent / b.limit) * 100) : 0;
     const over = spent > b.limit;
@@ -264,7 +265,7 @@ export function suggestedLimit(txns, catId, now = new Date()) {
     const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
     const sum = inWindow(txns, { start, end })
       .filter((t) => t.type === 'expense' && t.cat === catId)
-      .reduce((a, t) => addMoney(a, t.amount), 0);
+      .reduce((a, t) => addMoney(a, net(t)), 0);
     if (sum > 0) {
       total += sum;
       months += 1;
@@ -439,34 +440,6 @@ export function billRow(r, now = new Date()) {
   return { ...base, typeLabel: 'Bill', badge: null, typeText: null };
 }
 
-// Finds transactions that are the same bank SMS imported more than once. A real
-// duplicate shares the exact SMS timestamp + amount + direction — a fingerprint
-// two genuinely different payments would never share. Only SMS-sourced rows are
-// considered; hand-entered cash is never touched (two ₹100 cash entries can be
-// legitimately different). Returns the ids to remove, keeping the best copy of
-// each group (a categorised one over an uncategorised one, else the earliest).
-export function duplicateTxnIds(txns) {
-  const groups = {};
-  for (const t of txns) {
-    if (t.source !== 'sms' || !t.sms_date) continue;
-    const key = `${t.sms_date}|${t.amount}|${t.type}`;
-    (groups[key] = groups[key] || []).push(t);
-  }
-  const remove = [];
-  for (const key in groups) {
-    const g = groups[key];
-    if (g.length < 2) continue;
-    g.sort((a, b) => {
-      const ac = a.cat ? 1 : 0;
-      const bc = b.cat ? 1 : 0;
-      if (ac !== bc) return bc - ac; // keep a categorised copy first
-      return (a.created_at || 0) - (b.created_at || 0); // else the earliest
-    });
-    for (let i = 1; i < g.length; i++) remove.push(g[i].id);
-  }
-  return remove;
-}
-
 // ── event budgets (festivals, weddings, temporary named budgets) ──
 
 // Spend inside an event's date range, optionally scoped to one category.
@@ -482,7 +455,7 @@ function eventSpend(event, txns) {
       const ts = txnTime(t);
       return ts >= from && ts <= to;
     })
-    .reduce((a, t) => addMoney(a, t.amount), 0);
+    .reduce((a, t) => addMoney(a, net(t)), 0);
 }
 
 // A same-named event from a strictly earlier year, for year-on-year
@@ -559,8 +532,8 @@ export function categoryDetail(txns, categories, catId, { salaryDay = 0, now = n
   const cycle = payCycleWindow(salaryDay, now);
   // A moment inside the previous cycle = one day before this cycle started.
   const prevCycle = payCycleWindow(salaryDay, new Date(+cycle.start - DAY_MS));
-  const thisTotal = inWindow(catTxns, cycle).reduce((a, t) => addMoney(a, t.amount), 0);
-  const lastTotal = inWindow(catTxns, prevCycle).reduce((a, t) => addMoney(a, t.amount), 0);
+  const thisTotal = inWindow(catTxns, cycle).reduce((a, t) => addMoney(a, net(t)), 0);
+  const lastTotal = inWindow(catTxns, prevCycle).reduce((a, t) => addMoney(a, net(t)), 0);
   const delta = thisTotal - lastTotal;
 
   // Last 6 calendar months, oldest → newest, for a small bar chart.
@@ -569,7 +542,7 @@ export function categoryDetail(txns, categories, catId, { salaryDay = 0, now = n
   for (let i = 5; i >= 0; i--) {
     const start = new Date(now.getFullYear(), now.getMonth() - i, 1);
     const end = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-    const total = inWindow(catTxns, { start, end }).reduce((a, t) => addMoney(a, t.amount), 0);
+    const total = inWindow(catTxns, { start, end }).reduce((a, t) => addMoney(a, net(t)), 0);
     trend.push({ label: start.toLocaleDateString('en-IN', { month: 'short' }), total });
     if (total > maxMonth) maxMonth = total;
   }
@@ -581,7 +554,7 @@ export function categoryDetail(txns, categories, catId, { salaryDay = 0, now = n
     const k = (t.merchant || '—').trim().toLowerCase();
     if (!byMerchant[k]) byMerchant[k] = { merchant: t.merchant || '—', count: 0, total: 0 };
     byMerchant[k].count += 1;
-    byMerchant[k].total += t.amount;
+    byMerchant[k].total = addMoney(byMerchant[k].total,net(t));
   });
   const topMerchants = Object.values(byMerchant)
     .sort((a, b) => b.total - a.total)
@@ -589,7 +562,7 @@ export function categoryDetail(txns, categories, catId, { salaryDay = 0, now = n
     .map((m) => ({ ...m, totalF: fmt(m.total) }));
 
   const list = [...catTxns].sort((a, b) => txnTime(b) - txnTime(a));
-  const allTimeTotal = catTxns.reduce((a, t) => addMoney(a, t.amount), 0);
+  const allTimeTotal = catTxns.reduce((a, t) => addMoney(a, net(t)), 0);
 
   return {
     kind: 'category',
@@ -625,7 +598,7 @@ export function patternDetail(txns, categories, signature, now = new Date()) {
   const topCatId = Object.entries(catCounts).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
   const cat = categoryById(categories, topCatId);
 
-  const total = matches.reduce((a, t) => addMoney(a, t.amount), 0);
+  const total = matches.reduce((a, t) => addMoney(a, net(t)), 0);
   const avg = matches.length ? Math.round(total / matches.length) : 0;
   const times = matches.map(txnTime).filter(Boolean).sort((a, b) => a - b);
   const firstSeen = times[0] ? new Date(times[0]) : null;
@@ -704,7 +677,7 @@ export function detectPatterns(txns, categories, patternPrefs) {
       const key = t.merchant.trim().toLowerCase();
       if (!groups[key]) groups[key] = { merchant: t.merchant, count: 0, total: 0, cat: t.cat };
       groups[key].count += 1;
-      groups[key].total += t.amount;
+      groups[key].total = addMoney(groups[key].total,net(t));
     });
 
   return Object.entries(groups)
@@ -738,11 +711,11 @@ export function businessSummary(txns, window) {
   const list = inWindow(txns, window).filter((t) => t.business);
   const expenses = list.filter((t) => t.type === 'expense');
   const income = list.filter((t) => t.type === 'income');
-  const spend = expenses.reduce((a, t) => addMoney(a, t.amount), 0);
-  const earned = income.reduce((a, t) => addMoney(a, t.amount), 0);
+  const spend = expenses.reduce((a, t) => addMoney(a, net(t)), 0);
+  const earned = income.reduce((a, t) => addMoney(a, net(t)), 0);
   const gst = expenses.reduce((a, t) => {
     const rate = Number(t.gst_rate) || 0;
-    return rate > 0 ? a + Math.round((t.amount * rate) / (100 + rate)) : a;
+    return rate > 0 ? a + Math.round((net(t) * rate) / (100 + rate)) : a;
   }, 0);
   return { count: list.length, spend, earned, net: earned - spend, gst };
 }
@@ -759,8 +732,8 @@ export function netWorthProjection(items, txns, { months = 12, lookbackMonths = 
 
   const from = new Date(now.getFullYear(), now.getMonth() - lookbackMonths, 1).getTime();
   const recent = (txns || []).filter((t) => txnTime(t) >= from);
-  const income = recent.filter((t) => t.type === 'income').reduce((a, t) => addMoney(a, t.amount), 0);
-  const spend = recent.filter((t) => t.type === 'expense').reduce((a, t) => addMoney(a, t.amount), 0);
+  const income = recent.filter((t) => t.type === 'income').reduce((a, t) => addMoney(a, net(t)), 0);
+  const spend = recent.filter((t) => t.type === 'expense').reduce((a, t) => addMoney(a, net(t)), 0);
   // Count only months that actually have data, so a new user isn't averaged
   // against empty months and told they save nothing.
   const monthsSeen = Math.max(1, Math.min(lookbackMonths, monthsSpanned(recent, now)));
@@ -889,8 +862,8 @@ export function envelopeRows(txns, categories, envelopes, periodKey = periodKeyO
     const date = txnTime(t);
     if (!date || date >= end) continue;
     const row = balance(t.cat);
-    if (date < start) row.carried = addMoney(row.carried, -t.amount);
-    else row.spent = addMoney(row.spent, t.amount);
+    if (date < start) row.carried = addMoney(row.carried, -net(t));
+    else row.spent = addMoney(row.spent, net(t));
   }
   const active = (categories || []).filter(c => {
     const row = balances.get(c.id);
@@ -917,7 +890,7 @@ export function envelopeRows(txns, categories, envelopes, periodKey = periodKeyO
 // Rollover already belongs to the envelope. Only new income funds monthly assignments.
 export function toBeAssigned(txns, categories, envelopes, periodKey = periodKeyOf()) {
   const w = monthWindowOf(periodKey);
-  const income = inWindow(txns, w).filter((t) => t.type === 'income').reduce((a, t) => addMoney(a, t.amount), 0);
+  const income = inWindow(txns, w).filter((t) => t.type === 'income').reduce((a, t) => addMoney(a, net(t)), 0);
   const assigned = (envelopes || [])
     .filter((e) => e.period_key === periodKey)
     .reduce((a, e) => addMoney(a, (e.assigned || 0)), 0);

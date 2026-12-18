@@ -107,7 +107,7 @@ export default function CsvImportScreen() {
           try {
             if (defer) {
               await enqueueReview(selected);
-              set({screen:'settings'});
+              set({screen:'inbox'});
               showToast('Saved to Review inbox');
               return;
             }

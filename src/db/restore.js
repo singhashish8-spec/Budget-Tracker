@@ -1,3 +1,4 @@
+import { prefix, reconcileRows } from '../domain/reconciliation.js';
 import { validDay } from '../domain/planning.js';
 import { atomic } from './atomic.js';
 import { transactionPaise, exactRupees } from '../domain/money.ts';
@@ -17,6 +18,12 @@ export function validateBackup(data) {
       throw new Error('Invalid backup collection: ' + key);
     }
   }
+  const links=(data.settings??[]).filter(kv=>String(kv.key).startsWith(prefix)).map(kv=>{
+    const link=JSON.parse(kv.value);
+    if(!link||typeof link.other!=='string'||typeof link.original!=='string'||kv.key!==prefix+link.other) throw Error('Invalid reconciliation');
+    return link;
+  });
+  if(links.length && reconcileRows(data.transactions,links).issues.length) throw Error('Invalid reconciliation');
   for (const b of data.budgets ?? []) exactRupees(b.monthly_limit ?? b.limit);
   for (const g of data.goals ?? []) {
     exactRupees(g.target_amount);

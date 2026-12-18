@@ -65,7 +65,7 @@ export function nextBill(at,cycle){
 export function project(txns,events,texts={},labels=[],choices=[],rules=[]){
   const learned=new Map(rules.filter(r=>categories.includes(r.category)).map(r=>[r.key,r.category]));
   const map=new Map(labels.map(l=>[l.key.slice(10),l]));
-  const payments=txns.map(t=>{
+  const payments=txns.filter(t=>!['Duplicate','Own transfer'].includes(t.adjustment)).map(t=>{
     const raw=(texts[t.id]||[]).join(' '),label=map.get(t.id)||{};
     const data=receipt(t.merchant+' '+raw,paymentTime(t),t.source);
     const meta=details(raw);
