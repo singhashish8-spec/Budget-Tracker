@@ -37,7 +37,10 @@ jobs:
         run: |
           echo 1.8.1 > web-version.txt
           npm run build
-          bash scripts/air-check.sh "$HOME/.android/debug.keystore" android/app/src/androidTest/assets
+          (cd android && bash gradlew -q :app:signingReport) > "$RUNNER_TEMP/report"
+          debug_store=$(awk '/^Variant: debug$/{d=1} d&&/^Store: /{sub(/^Store: /,"");print;exit}' "$RUNNER_TEMP/report")
+          test -f "$debug_store"
+          bash scripts/air-check.sh "$debug_store" android/app/src/androidTest/assets
           cd android && bash gradlew :app:assembleDebugAndroidTest
       - name: Build baseline with the same debug key
         run: |

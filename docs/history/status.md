@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
-[Session 45](sessions/2026-12-18-session-45.md) · RC3 priority work on isolated branch. Local verification passed, Android checks pending.
+[Session 45](sessions/2026-12-18-session-45.md) · RC3 priority work on isolated branch. Local verification passed. Android debug fixture path corrected after run 50214966960.
 
 [Session 44](sessions/2026-12-18-session-44.md) · RC2 gap review. Secure air updates and device validation remain open.
 
