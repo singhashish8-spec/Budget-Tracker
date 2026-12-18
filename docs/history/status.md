@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 18 December 2026
-[Session 48](sessions/2026-12-18-session-48.md) · RC4 candidate assembled. Two local passes and browser receipt replay passed. Android upgrade and signed launches passed. Retrying private draft.
+[Session 48](sessions/2026-12-18-session-48.md) · RC4 (11) web 1.9.0 private APK verified. Two candidate passes and signed launch checks passed. Real alerts and physical-device checks pending.
 [Session 47](sessions/2026-12-18-session-47.md) · Zepto + BHIM + bank SMS pilot and automated personal subscription tracking. Planning only.
 
 [Session 46](sessions/2026-12-18-session-46.md) · UPI enrichment and single-bill shopping proposal only. No deployment.
