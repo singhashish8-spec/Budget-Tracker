@@ -58,3 +58,5 @@ These are the agreed targets, including extensions to existing functionality. Pr
 Candidate coverage for 26–28, 30–35 and 37–40 includes retail receipt parsing, merchant totals, repeat line amounts, return and refund distinctions and an inline CSV review. CSV split allocations remain separate. Open items include more stores, COD validation, consolidated order identities across CSV and receipts, quantity-normalised comparisons and actual device checks. No new native sources.
 
 Session 63 follow-up · Matching store, order reference and total can preselect a unique receipt-linked debit in inline CSV review. Split or contradictory allocations require review. Confirmed in both browser runs on a46261b. API 35 upgrade passed. Physical validation pending.
+
+Session 64 · 29, 34–36. Added Instamart, BigBasket, Myntra and Meesho imports. Review COD or credits without exact references. Test real receipts and mixed payments on phone after release.

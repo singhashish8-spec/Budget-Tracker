@@ -62,3 +62,4 @@ history in one screen.
 | How is Aurora applied? | Session 59 · Default Aurora and Indigo when unset. Respect existing selections. Home shows recorded spending. Use Explore for tools. Keep the original signed release channel. |
 | What sequence governs after Aurora? | Session 62 · Owner approved the numbered roadmap. Execute by phase, keep unfinished device checks explicit and publish only on instruction. |
 | How does Shopping calculate spending? | Session 63 · Count recorded payments and credits once. Keep CSV allocations separate. Only use balanced linked receipts for repeat line amounts. |
+| When may COD or refund evidence match automatically? | Session 64 · Require a unique compatible reference and amount. Keep pending notices separate. Otherwise review the recorded movement. |

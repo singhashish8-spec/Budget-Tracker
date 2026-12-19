@@ -130,3 +130,31 @@ test('price ranges count distinct balanced bills and exclude unposted orders',()
   assert.deepEqual(shoppingStats([row,second,bill,{...row,id:'3',paise:10}]).repeats,
     [{label:'Milk',count:2,min:7500,max:12500}]);
 });
+
+test('COD stays manual across delivery updates unless a UPI reference agrees',()=>{
+  const cod={...receipt('Myntra order MN1234 COD ₹125',at,'Receipt'),key:'m'};
+  const payments=[pay(1,'Myntra')];
+  const events=[cod,{...cod,cod:false,status:'Delivered',key:'d',at:at+1}];
+  assert.equal(project(payments,events).review[0].candidates.length,1);
+  assert.equal(project(payments,events,{},[],[{key:'bill.choice.m',id:'1'}]).orders[0].linked,true);
+  assert.equal(project(payments,[{...cod,ref:'123456789012'}],{},[{key:'upi.label.1',ref:'123456789012'}]).orders[0].linked,true);
+});
+test('partial credits stay separate and never use the grand total as a refund',()=>{
+  const base='Big Basket order BB1234\nGrand total ₹125\n';
+  const refund=body=>receipt(base+body,at,'Receipt');
+  assert.equal(refund('Refund processed').paise,0);
+  assert.equal(refund('Refund initiated ₹25').pending,true);
+  const events=['111111111111','222222222222'].map(ref=>({...refund('Refund amount ₹25'),ref,key:ref}));
+  const payments=events.map((_,i)=>({...pay(i+2,'BigBasket',25),type:'income'}));
+  const labels=events.map((e,i)=>({key:'upi.label.'+(i+2),ref:e.ref}));
+  const result=project([pay(1,'BigBasket'),...payments],events,{},labels);
+  assert.equal(result.orders.filter(o=>o.linked).length,2);
+  assert.equal(shoppingStats(result.orders).stores[0].credited,5000);
+  assert.equal(project(payments,[events[0]]).orders.some(o=>o.linked),false);
+});
+test('retail recognition keeps restaurant payments separate',()=>{
+  for(const name of ['Instamart','Meesho','BigBasket','Myntra']){
+    assert.equal(project([pay(1,name)],[]).orders[0].name,name);
+  }
+  assert.equal(project([pay(1,'Swiggy')],[]).orders.length,0);
+});

@@ -4,7 +4,7 @@ import {useApp} from '../state/useApp';
 import {colors} from '../theme/tokens';
 import {fmtInr} from '../utils/currency';
 import PlanningTools from './PlanningTools';
-import {receipt,isShopping} from '../domain/commerce.js';
+import {receipt,isShopping,stores as supportedStores} from '../domain/commerce.js';
 import {forecast,breakdown,categories,shoppingStats} from '../domain/billing.js';
 import {storeEvent,summary,chooseLink,classify,assignZepto} from '../services/commerce.js';
 import {clearBillEvents} from '../db/repo';
@@ -23,7 +23,8 @@ function Line({row,run}){
     <b>{row.name} · {row.paise?money(row.paise):'No amount'}</b>
     <small>{date(row.at)} · {row.status==='Refund'?(row.id?'Credit recorded':row.pending?'Refund notice · check credit':'Refund · credit unverified'):row.status} · {row.source}</small>
     <span>{row.id?(row.linked?'Linked payment':'Ledger payment'):'Evidence only · excluded from spend'}</span>
-        {row.match&&<small>Matched by · {row.match}</small>}
+        {row.cod&&<small>Pay on delivery · {row.linked?'Payment linked':'Confirm an existing payment after delivery. Use order history for split payments.'}</small>}
+    {row.match&&<small>Matched by · {row.match}</small>}
     {row.eventKey&&run&&<button style={button} onClick={()=>run(()=>chooseLink(row.eventKey,''))}>Unlink receipt</button>}
     {row.identity&&<small>Merchant identified by · {row.identity}</small>}
     {row.manual&&run&&<button style={button} onClick={()=>run(()=>assignZepto(row.id,false))}>Undo Zepto label</button>}
@@ -160,7 +161,7 @@ export default function Commerce(){
         <input style={input} type="search" placeholder="Search service, item, order or payment" value={query} onChange={e=>search(e.target.value)}/>
         {data&&(shopping?<section style={card}>
           <b>Orders and payments</b>
-          {!data.orders.length&&<p>Connect Zepto or import a receipt from Zepto, Blinkit, Flipkart or Amazon India.</p>}
+          {!data.orders.length&&<p>Connect Zepto or import a receipt from {supportedStores.join(', ')}.</p>}
           <Lines run={run} rows={data.orders.filter(matches).sort((a,b)=>b.at-a.at)}/>
         </section>:<>
           {!plans.length&&<p>Allow Google Play billing alerts or import a subscription receipt. Transactions from supported services appear here automatically.</p>}

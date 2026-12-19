@@ -5,13 +5,18 @@ const brands=['Netflix','JioHotstar','Amazon Prime','DramaBox','FlickReels','Ree
 const days=86400000;
 const num=s=>Math.round(Number(s?.replaceAll(',',''))*100)||0;
 const clean=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
-export const isShopping=name=>['Zepto','Blinkit','Flipkart','Amazon'].includes(name);
+export const stores=['Amazon','Flipkart','Zepto','Blinkit','Instamart','BigBasket','Myntra','Meesho'];
+export const isShopping=name=>stores.includes(name);
 export function service(text){
   const s=clean(text);
   if(s.includes('hotstar'))return 'JioHotstar';
   if(/\b(?:zepto|kiranakart)\b/i.test(text))return 'Zepto';
   if(/\bblinkit\b/i.test(text))return 'Blinkit';
   if(/\bflipkart\b/i.test(text))return 'Flipkart';
+  if(/\binstamart\b/i.test(text))return 'Instamart';
+  if(/\bbig\s*basket\b/i.test(text))return 'BigBasket';
+  if(/\bmyntra\b/i.test(text))return 'Myntra';
+  if(/\bmeesho\b/i.test(text))return 'Meesho';
   if(!/amazon\s*(?:pay|prime)|prime video|audible|kindle/i.test(text)&&
     (/\bamazon(?:\.in|\s+(?:india|shopping|seller services|order|invoice|marketplace))\b/i.test(text)||/^amazon$/i.test(text.trim())))return 'Amazon';
   return brands.find(b=>s.includes(clean(b)))||'';
@@ -44,11 +49,17 @@ export function receipt(text,at,source){
     /failed|declined/i.test(s)?'Failed':/paused/i.test(s)?'Paused':/expired/i.test(s)?'Expired':
     /\btrial\b/i.test(s)?'Trial':/will be|scheduled|pre.debit|mandate (?:created|registered|approved)/i.test(s)?'Notice':
     /delivered/i.test(s)?'Delivered':/renewed|paid|debited|charged|successful/i.test(s)?'Payment':'Observed';
+  const cod=isShopping(name)&&status!=='Refund'&&/\b(?:cod|(?:cash|pay) on delivery)\b/i.test(s);
   const pending=status==='Refund'&&isShopping(name)&&/\b(?:requested|approved|initiated|pending|expected|processing|will|within|declined|failed)\b/i.test(s);
   let money=s.match(/(?:grand total|total paid|amount paid|amount payable|bill total|^total)\s*:?\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/im)||
     s.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i);
+  if(isShopping(name)&&status==='Refund'){
+    // A refund statement may also include the much larger original bill.
+    money=s.match(/\brefund(?:ed)?(?:\s+(?:amount|of|for|initiated|approved|requested|credited|processed|is|was))*[ :.-]*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i)||
+      s.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)\s+(?:has been |was )?refunded\b/i);
+  }
   const products=[];
-  if(isShopping(name))for(const line of s.split(/\r?\n/)){
+  if(isShopping(name)&&status!=='Refund')for(const line of s.split(/\r?\n/)){
     const m=line.trim().match(/^([a-z][\w &.,()%-]{1,65}?)\s+[-]?\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)$/i);
     if(!m||/total|amount|order|paid|invoice|balance|payment|address|mobile/i.test(m[1]))continue;
     const category=group(m[1]);
@@ -58,7 +69,7 @@ export function receipt(text,at,source){
   if(products.length&&(!money||!/total|payable|amount paid/i.test(money[0])))money=null;
   if(!name&&!/subscription|membership|autopay|mandate|renewal|GPA\./i.test(s))return null;
   const due=s.match(/(?:renews? on|next (?:payment|billing|renewal)(?: date)?)\s*:?\s*(\d{4}-\d\d-\d\d|\d{1,2} [a-z]{3,9} \d{4})/i)?.[1];
-  return {...(pending?{pending:true}:{}),name:name||'Unidentified billing',at,order,cycle,status,source,products,paise:num(money?.[1]),
+  return {...(cod?{cod:true}:{}),...(pending?{pending:true}:{}),name:name||'Unidentified billing',at,order,cycle,status,source,products,paise:num(money?.[1]),
     due:due?Date.parse(due+' 12:00')||0:0,...details(s)};
 }
 export function nextBill(at,cycle){
@@ -96,13 +107,13 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
   const bills=new Map();
   for(const e of [...events].sort((a,b)=>a.at-b.at)){
     if(!e.name||!Number.isFinite(e.at)||!Array.isArray(e.products))continue;
-    const key=e.name+'|'+(e.order||e.ref||e.key)+(e.status==='Refund'?'|refund':'');
+    const key=e.name+'|'+(e.order||e.ref||e.key)+(e.status==='Refund'?'|refund|'+(e.ref||e.key||''):'');
     const old=bills.get(key);
     if(old&&((e.ref&&old.ref&&e.ref!==old.ref)||(e.paise&&old.paise&&e.paise!==old.paise))){
       bills.set(key+'|'+e.key,{...e});
       continue;
     }
-    bills.set(key,{...e,key:old?.key||e.key,ref:e.ref||old?.ref,paise:e.paise||old?.paise,cycle:e.cycle||old?.cycle,
+    bills.set(key,{...e,cod:e.cod||old?.cod,key:old?.key||e.key,ref:e.ref||old?.ref,paise:e.paise||old?.paise,cycle:e.cycle||old?.cycle,
       at:old?.at||e.at,products:e.products.length?e.products:old?.products||[]});
   }
   for(const e of bills.values()){
@@ -134,7 +145,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const pair=links.get(p.id),e=pair?.event;
     if(e)linked.add(e);
     const name=e?.name||p.name;
-    const row={...p,name,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
+    const row={...p,name,cod:e?.cod,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
       ref:p.ref||e?.ref||'',
       status:p.paise<0?'Refund':e?.status||p.status,linked:!!e};
     if(isShopping(name))orders.push(row);

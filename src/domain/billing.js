@@ -50,7 +50,7 @@ export function pairBills(bills,payments,choices){
     const exact=pool.filter(p=>e.ref&&p.ref===e.ref);
     const candidates=exact.length?exact:pool.filter(p=>Math.abs(p.at-e.at)<=3*86400000);
     const requested=decisions.get(key);
-    const auto=candidates.filter(p=>p.name===e.name&&p.name!=='Unidentified billing'&&
+    const auto=e.cod||e.status==='Refund'?[]:candidates.filter(p=>p.name===e.name&&p.name!=='Unidentified billing'&&
       (e.source==='Receipt'&&e.order?new Date(p.at).toDateString()===new Date(e.at).toDateString():Math.abs(p.at-e.at)<900000));
     const hits=requested!=null?candidates.filter(p=>p.id===requested):exact.length?exact:auto;
     const mode=requested!=null?'Your selection':exact.length?'Same UPI reference':'Merchant, amount and time';

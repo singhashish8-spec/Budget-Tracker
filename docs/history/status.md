@@ -3,6 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 19 December 2026
+[Session 64](sessions/2026-12-19-session-64.md) · COD matching, partial refund evidence and four more stores in 1.11.0 development.
 [Session 63](sessions/2026-12-19-session-63.md) · Phase 3 store receipts, credit attribution and inline CSV review and receipt cross-checks. a46261b passed 156 tests, both browser runs and API 35 upgrade. 1.11.0 candidate only. Live 1.10.0.
 [Session 62](sessions/2026-12-18-session-62.md) · Phase 1 financial integrity work.
 [Session 61](sessions/2026-12-18-session-61.md) · Pending work inventory. Next recommended test is one Zepto + BHIM + bank SMS payment.

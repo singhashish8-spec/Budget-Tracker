@@ -1,8 +1,8 @@
-import { service } from './commerce.js';
+import { service, stores } from './commerce.js';
 import { transactionPaise } from './money.ts';
 import { parseCsv, detectDelimiter } from '../services/csvImport.js';
 
-export const merchants = ['Amazon','Flipkart','Zepto','Blinkit'];
+export const merchants = stores;
 export const iso = d => [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 export function validDay(day) {
   return /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) && new Date(day).toISOString().slice(0,10) === day;
