@@ -3,8 +3,9 @@ import {registerPlugin} from '@capacitor/core';
 import {useApp} from '../state/useApp';
 import {colors} from '../theme/tokens';
 import {fmtInr} from '../utils/currency';
-import {receipt} from '../domain/commerce.js';
-import {forecast,breakdown,categories} from '../domain/billing.js';
+import PlanningTools from './PlanningTools';
+import {receipt,isShopping} from '../domain/commerce.js';
+import {forecast,breakdown,categories,shoppingStats} from '../domain/billing.js';
 import {storeEvent,summary,chooseLink,classify,assignZepto} from '../services/commerce.js';
 import {clearBillEvents} from '../db/repo';
 import {paired} from '../services/shell.js';
@@ -20,7 +21,7 @@ const date=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short
 function Line({row,run}){
   return <div style={{...grid,gap:6,paddingBlock:10,borderTop:'1px solid '+colors.divider}}>
     <b>{row.name} · {row.paise?money(row.paise):'No amount'}</b>
-    <small>{date(row.at)} · {row.status} · {row.source}</small>
+    <small>{date(row.at)} · {row.status==='Refund'?(row.id?'Credit recorded':row.pending?'Refund notice · check credit':'Refund · credit unverified'):row.status} · {row.source}</small>
     <span>{row.id?(row.linked?'Linked payment':'Ledger payment'):'Evidence only · excluded from spend'}</span>
         {row.match&&<small>Matched by · {row.match}</small>}
     {row.eventKey&&run&&<button style={button} onClick={()=>run(()=>chooseLink(row.eventKey,''))}>Unlink receipt</button>}
@@ -64,8 +65,10 @@ export default function Commerce(){
   const plans=data?.plans||[];
   const upcoming=plans.filter(p=>p.next>Date.now()).sort((a,b)=>a.next-b.next);
   const calendar=forecast(plans);
+  const [historyOpen,openHistory]=useState(false);
+  const {stores,repeats}=shoppingStats(data?.orders||[]);
   const split=breakdown(data?.orders||[]);
-  const review=(data?.review||[]).filter(x=>(x.event.name==='Zepto')===shopping);
+  const review=(data?.review||[]).filter(x=>(isShopping(x.event.name))===shopping);
   const matches=r=>[r.name,r.order,r.merchant,r.bank,r.ref,r.app,...(r.products||[]).map(p=>p.label)].join(' ').toLowerCase().includes(query.trim().toLowerCase());
   const preview=text.trim()?receipt((name?name+' ':'')+text,new Date(day+'T12:00').getTime(),'Receipt'):null;
   if(preview&&name.trim()&&preview.name==='Unidentified billing')preview.name=name.trim();
@@ -101,10 +104,22 @@ export default function Commerce(){
           </section>)}
         </details>}
         {data&&<section style={card}>
-          <small>{shopping?'ZEPTO · CONFIRMED SPEND':'SUBSCRIPTIONS · RECORDED SPEND'}</small>
+          <small>{shopping?'SHOPPING · NET RECORDED SPEND':'SUBSCRIPTIONS · RECORDED SPEND'}</small>
           <strong style={{fontSize:30}}>{money(shopping?data.orders.reduce((n,r)=>n+(r.id?r.paise:0),0):plans.reduce((n,p)=>n+p.total,0))}</strong>
           {shopping?<>
             <span>Orders and invoices never add a second expense.</span>
+            {stores.map(store=><div key={store.name}>
+              <b>{store.name} · {money(store.paid-store.credited)}</b><br/>
+              <small>{store.count} payments · Paid {money(store.paid)} · Credits {money(store.credited)}</small>
+            </div>)}
+            {!!repeats.length&&<details><summary>Repeat purchases</summary>
+              <small>Line amounts before discounts and refunds. Pack sizes and quantities can vary.</small>
+              {repeats.map(item=><p key={item.label}>{item.label} · {item.count} bills · {money(item.min)} to {money(item.max)}</p>)}
+            </details>}
+            <details onToggle={e=>openHistory(e.currentTarget.open)}><summary>Order history, split payments and refunds</summary>
+              <p>Review CSV orders against existing payments. These allocations are tracked separately and do not change the total above.</p>
+              {historyOpen&&<PlanningTools section="orders"/>}
+            </details>
             {!!split.length&&<details><summary>Spending by product category</summary>
               <small>Only fully itemised, linked purchases. Refunds are shown separately.</small>
               {split.map(([key,value])=><p key={key}>{key} · {money(value)}</p>)}
@@ -138,14 +153,14 @@ export default function Commerce(){
             </select>
             {preview?<><Line row={preview}/><b>{preview.cycle}</b></>:text&&<small>Include a service name and billing details. Remove sensitive codes.</small>}
             <button style={button} disabled={busy||!preview||!day} onClick={()=>run(async()=>{
-              await storeEvent(preview);write('');identify('');period('');say('Details saved in '+(preview.name==='Zepto'?'Purchases':'Subscriptions')+'.');
+              await storeEvent(preview);write('');identify('');period('');say('Details saved in '+(isShopping(preview.name)?'Purchases':'Subscriptions')+'.');
             })}>Save receipt details</button>
           </div>
         </details>
         <input style={input} type="search" placeholder="Search service, item, order or payment" value={query} onChange={e=>search(e.target.value)}/>
         {data&&(shopping?<section style={card}>
           <b>Orders and payments</b>
-          {!data.orders.length&&<p>Allow Zepto in Connected apps or import a Zepto receipt.</p>}
+          {!data.orders.length&&<p>Connect Zepto or import a receipt from Zepto, Blinkit, Flipkart or Amazon India.</p>}
           <Lines run={run} rows={data.orders.filter(matches).sort((a,b)=>b.at-a.at)}/>
         </section>:<>
           {!plans.length&&<p>Allow Google Play billing alerts or import a subscription receipt. Transactions from supported services appear here automatically.</p>}

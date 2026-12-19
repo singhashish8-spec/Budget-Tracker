@@ -37,3 +37,8 @@ test('deleting linked closure evidence stops future months reporting closed',()=
   const p={...feb,paise:10005,txn:'payment',closed:true};
   assert.equal(instalment(loan,'2028-03',[p],[]).outstanding,null);
 });
+
+test('Amazon Pay and Prime are excluded from retail suggestions',()=>{
+  const rows=['Amazon India','Amazon Pay','Amazon Prime','AmazonPay'].map(merchant=>({merchant}));
+  assert.deepEqual(merchantSuggestions(['Amazon'],rows),[rows[0]]);
+});

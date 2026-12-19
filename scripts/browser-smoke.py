@@ -138,6 +138,10 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
         page.locator('.tool-entry').get_by_text(name,exact=True).first.click()
         page.get_by_text(result,exact=False).filter(visible=True).first.wait_for()
         if name=='Purchases':
+            history = page.get_by_text('Order history, split payments and refunds', exact=True)
+            history.click()
+            page.get_by_text('Choose stores for local review.', exact=False).wait_for()
+            history.click()
             page.get_by_text('Matched by · Same UPI reference').wait_for()
             page.get_by_text('1 receipt line').last.click()
             page.get_by_label('Category for Milk').select_option('Groceries')

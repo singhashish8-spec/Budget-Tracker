@@ -187,7 +187,8 @@ function Orders({state,shop,run}){
   const [amount,edit]=useState('');
   const save=(next)=>repo.setSetting('local.shop',JSON.stringify(next));
   const linked=orders.filter(o=>enabled.includes(o.merchant));
-  const payments=state.txns.map(t=>({id:t.id,kind:t.type==='expense'?'debit':'credit',amount:transactionPaise(t.amount)}));
+  const eligible=state.txns.filter(t=>!['Duplicate','Own transfer'].includes(t.adjustment));
+  const payments=eligible.map(t=>({id:t.id,kind:t.type==='expense'?'debit':'credit',amount:transactionPaise(t.amount)}));
   const links=linked.flatMap(o=>o.links||[]);
   const valid=links.filter(l=>payments.some(p=>p.id===l.payment && (p.kind==='credit')===!!l.refund &&
     p.amount>=links.filter(x=>x.payment===p.id).reduce((n,x)=>n+x.amount,0)));
@@ -196,8 +197,8 @@ function Orders({state,shop,run}){
     claims:linked.filter(o=>o.requested).map(o=>({id:o.id,order:o.id,amount:o.requested,state:'requested'}))
   });
   const target=linked.find(o=>o.id===selected);
-  const candidates=merchantSuggestions(enabled,state.txns);
-  const txn=state.txns.find(t=>t.id===payment);
+  const candidates=merchantSuggestions(enabled,eligible);
+  const txn=eligible.find(t=>t.id===payment);
   const broken=links.length!==valid.length;
   return <>
     <small>Choose stores for local review. Suggestions refresh when recorded payments change. No sign-in or direct order access. Unchecking a store removes its imported orders and links. Your transactions stay intact. Orders are excluded from backups.</small>
@@ -240,7 +241,7 @@ function Orders({state,shop,run}){
           Unlink {l.refund?'credit':'purchase'} {money(l.amount)} · {state.txns.find(t=>t.id===l.payment)?.merchant||'missing'}
         </Button>)}
         <Select label="Recorded payment or refund" value={payment} change={v=>{choose(v);edit(String(state.txns.find(t=>t.id===v)?.amount??''));}}
-          options={state.txns.map(t=>[t.id,t.type+' · '+describe(t)[1]])}/>
+          options={eligible.map(t=>[t.id,t.type+' · '+describe(t)[1]])}/>
         <Input label="Allocate to this order (₹)" value={amount} change={edit}/>
         <Button disabled={!txn||broken} onClick={()=>run(async()=>{
           const paise=transactionPaise(amount);

@@ -2,7 +2,8 @@
 
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
-## Current work · 18 December 2026
+## Current work · 19 December 2026
+[Session 63](sessions/2026-12-19-session-63.md) · Phase 3 store receipts, credit attribution and inline CSV review. 1.11.0 candidate only. Live 1.10.0.
 [Session 62](sessions/2026-12-18-session-62.md) · Phase 1 financial integrity work.
 [Session 61](sessions/2026-12-18-session-61.md) · Pending work inventory. Next recommended test is one Zepto + BHIM + bank SMS payment.
 [Session 60](sessions/2026-12-18-session-60.md) · Aurora 1.10.0 published and verified on RC4 signed feed. Phone activation pending.

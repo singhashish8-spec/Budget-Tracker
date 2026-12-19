@@ -101,3 +101,32 @@ test('processor-only Activity debit appears in Shopping from BHIM payee or expli
   assert.equal(ledger[0].merchant,'Payment processor');
   assert.equal(ledger.length,1);
 });
+
+import {shoppingStats} from './billing.js';
+test('retail receipts route to Shopping with fees and discounts, excluding payment and streaming brands',()=>{
+  for(const merchant of ['Amazon.in','Flipkart','Blinkit','Zepto']){
+    const e=receipt(merchant+' order AB1234\nMilk ₹120\nHandling fee ₹10\nDiscount -₹5\nGrand total ₹125',at,'Receipt');
+    const r=project([pay(1,merchant)],[e]);
+    assert.equal(r.orders.length,1);
+    assert.equal(r.plans.length,0);
+    assert.equal(r.orders[0].linked,true);
+    assert.deepEqual(r.orders[0].products.map(p=>p.paise),[12000,1000,-500]);
+  }
+  assert.equal(project([pay(1,'Amazon Pay'),pay(2,'Amazon Prime'),pay(3,'MyZeptoFriend')],[]).orders.length,0);
+});
+test('credit follows reconciled processor debit and a pending refund cannot claim a credit',()=>{
+  const e=receipt('Blinkit order AB1234 Grand total ₹125 UPI Ref 123456789012',at,'Receipt');
+  const pending=receipt('Blinkit order AB1234 Refund initiated ₹25',at,'Receipt');
+  const credit={...pay(2,'Processor',25),type:'income',linkedTo:'1',adjustment:'Refund'};
+  const r=project([pay(1,'Processor'),credit],[e,pending],{},[{key:'upi.label.1',ref:e.ref}]);
+  assert.ok(e.ref);
+  assert.equal(r.orders.find(o=>o.id==='2').linked,false);
+  assert.equal(r.orders.find(o=>o.pending).id,undefined);
+  assert.deepEqual(shoppingStats(r.orders).stores,[{name:'Blinkit',count:1,paid:12500,credited:2500}]);
+});
+test('price ranges count distinct balanced bills and exclude unposted orders',()=>{
+  const row={...bill,id:'1',linked:true};
+  const second={...row,id:'2',products:[{label:'Milk',category:'Dairy',paise:12500}]};
+  assert.deepEqual(shoppingStats([row,second,bill,{...row,id:'3',paise:10}]).repeats,
+    [{label:'Milk',count:2,min:7500,max:12500}]);
+});

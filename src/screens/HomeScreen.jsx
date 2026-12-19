@@ -1,3 +1,4 @@
+import {isShopping} from '../domain/commerce.js';
 import { summary } from '../services/commerce';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -485,7 +486,7 @@ function ReceiptReview() {
     let active = true;
     summary(state.txns).then(({review=[]})=>{
       if (!active) return;
-      const shopping = review.filter(item=>item.event.name==='Zepto').length;
+      const shopping = review.filter(item=>isShopping(item.event.name)).length;
       setCounts([shopping, review.length-shopping]);
     }).catch(()=>{ if(active) setCounts([]); });
     return ()=>{active=false;};

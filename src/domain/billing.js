@@ -43,7 +43,7 @@ export function pairBills(bills,payments,choices){
     byAmount.get(p.paise).push(p);
   }
   for(const e of bills){
-    if(['Notice','Cancelled','Failed','Paused','Expired','Trial'].includes(e.status)||!e.paise)continue;
+    if(e.pending||['Returned','Notice','Cancelled','Failed','Paused','Expired','Trial'].includes(e.status)||!e.paise)continue;
     const key=e.key;
     const pool=(byAmount.get(e.status==='Refund'?-e.paise:e.paise)||[]).filter(p=>
       (!e.ref||!p.ref||e.ref===p.ref)&&(!p.name||p.name==='Unidentified billing'||p.name===e.name));
@@ -70,4 +70,29 @@ export function pairBills(bills,payments,choices){
   return {links,review:review.filter(r=>!used.has(r.event)&&r.event.key).map(r=>({
     ...r,candidates:r.candidates.filter(p=>!links.has(p.id))
   }))};
+}
+
+export function shoppingStats(rows){
+  const stores=new Map(),items=new Map();
+  for(const row of rows){
+    if(!row.id)continue;
+    const store=stores.get(row.name)||{name:row.name,count:0,paid:0,credited:0};
+    stores.set(row.name,store);
+    if(row.paise<0){store.credited-=row.paise;continue;}
+    store.count++;
+    store.paid+=row.paise;
+    if(!row.linked||row.products.reduce((sum,p)=>sum+p.paise,0)!==row.paise)continue;
+    const seen=new Set();
+    for(const p of row.products){
+      if(!categories.includes(p.category)||p.paise<=0)continue;
+      const key=p.label.trim().toLowerCase();
+      const item=items.get(key)||{label:p.label,count:0,min:p.paise,max:p.paise};
+      if(!seen.has(key))item.count++;
+      seen.add(key);
+      item.min=Math.min(item.min,p.paise);
+      item.max=Math.max(item.max,p.paise);
+      items.set(key,item);
+    }
+  }
+  return {stores:[...stores.values()],repeats:[...items.values()].filter(i=>i.count>1).sort((a,b)=>b.count-a.count)};
 }

@@ -1,3 +1,4 @@
+import {isShopping} from '../domain/commerce.js';
 import {useEffect,useState} from 'react';
 import {useApp} from '../state/useApp';
 import {paymentTime,paymentEvidence} from '../domain/upi';
@@ -16,7 +17,7 @@ export default function PaymentDetails({txn}){
     summary(state.txns).then(data=>{
       if(!live)return;
       const order=data.orders.find(row=>row.id===txn.id);
-      const pending=data.review.some(r=>r.event.name==='Zepto'&&r.candidates.some(p=>p.id===txn.id));
+      const pending=data.review.some(r=>isShopping(r.event.name)&&r.candidates.some(p=>p.id===txn.id));
       setResult({order,pending,id:txn.id,available:data.available.some(t=>t.id===txn.id)});
     }).catch(()=>{if(live)setResult({error:true,id:txn.id});});
     return ()=>{live=false;};
@@ -48,7 +49,7 @@ export default function PaymentDetails({txn}){
     [txn.adjustment,txn.adjustment&&'Net '+fmtInr(txn.netPaise/100)]
   ];
   return <section aria-label="Payment details" style={{display:'grid',gap:7,padding:13,borderRadius:16,background:colors.cardSurface,fontSize:14,overflowWrap:'anywhere'}}>
-    <b>{bill?'Zepto · Payment details':'Payment details'}</b>
+    <b>{bill?bill.name+' · Payment details':'Payment details'}</b>
     {fields.filter(([,v])=>v).map(([k,v])=><div key={k} style={{display:'flex',justifyContent:'space-between',gap:10}}>
       <span style={{color:colors.textSecondary}}>{k}</span><span style={{textAlign:'right',maxWidth:'64%'}}>{v}</span>
     </div>)}
@@ -60,7 +61,7 @@ export default function PaymentDetails({txn}){
       }catch{showToast('Check Shopping before retrying.','error');}finally{block(false);}
     }}>{bill?.manual?'Undo Zepto label':'This was Zepto · Show in Shopping'}</button>}
     {loaded&&result.error&&<small>Could not load receipts. Reopen the payment to retry.</small>}
-    {loaded&&result.pending&&!bill?.linked&&<small>Possible Zepto match. Check Shopping → Review receipt links.</small>}
+    {loaded&&result.pending&&!bill?.linked&&<small>Possible receipt match. Check Shopping → Review receipt links.</small>}
     {bill&&(!bill.products.length?<small>No item list supplied. Import the invoice in Shopping to add a breakdown.</small>:
       <details><summary>{bill.products.length} bill line{bill.products.length===1?'':'s'}</summary>
         {bill.products.map((p,i)=><p key={i}>{p.label} · {fmtInr(p.paise/100)}<br/><small>{p.category}</small></p>)}

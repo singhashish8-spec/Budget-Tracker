@@ -1,3 +1,4 @@
+import { service } from './commerce.js';
 import { transactionPaise } from './money.ts';
 import { parseCsv, detectDelimiter } from '../services/csvImport.js';
 
@@ -50,6 +51,8 @@ export function orderRows(text, enabled) {
 }
 
 export function merchantSuggestions(enabled, txns) {
-  return txns.filter(t=>enabled.some(m=>merchants.includes(m) &&
-    new RegExp('\\b'+m+'(?:\\b|pay|india)','i').test(t.merchant)));
+  return txns.filter(t=>{
+    const name=service(t.merchant||'');
+    return merchants.includes(name)&&enabled.includes(name);
+  });
 }

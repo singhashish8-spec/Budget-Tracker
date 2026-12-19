@@ -1,14 +1,19 @@
 import {pairBills,categories} from './billing.js';
 import {upiRef,sourceBank,paymentTime} from './upi.js';
 
-const brands=['Zepto','Netflix','JioHotstar','Amazon Prime','DramaBox','FlickReels','ReelShort','ShortMax','GoodShort','Pocket FM','Kuku FM','YouTube Premium','Spotify','SonyLIV','ZEE5','Audible','Google One','Disney Plus','Prime Video'];
+const brands=['Netflix','JioHotstar','Amazon Prime','DramaBox','FlickReels','ReelShort','ShortMax','GoodShort','Pocket FM','Kuku FM','YouTube Premium','Spotify','SonyLIV','ZEE5','Audible','Google One','Disney Plus','Prime Video'];
 const days=86400000;
 const num=s=>Math.round(Number(s?.replaceAll(',',''))*100)||0;
 const clean=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+export const isShopping=name=>['Zepto','Blinkit','Flipkart','Amazon'].includes(name);
 export function service(text){
   const s=clean(text);
   if(s.includes('hotstar'))return 'JioHotstar';
-  if(s.includes('kiranakart'))return 'Zepto';
+  if(/\b(?:zepto|kiranakart)\b/i.test(text))return 'Zepto';
+  if(/\bblinkit\b/i.test(text))return 'Blinkit';
+  if(/\bflipkart\b/i.test(text))return 'Flipkart';
+  if(!/amazon\s*(?:pay|prime)|prime video|audible|kindle/i.test(text)&&
+    (/\bamazon(?:\.in|\s+(?:india|shopping|seller services|order|invoice|marketplace))\b/i.test(text)||/^amazon$/i.test(text.trim())))return 'Amazon';
   return brands.find(b=>s.includes(clean(b)))||'';
 }
 function group(label){
@@ -32,15 +37,18 @@ export function receipt(text,at,source){
   const name=service(s);
   const order=s.match(/\b(?:order|invoice)\s*(?:id|no\.?|number)?[\s:#-]+((?=[a-z0-9.-]*\d)[a-z0-9.-]{4,60})/i)?.[1]||s.match(/GPA\.[\d.-]+/i)?.[0]||'';
   const cycle=/\b(weekly|per week|every (?:week|7 days))\b/i.test(s)?'Weekly':/\b(monthly|per month|every month)\b/i.test(s)?'Monthly':/\b(yearly|annual(?:ly)?|per year|every year)\b/i.test(s)?'Yearly':'';
-  const status=/\b(?:coins?|tokens?|episode unlock|rentals?|top.up|gems?)\b/i.test(s)?'One-off':
+  const status=isShopping(name)&&/refund/i.test(s)?'Refund':
+    isShopping(name)&&/\breturned\b/i.test(s)?'Returned':
+    /\b(?:coins?|tokens?|episode unlock|rentals?|top.up|gems?)\b/i.test(s)?'One-off':
     /refund(ed)?/i.test(s)?'Refund':/cancelled|canceled|revoked/i.test(s)?'Cancelled':
     /failed|declined/i.test(s)?'Failed':/paused/i.test(s)?'Paused':/expired/i.test(s)?'Expired':
     /\btrial\b/i.test(s)?'Trial':/will be|scheduled|pre.debit|mandate (?:created|registered|approved)/i.test(s)?'Notice':
     /delivered/i.test(s)?'Delivered':/renewed|paid|debited|charged|successful/i.test(s)?'Payment':'Observed';
+  const pending=status==='Refund'&&isShopping(name)&&/\b(?:requested|approved|initiated|pending|expected|processing|will|within|declined|failed)\b/i.test(s);
   let money=s.match(/(?:grand total|total paid|amount paid|amount payable|bill total|^total)\s*:?\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)/im)||
     s.match(/(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i);
   const products=[];
-  if(name==='Zepto')for(const line of s.split(/\r?\n/)){
+  if(isShopping(name))for(const line of s.split(/\r?\n/)){
     const m=line.trim().match(/^([a-z][\w &.,()%-]{1,65}?)\s+[-]?\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)$/i);
     if(!m||/total|amount|order|paid|invoice|balance|payment|address|mobile/i.test(m[1]))continue;
     const category=group(m[1]);
@@ -50,7 +58,7 @@ export function receipt(text,at,source){
   if(products.length&&(!money||!/total|payable|amount paid/i.test(money[0])))money=null;
   if(!name&&!/subscription|membership|autopay|mandate|renewal|GPA\./i.test(s))return null;
   const due=s.match(/(?:renews? on|next (?:payment|billing|renewal)(?: date)?)\s*:?\s*(\d{4}-\d\d-\d\d|\d{1,2} [a-z]{3,9} \d{4})/i)?.[1];
-  return {name:name||'Unidentified billing',at,order,cycle,status,source,products,paise:num(money?.[1]),
+  return {...(pending?{pending:true}:{}),name:name||'Unidentified billing',at,order,cycle,status,source,products,paise:num(money?.[1]),
     due:due?Date.parse(due+' 12:00')||0:0,...details(s)};
 }
 export function nextBill(at,cycle){
@@ -79,7 +87,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const known=data?.name&&data.name!=='Unidentified billing';
     const manual=!known&&assigned.has(t.id);
     const detected=!known&&zeptoIdentity({...label,vpa:label.vpa||meta.vpa});
-    return {...meta,id:t.id,at:paymentTime(t),name:manual||detected?'Zepto':data?.name||'',merchant:t.merchant,
+    return {...meta,linkedTo:t.linkedTo,id:t.id,at:paymentTime(t),name:manual||detected?'Zepto':data?.name||'',merchant:t.merchant,
       manual,identity:manual?'Your selection':detected?'UPI merchant details':'',
       account:label.masked||meta.account,vpa:label.vpa||meta.vpa,bank:label.bank||meta.bank,ref:label.ref||meta.ref,app:label.app,cycle:data?.cycle||'',
       status:data?.status==='One-off'?'One-off':'Payment',source:t.source,
@@ -103,7 +111,19 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
       return rule&&categories.includes(p.category)?{...p,category:rule}:p;
     });
   }
-  const {links,review}=pairBills(bills.values(),payments,choices);
+  // Resolve debit receipts first so a reconciled credit follows its original store.
+  const eventsList=[...bills.values()];
+  const {links,review}=pairBills(eventsList.filter(e=>e.status!=='Refund'),payments,choices);
+  const owners=new Map(payments.filter(p=>p.paise>0).map(p=>[p.id,links.get(p.id)?.event.name||p.name]));
+  for(const p of payments){
+    if(p.paise<0&&p.linkedTo&&owners.has(p.linkedTo)){
+      p.name=owners.get(p.linkedTo);
+      p.identity='Linked ledger credit';
+    }
+  }
+  const refunds=pairBills(eventsList.filter(e=>e.status==='Refund'),payments,choices);
+  for(const [id,pair] of refunds.links)links.set(id,pair);
+  review.push(...refunds.review);
   const groups=new Map(),orders=[],unmatched=[],extras=[];
   const add=(name,row)=>{
     if(!groups.has(name))groups.set(name,[]);
@@ -117,13 +137,13 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const row={...p,name,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
       ref:p.ref||e?.ref||'',
       status:p.paise<0?'Refund':e?.status||p.status,linked:!!e};
-    if(name==='Zepto')orders.push(row);
+    if(isShopping(name))orders.push(row);
     else if(row.status==='One-off')extras.push(row);
     else if(name&&name!=='Unidentified billing')add(name,row);
     else if(name)unmatched.push(row);
   }
   for(const e of bills.values())if(!linked.has(e)){
-    if(e.name==='Zepto')orders.push(e);
+    if(isShopping(e.name))orders.push(e);
     else if(e.status==='One-off')extras.push(e);
     else if(e.name==='Unidentified billing')unmatched.push(e);
     else add(e.name,e);

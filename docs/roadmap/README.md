@@ -1,5 +1,6 @@
 # `docs/roadmap/`
 
+Current plan · [Numbered delivery register](phase-tracker.md) · use these IDs for new work.
 The "what's true now and where this is headed" layer — as opposed to
 `history/`, which is the append-only record of how it got there.
 
