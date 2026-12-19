@@ -141,7 +141,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
             history = page.get_by_text('Order history, split payments and refunds', exact=True)
             history.click()
             page.get_by_text('Choose stores for local review.', exact=False).wait_for()
-            page.get_by_role('checkbox',name='Zepto',exact=True).check()
+            page.get_by_role('checkbox',name='Zepto',exact=True).click()
             expect(page.get_by_role('checkbox',name='Zepto',exact=True)).to_be_checked()
             page.get_by_label('Order CSV').set_input_files({'name':'orders.csv','mimeType':'text/csv','buffer':b'merchant,reference,date,amount,status,refund\nZepto,ZX1234,2026-12-01,450.25,delivered,0'})
             page.get_by_text('Import new orders only').click()
