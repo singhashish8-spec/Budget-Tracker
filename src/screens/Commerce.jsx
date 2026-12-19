@@ -118,7 +118,7 @@ export default function Commerce(){
             </details>}
             <details onToggle={e=>openHistory(e.currentTarget.open)}><summary>Order history, split payments and refunds</summary>
               <p>Review CSV orders against existing payments. These allocations are tracked separately and do not change the total above.</p>
-              {historyOpen&&<PlanningTools section="orders"/>}
+              {historyOpen&&<PlanningTools section="orders" receipts={data.orders}/>}
             </details>
             {!!split.length&&<details><summary>Spending by product category</summary>
               <small>Only fully itemised, linked purchases. Refunds are shown separately.</small>

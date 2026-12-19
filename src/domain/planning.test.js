@@ -42,3 +42,16 @@ test('Amazon Pay and Prime are excluded from retail suggestions',()=>{
   const rows=['Amazon India','Amazon Pay','Amazon Prime','AmazonPay'].map(merchant=>({merchant}));
   assert.deepEqual(merchantSuggestions(['Amazon'],rows),[rows[0]]);
 });
+
+import {receiptHint} from './planning.js';
+test('receipt suggestions require store, reference, total and one unallocated linked debit',()=>{
+  const o={id:'Zepto/A123',merchant:'Zepto',ref:'A123',total:5000};
+  const r={name:'Zepto',order:'A123',paise:5000,linked:true,id:'p'};
+  assert.equal(receiptHint(o,[r],[]).id,'p');
+  assert.equal(receiptHint(o,[{...r,name:'Blinkit'}],[]),null);
+  for(const rows of [[r,r],[{...r,paise:4000}],[{...r,linked:false}]])
+    assert.equal(receiptHint(o,rows,[]).id,undefined);
+  const link={payment:'p',order:o.id,amount:5000};
+  assert.match(receiptHint(o,[r],[link]).message,/same payment/);
+  assert.match(receiptHint(o,[r],[{...link,order:'other'}]).message,/split/);
+});

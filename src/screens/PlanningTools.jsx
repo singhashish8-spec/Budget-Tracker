@@ -7,7 +7,7 @@ import { fmtInr } from '../utils/currency';
 import { newId } from '../utils/id';
 import { transactionPaise } from '../domain/money.ts';
 import { paydayPlan } from '../domain/payday.ts';
-import { instalment, iso, merchants, merchantSuggestions, orderRows, validDay } from '../domain/planning';
+import { instalment, iso, merchants, merchantSuggestions, receiptHint, orderRows, validDay } from '../domain/planning';
 import * as repo from '../db/repo';
 
 const field={padding:12,borderRadius:10,background:colors.bgApp,color:colors.ink,width:'100%',minWidth:0};
@@ -26,7 +26,7 @@ function Select({value,change,options,label}) {
   </select></label>;
 }
 const describe=t=>[t.id,iso(new Date(t.occurred_at||t.sms_date||t.created_at))+' · '+t.merchant+' · '+fmtInr(t.amount)+' · '+(t.account||t.source)+(t.upiInfo?.ref?' · '+t.upiInfo.ref:'')];
-export default function PlanningTools({section}) {
+export default function PlanningTools({section,receipts=[]}) {
   const {state,set,showToast,reloadData,go}=useApp();
   const [data,update]=useState(null);
   const [busy,block]=useState(false);
@@ -71,7 +71,7 @@ export default function PlanningTools({section}) {
     </>}
     {section==='emi' && <Emi {...props}/>}
     {section==='payday' && <Payday {...props}/>}
-    {section==='orders' && <Orders {...props}/>}
+    {section==='orders' && <Orders {...props} receipts={receipts}/>}
   </fieldset>;
 }
 function Candidate({row,txns,decide}){
@@ -179,7 +179,7 @@ function Payday({records,state,rows}){
   </>;
 }
 
-function Orders({state,shop,run}){
+function Orders({state,shop,run,receipts}){
   const {enabled,orders}=shop;
   const [preview,stage]=useState([]);
   const [selected,select]=useState('');
@@ -197,6 +197,7 @@ function Orders({state,shop,run}){
     claims:linked.filter(o=>o.requested).map(o=>({id:o.id,order:o.id,amount:o.requested,state:'requested'}))
   });
   const target=linked.find(o=>o.id===selected);
+  const hint=receiptHint(target,receipts,links);
   const candidates=merchantSuggestions(enabled,eligible);
   const txn=eligible.find(t=>t.id===payment);
   const broken=links.length!==valid.length;
@@ -236,6 +237,9 @@ function Orders({state,shop,run}){
         })}
       <Select label="Review an order" options={linked.map(o=>[o.id,o.id+' · '+o.date+' · '+money(o.total)])} value={selected} change={v=>{select(v);choose('');edit('');}}/>
       {target && <>
+        {hint&&<small>{hint.message}</small>}
+        {hint?.id&&!broken&&<Button onClick={()=>{choose(hint.id);edit(String(target.total/100));}}>Select receipt payment for review</Button>}
+        <small>For cash on delivery, select an existing cash expense. For a split, allocate each payment separately.</small>
         <span>{target.status} · Refund requested {money(target.requested)}</span>
         {(target.links||[]).map(l=><Button key={l.id} onClick={()=>run(()=>save({enabled,orders:orders.map(o=>o.id===selected?{...o,links:o.links.filter(x=>x.id!==l.id)}:o)}))}>
           Unlink {l.refund?'credit':'purchase'} {money(l.amount)} · {state.txns.find(t=>t.id===l.payment)?.merchant||'missing'}

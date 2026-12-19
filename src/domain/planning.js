@@ -56,3 +56,19 @@ export function merchantSuggestions(enabled, txns) {
     return merchants.includes(name)&&enabled.includes(name);
   });
 }
+
+// A receipt can suggest an existing debit. CSV allocations stay owner-controlled.
+export function receiptHint(order, receipts, allocations) {
+  if(!order)return null;
+  const matches=receipts.filter(r=>r.name===order.merchant && r.order===order.ref &&
+    r.status!=='Refund' && r.paise>0);
+  if(!matches.length)return null;
+  const row=matches[0];
+  if(matches.length!==1||row.paise!==order.total)return {message:'Review conflicting receipts or totals.'};
+  if(!row.linked||!row.id)return {message:'Receipt found. No confirmed payment link.'};
+  const debits=allocations.filter(l=>!l.refund&&(l.order===order.id||l.payment===row.id));
+  if(!debits.length)return {message:'Receipt matches a recorded payment.',id:row.id};
+  if(debits.length===1&&debits[0].order===order.id&&debits[0].payment===row.id&&debits[0].amount===order.total)
+    return {message:'Receipt and order use the same payment.'};
+  return {message:'Check split allocations against the receipt payment.'};
+}
