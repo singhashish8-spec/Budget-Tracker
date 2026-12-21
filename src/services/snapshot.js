@@ -26,5 +26,5 @@ export async function decodeSnapshot(text) {
   const count = collections.reduce((n, key) => n + (data[key]?.length ?? 0), 0);
   const when = data.exportedAt == null ? 0 : Date.parse(data.exportedAt);
   if (!Number.isFinite(when)) throw new Error('Invalid snapshot timestamp');
-  return { data, count, when, exportedAt: data.exportedAt ?? null };
+  return { data, count, when, checked:snapshotSha256!==undefined, exportedAt: data.exportedAt ?? null };
 }

@@ -1,3 +1,5 @@
+import {renewalHolds} from '../domain/billing.js';
+import {summary} from '../services/commerce.js';
 import { compareLoan, eligibleDebit, loanDate, suggestedDebit } from '../domain/loans.js';
 import { compatible, kinds, prefix } from '../domain/reconciliation.js';
 import { shoppingReview } from '../domain/shopping.ts';
@@ -249,6 +251,16 @@ function Payday({records,state,rows}){
   const [inputs,change]=useState({payday:'',cash:'',savings:'',buffer:'',extra:'',review:''});
   const [confirmed,confirm]=useState(null);
   const [now,setDay]=useState(today);
+  const [subscriptions,updatePlans]=useState(null);
+  const [reserved,reserve]=useState([]);
+  useEffect(()=>{
+    let live=true;
+    summary(state.txns).then(data=>{if(live)updatePlans({plans:data.plans,txns:state.txns,revision:state.billRevision});})
+      .catch(()=>{if(live)updatePlans({error:true});});
+    return ()=>{live=false;};
+  },[state.txns,state.billRevision]);
+  const fresh=subscriptions?.txns===state.txns&&subscriptions?.revision===state.billRevision;
+  const renewals=fresh?renewalHolds(subscriptions.plans,now,inputs.payday):[];
   useEffect(()=>{
     const refresh=()=>setDay(today());
     const timer=setInterval(refresh,30000);
@@ -256,7 +268,7 @@ function Payday({records,state,rows}){
     return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
   },[]);
   const fields={payday:'Next salary date',cash:'Cleared spendable funds (₹)',savings:'Protected savings in these funds (₹)',buffer:'Safety buffer (₹)',extra:'Other unpaid commitments including overdue bills (₹)',review:'Uncertain payments (₹)'};
-  const holds=[];
+  const holds=renewals.filter(r=>reserved.includes(r.id));
   let result,warning='';
   try {
     if (!validDay(inputs.payday)||inputs.payday<=now || Date.parse(inputs.payday)-Date.parse(now)>366*86400000) throw Error('Choose a future salary date within one year.');
@@ -277,14 +289,24 @@ function Payday({records,state,rows}){
     }
     result=paydayPlan({today:now,payday:inputs.payday,reconciled:now,cash:transactionPaise(inputs.cash),review:transactionPaise(inputs.review),holds});
   } catch(e){warning=e.message.startsWith('Review EMI')||e.message.startsWith('Choose')?e.message:'Fill every amount in rupees. Use 0 where none applies.';}
-  const valid=confirmed && confirmed.txns===state.txns && confirmed.reminders===state.reminders && confirmed.day===now && confirmed.records===records && !rows.some(x=>!x.action) && !state.captureQueue.length;
+  const valid=confirmed && confirmed.subscriptions===subscriptions && confirmed.txns===state.txns && confirmed.reminders===state.reminders && confirmed.day===now && confirmed.records===records && !rows.some(x=>!x.action) && !state.captureQueue.length;
   return <>
     <MoneyReview state={state} day={now}/>
     <small>One-time estimate. Exclude expected income and credit limits. Scheduled EMIs from this month are reserved unless settled here. Include older arrears, subscriptions and other unpaid bills once in other commitments.</small>
     {Object.entries(fields).map(([key,label])=><Input key={key} label={label} type={key==='payday'?'date':'text'} value={inputs[key]} change={v=>{change({...inputs,[key]:v});confirm(null);}}/>)}
+    {subscriptions?.error&&<small>Could not load subscription reminders. Include unpaid renewals manually.</small>}
+    {!!renewals.length&&<details>
+      <summary>Renewals before payday · {holds.filter(h=>reserved.includes(h.id)).length} selected</summary>
+      <small>Select unpaid renewals to reserve. Omit those amounts from other commitments.</small>
+      {renewals.map(r=><label style={{display:'block',paddingBlock:8}} key={r.id}>
+        <input type="checkbox" checked={reserved.includes(r.id)} onChange={e=>{
+          reserve(e.target.checked?[...reserved,r.id]:reserved.filter(id=>id!==r.id));confirm(null);
+        }}/> {r.label} · {money(r.outstanding)}
+      </label>)}
+    </details>}
     {holds.filter(h=>h.outstanding).map(h=><span key={h.id}>{h.label} − {money(h.outstanding)}</span>)}
-    {warning || (rows.some(x=>!x.action)||state.captureQueue.length?'Resolve pending items in Review inbox.':result.available===null?'Review uncertain payments of '+money(result.review):<>
-      <Button onClick={()=>confirm({txns:state.txns,reminders:state.reminders,records,day:now})}>I verified today’s balance and deductions</Button>
+    {warning || (!fresh&&!subscriptions?.error?'Checking renewals…':rows.some(x=>!x.action)||state.captureQueue.length?'Resolve pending items in Review inbox.':result.available===null?'Review uncertain payments of '+money(result.review):<>
+      <Button onClick={()=>confirm({subscriptions,txns:state.txns,reminders:state.reminders,records,day:now})}>I verified today’s balance and deductions</Button>
       {valid && <><b>{result.shortfall?'Shortfall':'Available'} {money(Math.abs(result.available))} · {result.days} days</b>
         <span>Verified {now} · {money(result.cash)} less {money(result.cash-result.available)}</span>
         <Scenario plan={result}/></>}

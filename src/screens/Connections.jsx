@@ -28,7 +28,7 @@ export default function Connections(){
       const rows=JSON.parse(await getSetting(journalKey,'[]'));
       history(Array.isArray(rows)&&rows.length?captureJournal(rows.slice(1),rows[0],rows[0].at):[]);
     }catch{history([]);}
-    set({rcsCaptureEnabled:next.sources.length>0,captureQueue:latest.current.captureQueue.filter(c=>!c.eventId||next.sources.includes(c.app))});
+    set({rcsCaptureEnabled:next.granted&&next.sources.length>0,captureQueue:latest.current.captureQueue.filter(c=>!c.eventId||(next.granted&&next.sources.includes(c.app)))});
     warn('');
   }
   const failure=()=>warn('Unable to verify settings. Refresh or turn off notification access in Android settings.');

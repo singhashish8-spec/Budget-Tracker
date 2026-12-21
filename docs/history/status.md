@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 21 December 2026
-[Session 69](sessions/2026-12-21-session-69.md) · Combined automation, recovery, engineering and remaining feature checks. Development 1.11.0 only. Aurora deferred.
+[Session 69](sessions/2026-12-21-session-69.md) · Combined automation, recovery, engineering and remaining feature checks. Development 1.11.0 only. Aurora deferred. Second candidate includes renewal reserves, store corrections and backup retries.
 [Session 68](sessions/2026-12-21-session-68.md) · Next is Phase 8 automation. Phase 7 deferred until Air Update features are developed. No runtime change.
 [Session 67](sessions/2026-12-21-session-67.md) · Phase 6 loan comparison and payment review. 1.11.0 development, live 1.10.0. cc1eefb passed 171 tests, browser and Android upgrade checks.
 [Session 66](sessions/2026-12-21-session-66.md) · Phase 5 Until payday estimates, monthly review and spending alerts. 1.11.0 development, live 1.10.0. 877a024 passed 167 tests in both time zones, browser and Android upgrade checks.

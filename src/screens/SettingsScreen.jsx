@@ -496,6 +496,7 @@ export default function SettingsScreen() {
 
           <div style={{ marginTop: 13, paddingTop: 13, borderTop: `1px solid ${colors.divider}` }}>
             <div style={{ fontSize: 14.5, fontWeight: 600 }}>Automatic backup</div>
+            {state.backupFailed&&<p role="alert">The latest automatic save failed. Check free space and export a protected copy before changing devices.</p>}
             {state.lastAutoBackup ? (
               <>
                 <div style={{ fontSize: 12.5, color: colors.textSecondary, marginTop: 2 }}>

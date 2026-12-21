@@ -263,7 +263,7 @@ export function AppProvider({ children }) {
         const appLock = appLockFlag === '1';
         const nativeState=paired()?await shellStatus().catch(()=>null):null;
         const consent=onboarded && nativeState?.decided===false;
-        const captureEnabled = paired() ? !!nativeState?.sources.length : rcsCaptureEnabledStr === '1' && await isNotificationAccessEnabled();
+        const captureEnabled = paired() ? !!nativeState?.granted&&!!nativeState.sources.length : rcsCaptureEnabledStr === '1' && await isNotificationAccessEnabled();
         // First run on this device picks the effects tier by sniffing the
         // hardware, then stores it so the guess is made once rather than
         // re-litigated on every launch — and so a later manual choice sticks.
@@ -335,7 +335,7 @@ export function AppProvider({ children }) {
               // reload loop if the restore somehow doesn't stick.
               let alreadyTried = false;
               try { alreadyTried = sessionStorage.getItem('bt-autorestore') === '1'; } catch { /* no sessionStorage */ }
-              if (alreadyTried) {
+              if (alreadyTried || found.external || !found.checked) {
                 set({ recoverable: found }); // fall back to the manual prompt
               } else {
                 try { sessionStorage.setItem('bt-autorestore', '1'); } catch { /* ignore */ }
@@ -810,15 +810,23 @@ export function AppProvider({ children }) {
   // anything was wrong.
   useEffect(() => {
     if (state.loading || !state.onboarded) return undefined;
-    const t = setTimeout(async () => {
+    let cancelled=false,retry;
+    const save=async(attempt=0)=>{
+      if(cancelled)return;
       try {
         const res = await writeAutoBackup();
-        if (res.ok) set({ lastAutoBackup: { at: res.at, durable: res.durable, cloud: res.cloud } });
-      } catch {
-        /* snapshot is best-effort; never interrupt the user */
-      }
-    }, 4000);
-    return () => clearTimeout(t);
+        if(cancelled)return;
+        if(res.ok){
+          set({backupFailed:false,lastAutoBackup:{at:res.at,durable:res.durable,cloud:res.cloud}});
+          return;
+        }
+      }catch{ /* Report failure without persisting raw errors. */ }
+      if(cancelled)return;
+      set({backupFailed:true});
+      if(attempt<2)retry=setTimeout(()=>save(attempt+1),attempt?120000:30000);
+    };
+    const t=setTimeout(save,4000);
+    return ()=>{cancelled=true;clearTimeout(t);clearTimeout(retry);};
   }, [
     state.loading,
     state.onboarded,
@@ -1463,7 +1471,9 @@ export function AppProvider({ children }) {
       const resolved=new Set();
 
       if (s.rcsCaptureEnabled && await isNotificationAccessEnabled()) {
-        const enabled=paired() ? (await shellStatus()).sources : JSON.parse(await repo.getSetting('local.upiApps','[]'));
+        const status=paired()?await shellStatus():null;
+        if(status&&!status.granted)return;
+        const enabled=status?status.sources:JSON.parse(await repo.getSetting('local.upiApps','[]'));
         const items = await getCapturedNotifications(enabled.includes('Amazon Pay'));
         if(!allowed())return;
         if(!paired())ignores=new Set(await repo.listSmsIgnores());

@@ -233,7 +233,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     print('Credit reconciliation, cold restart and undo passed')
     page.reload()
     page.locator('.home-tools').get_by_text('Shopping',exact=True).click()
-    page.get_by_text('Missing a Zepto purchase?',exact=True).click()
+    page.get_by_text('Missing a purchase?',exact=True).click()
     page.get_by_placeholder('Find payment by name, amount or reference').fill('Sample Store')
     page.get_by_label('Existing Zepto payment').select_option(index=1)
     page.get_by_role('button',name='Show in Shopping',exact=True).click()

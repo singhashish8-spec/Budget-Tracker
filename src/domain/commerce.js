@@ -1,3 +1,4 @@
+import {transactionPaise} from './money.ts';
 import {pairBills,categories} from './billing.js';
 import {upiRef,sourceBank,paymentTime} from './upi.js';
 
@@ -62,10 +63,12 @@ export function receipt(text,at,source){
   }
   const products=[];
   if(isShopping(name)&&status!=='Refund')for(const line of s.split(/\r?\n/)){
-    const m=line.trim().match(/^([a-z][\w &.,()%-]{1,65}?)\s+[-]?\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)$/i);
+    const m=line.trim().replace(/×/g,'x').match(/^([a-z][\w &.,():%-]{1,65}?)\s+[-]?\s*(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)$/i);
     if(!m||/total|amount|order|paid|invoice|balance|payment|address|mobile/i.test(m[1]))continue;
-    const category=group(m[1]);
-    products.push({label:m[1],category,paise:num(m[2])*(category==='Discount'?-1:1)});
+    const counted=m[1].match(/^(.+?)\s+(?:x\s*|qty\s*:?\s*)([1-9]\d{0,2})$/i);
+    const label=(counted?.[1]||m[1]).trim();
+    const category=group(label);
+    products.push({label,category,...(counted?{quantity:Number(counted[2])}:{}),paise:num(m[2])*(category==='Discount'?-1:1)});
     if(products.length>=150)break;
   }
   if(products.length&&(!money||!/total|payable|amount paid/i.test(money[0])))money=null;
@@ -102,7 +105,7 @@ function zeptoIdentity(label){
   return /^(?:zepto|kiranakart)(?: technologies)?(?: (?:private|pvt) (?:limited|ltd))?\.?$/i.test(String(label.payee||'').trim());
 }
 export function project(txns,events,texts={},labels=[],choices=[],rules=[],assignments=[]){
-  const assigned=new Set(assignments.filter(a=>a.name==='Zepto').map(a=>a.key.slice('bill.merchant.'.length)));
+  const assigned=new Map(assignments.filter(a=>isShopping(a.name)).map(a=>[a.key.slice('bill.merchant.'.length),a.name]));
   const learned=new Map(rules.filter(r=>categories.includes(r.category)).map(r=>[r.key,r.category]));
   const map=new Map(labels.map(l=>[l.key.slice(10),l]));
   const payments=txns.filter(t=>!['Duplicate','Own transfer'].includes(t.adjustment)).map(t=>{
@@ -112,11 +115,11 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const known=data?.name&&data.name!=='Unidentified billing';
     const manual=!known&&assigned.has(t.id);
     const detected=!known&&zeptoIdentity({...label,vpa:label.vpa||meta.vpa});
-    return {...meta,linkedTo:t.linkedTo,id:t.id,at:paymentTime(t),name:manual||detected?'Zepto':data?.name||'',merchant:t.merchant,
+    return {...meta,linkedTo:t.linkedTo,id:t.id,at:paymentTime(t),name:manual?assigned.get(t.id):detected?'Zepto':data?.name||'',merchant:t.merchant,
       manual,identity:manual?'Your selection':detected?'UPI merchant details':'',
       account:label.masked||meta.account,vpa:label.vpa||meta.vpa,bank:label.bank||meta.bank,ref:label.ref||meta.ref,app:label.app,cycle:data?.cycle||'',
       status:data?.status==='One-off'?'One-off':'Payment',source:t.source,
-      paise:Math.round(t.amount*100)*(t.type==='income'?-1:1)};
+      paise:transactionPaise(t.amount)*(t.type==='income'?-1:1)};
   });
   const bills=new Map();
   for(const e of [...events].sort((a,b)=>a.at-b.at)){
@@ -144,6 +147,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
   for(const p of payments){
     if(p.paise<0&&p.linkedTo&&owners.has(p.linkedTo)){
       p.name=owners.get(p.linkedTo);
+      p.alias=links.get(p.linkedTo)?.event.alias;
       p.identity='Linked ledger credit';
     }
   }
@@ -161,7 +165,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const pair=links.get(p.id),e=pair?.event;
     if(e)linked.add(e);
     const name=e?.name||p.name;
-    const row={...p,name,alias:e?.alias,tier:e?.tier,cod:e?.cod,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
+    const row={...p,name,alias:p.alias||e?.alias,tier:e?.tier,cod:e?.cod,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
       ref:p.ref||e?.ref||'',
       status:p.paise<0?'Refund':e?.status||p.status,linked:!!e};
     if(isShopping(name))orders.push(row);
@@ -179,7 +183,9 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const stop=['Cancelled','Failed','Paused','Expired','Refund'];
     rows.sort((a,b)=>b.at-a.at||Number(stop.includes(b.status))-Number(stop.includes(a.status)));
     const paid=rows.filter(r=>r.id&&r.paise>0);
-    const latest=rows[0],price=paid[0]?.paise||latest.paise;
+    const latest=rows[0];
+    const quoted=latest.status==='Notice'&&latest.due&&latest.paise>0&&paid.length>0&&latest.paise!==paid[0].paise;
+    const price=quoted?latest.paise:paid[0]?.paise||latest.paise;
     let cycle=rows.find(r=>r.cycle)?.cycle||'';
     if(!cycle&&paid.length>=3){
       const gaps=[0,1].map(i=>Math.round((paid[i].at-paid[i+1].at)/days));
@@ -192,10 +198,10 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const anchor=paid.length&&!latest.due?new Date(paid[0].at).getDate():undefined;
     return {name,service:latest.name,tier:rows.find(r=>r.tier)?.tier,through:latest.through,
       retry:latest.status==='Failed'?latest.retry:0,trialEnd:latest.status==='Trial'?latest.trialEnd:0,
-      rows,cycle,price,next,anchor,prior:paid[1]?.paise,status:latest.status,estimated:!latest.due,
+      rows,cycle,price,next,anchor,quoted:!!quoted,prior:paid[quoted?0:1]?.paise,status:latest.status,estimated:!latest.due,
       total:rows.reduce((a,r)=>a+(r.id?r.paise:0),0),count:paid.length,
       annual:next?price*({Weekly:52,Monthly:12,Yearly:1}[cycle]||0):0,
-      changed:paid.length>1&&price!==paid[1].paise};
+      changed:!!quoted||(paid.length>1&&price!==paid[1].paise)};
   });
   const available=payments.filter(p=>p.paise>0 && !links.has(p.id) && (!p.name||p.name==='Unidentified billing'));
   return {plans,orders,unmatched,extras,review,available};
@@ -205,7 +211,7 @@ export function subscriptionAlerts(plans,now=Date.now()){
   const alerts=[];
   for(const p of plans){
     const add=(label,at=0)=>alerts.push({name:p.name,label,at});
-    if(p.changed&&p.status!=='Cancelled')add(p.price>p.prior?'Price increased':'Price decreased');
+    if(p.changed&&p.status!=='Cancelled')add(p.quoted?'Check upcoming price':p.price>p.prior?'Price increased':'Price decreased');
     if(p.status==='Failed')add('Payment failed · check retry',p.retry);
     if(p.trialEnd&&p.trialEnd-now<=7*days)add(p.trialEnd<now?'Check trial status':'Trial ends',p.trialEnd);
     if(p.status==='Cancelled'&&p.through>=now)add('Cancelled · access until',p.through);

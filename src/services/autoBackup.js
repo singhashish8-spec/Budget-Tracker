@@ -86,7 +86,7 @@ export async function readAutoBackup() {
     try {
       const candidate = await decodeSnapshot(await read(file));
       if (!newest || candidate.when > newest.when) {
-        newest = { ...candidate, directory: file.directory, previous: file.path === PREVIOUS };
+        newest = { ...candidate, external:file.directory!==Directory.Data, directory: file.directory, previous: file.path === PREVIOUS };
       }
     } catch { /* missing, malformed or incompatible copy — continue */ }
   }
@@ -121,8 +121,8 @@ export function inspectSnapshots(){
       const previous=path===PREVIOUS;
       try{
         const text=await read({directory:Directory.Data,path});
-        const {when,count}=await decodeSnapshot(text);
-        results.push({previous,when,count,checked:!!JSON.parse(text).snapshotSha256});
+        const {when,count,checked}=await decodeSnapshot(text);
+        results.push({previous,when,count,checked});
       }catch{results.push({previous,unavailable:true});}
     }
     return results;

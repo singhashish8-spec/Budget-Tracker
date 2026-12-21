@@ -1,5 +1,5 @@
 import * as repo from '../db/repo';
-import {project} from '../domain/commerce.js';
+import {isShopping,project} from '../domain/commerce.js';
 
 export async function summary(txns){
   const [events,texts,labels,choices,rules,assignments]=await Promise.all([repo.reviewRows('bill.event.'),repo.listSmsTextByTxn(),repo.reviewRows('upi.label.'),repo.reviewRows('bill.choice.'),repo.reviewRows('bill.rule.'),repo.reviewRows('bill.merchant.')]);
@@ -24,11 +24,12 @@ export async function classify(label,category){
   window.dispatchEvent(new Event('bill-change'));
 }
 
-export async function assignZepto(id,enabled){
+export async function assignZepto(id,enabled,store='Zepto'){
+  if(!isShopping(store))throw Error('Check selected store');
   if(enabled){
     const fresh=await summary(await repo.listTransactions());
     if(!fresh.available.some(t=>t.id===id))throw Error('This payment changed. Reopen Shopping.');
   }
-  await repo.setSetting('bill.merchant.'+id,JSON.stringify({name:enabled?'Zepto':''}));
+  await repo.setSetting('bill.merchant.'+id,JSON.stringify({name:enabled?store:''}));
   window.dispatchEvent(new Event('bill-change'));
 }

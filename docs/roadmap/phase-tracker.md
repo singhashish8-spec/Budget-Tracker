@@ -78,3 +78,9 @@ Session 65 · Phase 4 candidate. Account nicknames, tiers, trials, retries, paid
 Session 66 · Phase 5 candidate 56–68 in Settings → Until payday. Verified daily allowance, commitment timeline, purchase preview, monthly review, merchant anomalies, budget pace and overages, three-month savings outlook and recorded net worth. Enter non-EMI commitments manually. Validate physical-device rollover and real account coverage.
 
 Session 67 · Phase 6 candidate 69–76. Select matching EMI debit suggestions, inspect a payment calendar and simulate opening principal, interest, balances and prepayments with fees in EMI history. Actual closure remains explicit evidence. No lender connection or automatic settlement.
+
+## Session 69 · Combined feature review
+- 93–102 · Connected apps shows Android listener status, gaps, source history and retry controls. Foreground checks are serialised and backed off after failures. Native background behaviour and battery impact need device measurement.
+- 103–114 · Inspect local backups, recheck on preview, flag overwrites and missing documents. Retry failed snapshots. Existing manual protected JSON, atomic restore, lock and offline upgrade checks remain. Automatic snapshots are unencrypted. Database encryption, native storage and physical cross-device tests remain separate.
+- 115–125 · Secondary route splitting, indexed capture lookups, shared budget aggregation, synthetic benchmark and regression coverage. Existing schema preserved. Real device profiling remains.
+- Earlier phases · Unit prices for explicit counts, eight-store correction, account conflict checks, quote alerts and optional renewal reserves. Provider templates and receipt completeness require device evidence.

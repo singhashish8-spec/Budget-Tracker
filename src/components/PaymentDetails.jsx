@@ -59,12 +59,12 @@ export default function PaymentDetails({txn}){
         await assignZepto(txn.id,!bill?.manual);
         showToast(bill?.manual?'Zepto label removed':'Shown in Shopping. Spending unchanged.');
       }catch{showToast('Check Shopping before retrying.','error');}finally{block(false);}
-    }}>{bill?.manual?'Undo Zepto label':'This was Zepto · Show in Shopping'}</button>}
+    }}>{bill?.manual?'Undo '+bill.name+' label':'This was Zepto · Show in Shopping'}</button>}
     {loaded&&result.error&&<small>Could not load receipts. Reopen the payment to retry.</small>}
     {loaded&&result.pending&&!bill?.linked&&<small>Possible receipt match. Check Shopping → Review receipt links.</small>}
     {bill&&(!bill.products.length?<small>No item list supplied. Import the invoice in Shopping to add a breakdown.</small>:
       <details><summary>{bill.products.length} bill line{bill.products.length===1?'':'s'}</summary>
-        {bill.products.map((p,i)=><p key={i}>{p.label} · {fmtInr(p.paise/100)}<br/><small>{p.category}</small></p>)}
+        {bill.products.map((p,i)=><p key={i}>{p.label}{p.quantity?' × '+p.quantity:''} · {fmtInr(p.paise/100)}<br/><small>{p.category}</small></p>)}
         <b>{bill.products.reduce((sum,p)=>sum+p.paise,0)===bill.paise?'Bill total':'Partial breakdown · payment'} · {fmtInr(bill.paise/100)}</b>
       </details>)}
   </section>;

@@ -192,3 +192,39 @@ test('a confirmed subscription price rise surfaces in reminders',()=>{
   const {plans}=project([pay(1,'Netflix',100),pay(2,'Netflix',150)],[]);
   assert.equal(subscriptionAlerts(plans,at)[0].label,'Price increased');
 });
+
+test('unit prices require explicit counts on balanced receipts, not package weights',()=>{
+  const sample=(id,line)=>({...receipt('Zepto order AB12'+id+'\n'+line+' ₹120\nGrand total ₹120',at,'Receipt'),id,linked:true});
+  const rows=[sample('1','Milk 500ml × 2'),sample('2','Milk 500ml Qty: 3'),sample('3','Milk 500ml')];
+  assert.deepEqual(shoppingStats(rows).repeats,[{label:'Milk 500ml',count:2,min:4000,max:6000,unit:true}]);
+  assert.deepEqual(breakdown(rows),[['Dairy',36000]]);
+});
+test('store selection preserves original debit and rejects unknown aliases',()=>{
+  const ledger=[pay(1,'Payment processor')];
+  const select=name=>project(ledger,[],{},[],[],[],[{name,key:'bill.merchant.1'}]);
+  assert.equal(select('Blinkit').orders[0].name,'Blinkit');
+  assert.equal(select('Unknown').orders.length,0);
+  assert.equal(ledger[0].merchant,'Payment processor');
+});
+test('conflicting account evidence blocks automatic receipt linking even with identical reference',()=>{
+  const ref='123456789012';
+  const result=project([pay(1)],[{...bill,ref,key:'test',account:'1234'}],{},[{key:'upi.label.1',ref,masked:'5678'}]);
+  assert.equal(result.orders.filter(r=>r.linked).length,0);
+  assert.equal(result.review[0].candidates.length,0);
+});
+
+import {renewalHolds} from './billing.js';
+test('dated price notices change forecasts without changing recorded payments',()=>{
+  const notice=receipt('Netflix monthly scheduled ₹250 renews on 2026-02-10',at+day,'Receipt');
+  const {plans}=project([pay(1,'Netflix',199)],[notice]);
+  assert.equal(plans[0].total,19900);
+  assert.equal(plans[0].price,25000);
+  assert.equal(plans[0].prior,19900);
+  assert.ok(subscriptionAlerts(plans,at).some(a=>a.label==='Check upcoming price'));
+  assert.equal(renewalHolds(plans,'2026-02-05','2026-02-10').length,0);
+  assert.equal(renewalHolds(plans,'2026-02-05','2026-02-11')[0].outstanding,25000);
+});
+test('renewal holds preserve local dates and skip stopped plans',()=>{
+  const plans=[{name:'Service',next:+new Date(2026,11,25,11),cycle:'Weekly',price:9900},{next:0,price:10000}];
+  assert.deepEqual(renewalHolds(plans,'2026-12-25','2027-01-08').map(h=>h.due),['2026-12-25','2027-01-01']);
+});

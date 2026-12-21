@@ -57,6 +57,10 @@ test('automatic rotation, corrupt primary fallback, failed writes, clear and emp
   truncate = false;
   await writeAutoBackup();
   const path = 'Documents/budget-tracker-autobackup.json';
+  storage.set(path, JSON.stringify({...legacy,exportedAt:'2026-04-01T00:00:00Z'}));
+  const external=await readAutoBackup();
+  assert.equal(external.external,true);
+  assert.equal(external.checked,false);
   storage.set(path, JSON.stringify({ ...legacy, backupVersion: 999, exportedAt: '2026-05-01T00:00:00Z' }));
   assert.equal((await readAutoBackup()).exportedAt, snapshot.exportedAt);
   snapshot = { ...legacy, envelopes: [], exportedAt: '2026-03-01T00:00:00Z' };

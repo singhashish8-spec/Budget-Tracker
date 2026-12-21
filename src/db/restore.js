@@ -47,10 +47,12 @@ export function validateBackup(data) {
   for (const kv of data.settings ?? []) {
     if(String(kv.key).startsWith('bill.event.')){
       const e=JSON.parse(kv.value);
-      if(!e||['alias','tier'].some(k=>e[k]!=null&&(typeof e[k]!=='string'||e[k].length>40))||
+      if(!e||['bank','account','vpa'].some(k=>e[k]!=null&&(typeof e[k]!=='string'||e[k].length>120))||
+        ['alias','tier'].some(k=>e[k]!=null&&(typeof e[k]!=='string'||e[k].length>40))||
         ['trialEnd','through','retry','due'].some(k=>e[k]!=null&&!Number.isFinite(e[k]))||!Number.isFinite(e.at)||!Number.isSafeInteger(e.paise)||e.paise<0||
         !['name','cycle','source','order','ref','status'].every(k=>typeof e[k]==='string'&&e[k].length<=100)||
         !Array.isArray(e.products)||e.products.length>150||e.products.some(p=>!p||typeof p.label!=='string'||
+        (p.quantity!=null&&(!Number.isInteger(p.quantity)||p.quantity<1||p.quantity>999))||
         typeof p.category!=='string'||!Number.isSafeInteger(p.paise)))throw Error('Invalid billing details');
     }
     if (String(kv.key).startsWith('upi.label.')) {

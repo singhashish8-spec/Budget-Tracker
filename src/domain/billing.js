@@ -46,6 +46,9 @@ export function pairBills(bills,payments,choices){
     if(e.pending||['Returned','Notice','Cancelled','Failed','Paused','Expired','Trial'].includes(e.status)||!e.paise)continue;
     const key=e.key;
     const pool=(byAmount.get(e.status==='Refund'?-e.paise:e.paise)||[]).filter(p=>
+      (!e.bank||!p.bank||e.bank.toLowerCase()===p.bank.toLowerCase())&&
+      (!e.account||!p.account||e.account===p.account)&&
+      (!e.alias||!p.alias||e.alias===p.alias)&&
       (!e.ref||!p.ref||e.ref===p.ref)&&(!p.name||p.name==='Unidentified billing'||p.name===e.name));
     const exact=pool.filter(p=>e.ref&&p.ref===e.ref);
     const candidates=exact.length?exact:pool.filter(p=>Math.abs(p.at-e.at)<=3*86400000);
@@ -85,14 +88,28 @@ export function shoppingStats(rows){
     const seen=new Set();
     for(const p of row.products){
       if(!categories.includes(p.category)||p.paise<=0)continue;
-      const key=p.label.trim().toLowerCase();
-      const item=items.get(key)||{label:p.label,count:0,min:p.paise,max:p.paise};
+      const key=JSON.stringify([p.label.trim().toLowerCase(),!!p.quantity]);
+      const price=p.quantity?Math.round(p.paise/p.quantity):p.paise;
+      const item=items.get(key)||{label:p.label,count:0,min:price,max:price,...(p.quantity?{unit:true}:{})};
       if(!seen.has(key))item.count++;
       seen.add(key);
-      item.min=Math.min(item.min,p.paise);
-      item.max=Math.max(item.max,p.paise);
+      item.min=Math.min(item.min,price);
+      item.max=Math.max(item.max,price);
       items.set(key,item);
     }
   }
   return {stores:[...stores.values()],repeats:[...items.values()].filter(i=>i.count>1).sort((a,b)=>b.count-a.count)};
+}
+
+// Day boundaries are local calendar dates, including across daylight saving changes.
+export function renewalHolds(plans,today,payday){
+  const span=(Date.parse(payday)-Date.parse(today))/86400000;
+  if(!Number.isInteger(span)||span<1||span>366)return [];
+  const from=new Date(today+'T00:00:00').getTime();
+  return forecast(plans,from,span).map(r=>{
+    const d=new Date(r.at);
+    const due=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+    return {id:JSON.stringify(['renewal',r.name,due,r.price]),kind:'commitment',due,
+      label:r.name+' · '+due+(r.estimate?' (estimate)':''),outstanding:r.price};
+  });
 }

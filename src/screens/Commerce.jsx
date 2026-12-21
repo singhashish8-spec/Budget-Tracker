@@ -27,11 +27,11 @@ function Line({row,run}){
     {row.match&&<small>Matched by · {row.match}</small>}
     {row.eventKey&&run&&<button style={button} onClick={()=>run(()=>chooseLink(row.eventKey,''))}>Unlink receipt</button>}
     {row.identity&&<small>Merchant identified by · {row.identity}</small>}
-    {row.manual&&run&&<button style={button} onClick={()=>run(()=>assignZepto(row.id,false))}>Undo Zepto label</button>}
+    {row.manual&&run&&<button style={button} onClick={()=>run(()=>assignZepto(row.id,false))}>Undo {row.name} label</button>}
     {row.order&&<small>Order {row.order}</small>}
     <small>{[row.app,row.bank,row.account&&'A/c …'+row.account,row.vpa,row.ref&&'Ref '+row.ref].filter(Boolean).join(' · ')}</small>
     {!!row.products?.length&&<details><summary>{row.products.length} receipt {row.products.length===1?'line':'lines'}</summary>
-      {row.products.map((p,i)=><p key={i}>{p.label} · {money(p.paise)}<br/> {run&&categories.includes(p.category)?
+      {row.products.map((p,i)=><p key={i}>{p.label}{p.quantity?' × '+p.quantity:''} · {money(p.paise)}<br/> {run&&categories.includes(p.category)?
         <select style={input} aria-label={'Category for '+p.label} value={p.category} onChange={e=>{
           const value=e.target.value;
           run(()=>classify(p.label,value));
@@ -52,6 +52,7 @@ export default function Commerce(){
   const [name,identify]=useState('');
   const [query,search]=useState('');
   const [term,setTerm]=useState('');
+  const [store,selectStore]=useState('Zepto');
   const [selected,pick]=useState('');
   const candidates=(data?.available||[]).filter(p=>[p.merchant,p.ref,p.bank,p.app,p.paise/100,date(p.at)].join(' ').toLowerCase().includes(term.trim().toLowerCase()));
   const [cycle,period]=useState('');
@@ -83,17 +84,20 @@ export default function Commerce(){
       <h2>{shopping?'Purchases':'Subscriptions'}</h2>
       {state.privacy?<p>Turn off Hide balances to view this section.</p>:<>
         {shopping&&data&&<details style={card}>
-          <summary>Missing a Zepto purchase?</summary>
-          <small>Choose the existing debit from Activity. This labels it as Zepto without adding an expense. Only select a payment you recognise.</small>
+          <summary>Missing a purchase?</summary>
+          <small>Choose the existing debit from Activity. This labels it with the selected store without adding an expense. Only select a payment you recognise.</small>
+          <select style={input} aria-label="Store for existing payment" value={store} onChange={e=>selectStore(e.target.value)}>
+            {supportedStores.map(s=><option key={s}>{s}</option>)}
+          </select>
           <input style={input} placeholder="Find payment by name, amount or reference" value={term} onChange={e=>{setTerm(e.target.value);pick('');}}/>
-          <select style={input} aria-label="Existing Zepto payment" value={selected} onChange={e=>pick(e.target.value)}>
+          <select style={input} aria-label={'Existing '+store+' payment'} value={selected} onChange={e=>pick(e.target.value)}>
             <option value="">Choose payment…</option>
             {candidates.slice(0,100).map(p=><option key={p.id} value={p.id}>{date(p.at)} · {p.merchant} · {money(p.paise)} · {p.ref||p.app||p.source}</option>)}
           </select>
           {candidates.length>100&&<small>Showing the 100 most recent matches. Narrow your search.</small>}
           {!candidates.length&&<small>No unassigned payment found. Check Activity and Review inbox.</small>}
           <button style={button} disabled={!selected||busy} onClick={()=>run(async()=>{
-            await assignZepto(selected,true);pick('');setTerm('');search('');say('Zepto label saved. Spending unchanged.');
+            await assignZepto(selected,true,store);pick('');setTerm('');search('');say(store+' label saved. Spending unchanged.');
           })}>Show in Shopping</button>
         </details>}
         {!!review.length&&<details open style={card}><summary>Review receipt links · {review.length}</summary>
@@ -117,8 +121,8 @@ export default function Commerce(){
               <small>{store.count} payments · Paid {money(store.paid)} · Credits {money(store.credited)}</small>
             </div>)}
             {!!repeats.length&&<details><summary>Repeat purchases</summary>
-              <small>Line amounts before discounts and refunds. Pack sizes and quantities can vary.</small>
-              {repeats.map(item=><p key={item.label}>{item.label} · {item.count} bills · {money(item.min)} to {money(item.max)}</p>)}
+              <small>Per-item prices use explicit counts only. Other entries compare whole lines. Discounts and refunds are separate.</small>
+              {repeats.map(item=><p key={item.label+!!item.unit}>{item.label} · {item.count} bills · {money(item.min)} to {money(item.max)}{item.unit?' each':' per line'}</p>)}
             </details>}
             <details onToggle={e=>openHistory(e.currentTarget.open)}><summary>Order history, split payments and refunds</summary>
               <p>Review CSV orders against existing payments. These allocations are tracked separately and do not change the total above.</p>
