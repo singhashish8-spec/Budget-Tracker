@@ -1,6 +1,7 @@
 import { compatible, kinds, prefix } from '../domain/reconciliation.js';
 import { shoppingReview } from '../domain/shopping.ts';
-import { useEffect, useState } from 'react';
+import { outlook, simulate } from '../domain/outlook.js';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../state/useApp';
 import { colors } from '../theme/tokens';
 import { fmtInr } from '../utils/currency';
@@ -140,10 +141,64 @@ function Emi({records,state,run}){
   </>;
 }
 
+function MoneyReview({state,day}){
+  const {txns,budgets,categories,salaryDay,netWorthItems}=state;
+  const data=useMemo(()=>{
+    try{if(day!==today())return null;return outlook({txns,budgets,categories,salaryDay,netWorthItems});}
+    catch{return null;}
+  },[txns,budgets,categories,salaryDay,netWorthItems,day]);
+  if(!data)return <small>Check recorded amounts before viewing the monthly summary.</small>;
+  const {month,over,risks,unusual,monthly,worth}=data;
+  return <details>
+    <summary>Monthly summary and spending alerts · {over.length+risks.length+unusual.length}</summary>
+    <div style={{...stack,marginTop:12}}>
+      <b>Recorded this calendar month</b>
+      <span>Income {money(month.income)} · Spending {money(month.expense)}</span>
+      <span>Net {money(month.income-month.expense)}</span>
+      {over.map((r,i)=><b key={i}>{r.label} · Over budget by {fmtInr(r.spent-r.limit)}</b>)}
+      {risks.map((r,i)=><span key={i}>{r.label} · At this pace, {fmtInr(r.over)} over budget by period end</span>)}
+      {unusual.map((r,i)=><span key={i}>{r.label} · {money(r.amount)} versus usual {money(r.typical)}</span>)}
+      <small>Shows up to three payments at least twice the merchant median from three or more purchases in the previous three months. Budget alerts use each budget’s own dates.</small>
+      <b>Savings outlook</b>
+      {monthly===null?<span>Needs recorded income and spending in each of the last three full months.</span>:
+        <span>If the three-month average continues, next month’s {monthly<0?'deficit':'surplus'} would be {money(Math.abs(monthly))}.</span>}
+      <span>{worth===null?'Add assets and debts in Insights to see net worth.':'Recorded net worth · '+money(worth)}</span>
+      <small>Recorded history may be incomplete. Forecasts and net worth do not increase your payday allowance.</small>
+    </div>
+  </details>;
+}
+
+function Scenario({plan}){
+  const [amount,edit]=useState('');
+  const base=simulate(plan);
+  let preview;
+  try{if(amount)preview=simulate(plan,transactionPaise(amount));}catch{preview=null;}
+  return <>
+    <b>{money(base.daily)} per day until payday</b>
+    <small>Includes today and excludes payday. Rounded down after all reserves.</small>
+    <details><summary>Balance after each reserve</summary>
+      <p>Cleared funds · {money(plan.cash)}</p>
+      {base.timeline.map(h=><p key={h.id}>{h.label} · −{money(h.outstanding)} → {money(h.balance)}</p>)}
+      <small>Balances exclude everyday spending and expected income.</small>
+    </details>
+    <Input label="Try a purchase (₹)" value={amount} change={edit}/>
+    <small>This preview never posts an expense.</small>
+    {amount&&<div role="status">{!preview?'Enter a positive amount with up to two decimal places.':
+      preview.shortfall?'Shortfall after purchase · '+money(preview.shortfall):
+      'After purchase · '+money(preview.remaining)+' left · '+money(preview.daily)+' per day'}</div>}
+  </>;
+}
+
 function Payday({records,state,rows}){
   const [inputs,change]=useState({payday:'',cash:'',savings:'',buffer:'',extra:'',review:''});
   const [confirmed,confirm]=useState(null);
-  const now=today();
+  const [now,setDay]=useState(today);
+  useEffect(()=>{
+    const refresh=()=>setDay(today());
+    const timer=setInterval(refresh,30000);
+    document.addEventListener('visibilitychange',refresh);
+    return ()=>{clearInterval(timer);document.removeEventListener('visibilitychange',refresh);};
+  },[]);
   const fields={payday:'Next salary date',cash:'Cleared spendable funds (₹)',savings:'Protected savings in these funds (₹)',buffer:'Safety buffer (₹)',extra:'Other unpaid commitments including overdue bills (₹)',review:'Uncertain payments (₹)'};
   const holds=[];
   let result,warning='';
@@ -168,13 +223,15 @@ function Payday({records,state,rows}){
   } catch(e){warning=e.message.startsWith('Review EMI')||e.message.startsWith('Choose')?e.message:'Fill every amount in rupees. Use 0 where none applies.';}
   const valid=confirmed && confirmed.txns===state.txns && confirmed.reminders===state.reminders && confirmed.day===now && confirmed.records===records && !rows.some(x=>!x.action) && !state.captureQueue.length;
   return <>
-    <small>One-time estimate. Exclude expected income and credit limits. Scheduled EMIs from this month are reserved unless settled here. Include older arrears and all other bills once in other commitments.</small>
+    <MoneyReview state={state} day={now}/>
+    <small>One-time estimate. Exclude expected income and credit limits. Scheduled EMIs from this month are reserved unless settled here. Include older arrears, subscriptions and other unpaid bills once in other commitments.</small>
     {Object.entries(fields).map(([key,label])=><Input key={key} label={label} type={key==='payday'?'date':'text'} value={inputs[key]} change={v=>{change({...inputs,[key]:v});confirm(null);}}/>)}
     {holds.filter(h=>h.outstanding).map(h=><span key={h.id}>{h.label} − {money(h.outstanding)}</span>)}
     {warning || (rows.some(x=>!x.action)||state.captureQueue.length?'Resolve pending items in Review inbox.':result.available===null?'Review uncertain payments of '+money(result.review):<>
       <Button onClick={()=>confirm({txns:state.txns,reminders:state.reminders,records,day:now})}>I verified today’s balance and deductions</Button>
       {valid && <><b>{result.shortfall?'Shortfall':'Available'} {money(Math.abs(result.available))} · {result.days} days</b>
-        <span>Verified {now} · {money(result.cash)} less {money(result.cash-result.available)}</span></>}
+        <span>Verified {now} · {money(result.cash)} less {money(result.cash-result.available)}</span>
+        <Scenario plan={result}/></>}
     </>)}
   </>;
 }

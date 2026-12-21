@@ -62,3 +62,5 @@ Session 63 follow-up · Matching store, order reference and total can preselect 
 Session 64 · 29, 34–36. Added Instamart, BigBasket, Myntra and Meesho imports. Review COD or credits without exact references. Test real receipts and mixed payments on phone after release.
 
 Session 65 · Phase 4 candidate. Account nicknames, tiers, trials, retries, paid-through dates, overlap, price changes and renewal reminders in Subscriptions. Check real Google Play and direct billing templates, unlabelled accounts, cancellation timing and device behaviour. No background notification delivery.
+
+Session 66 · Phase 5 candidate 56–68 in Settings → Until payday. Verified daily allowance, commitment timeline, purchase preview, monthly review, merchant anomalies, budget pace and overages, three-month savings outlook and recorded net worth. Enter non-EMI commitments manually. Validate physical-device rollover and real account coverage.
