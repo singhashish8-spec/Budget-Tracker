@@ -87,6 +87,8 @@ Session 67 · Phase 6 candidate 69–76. Select matching EMI debit suggestions, 
 
 ## Aurora discussion proposal · No implementation yet
 
+Superseded by the [hybrid Aurora brief](aurora-design-brief.md) in Session 71. Development remains paused.
+
 Start by comparing three everyday journeys in the existing app and a prototype. Test finding a Zepto bill from Activity, resolving a duplicate without changing the correct expense, and checking the next renewal. Each should be easy to find from Home within two taps. Record the tap count and any wrong turns.
 
 1. Keep four stable destinations for Home, Activity, Planning and Explore. Keep Add and Search accessible and expose Review with a count.

@@ -69,3 +69,4 @@ history in one screen.
 | When should Aurora UI/UX resume? | Session 68 · Owner deferred Phase 7 until planned Air Update functionality is developed. Proceed with 8, 9, 10 and outstanding web features, then 7 before final Phase 11 validation. Preserve IDs and separate APK-only dependencies. |
 | What may automation diagnostics retain? | Session 69 · Keep the last 20 local processing summaries as counts and timestamps. Exclude raw content, payment identifiers and cloud export. |
 | May Aurora development start? | Session 70 · Owner paused all development code until explicitly authorised. WhatsApp and BHIM interaction patterns are discussion references only. |
+| Which Aurora direction was selected? | Session 71 · Hybrid Home with financial summary, four shortcuts and merchant activity. The [brief](aurora-design-brief.md) distinguishes proposals from the direction. No development authorisation. |
