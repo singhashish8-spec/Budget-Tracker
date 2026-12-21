@@ -38,10 +38,12 @@ const TAB_SCREENS = ['home', 'transactions', 'budgets', 'insights', 'inbox'];
 // deep screens slide in from the right (a sense of "going in"), tabs cross-fade
 // up (siblings, not a hierarchy).
 const Commerce=lazy(()=>import('./screens/Commerce.jsx'));
-const DEEP_SCREENS = new Set(['subscriptions','purchases','connections','upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
+const AuroraScreen=lazy(()=>import('./screens/AuroraScreen'));
+const auroraRoutes=['calendar','merchant','customise','stories','payday','emi'];
+const DEEP_SCREENS = new Set([...auroraRoutes,'subscriptions','purchases','connections','upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
 
 function Shell() {
-  const { state } = useApp();
+  const { state,set } = useApp();
   setActiveCurrency(state.currency);
   useEffect(()=>{
     if(state.loading||state.loadError||!hasAir())return;
@@ -61,6 +63,8 @@ function Shell() {
     return <LockScreen />;
   }
 
+  if(state.shield)return <button style={{width:'100%',height:'100dvh',background:'#090a10',color:'white'}} onClick={()=>set({shield:false})}>Screen hidden · Tap to resume</button>;
+
   // The database came up empty but a snapshot exists — offer it back rather
   // than marching the user through onboarding on top of their own data.
   if (state.recoverable) {
@@ -71,7 +75,7 @@ function Shell() {
   // see the .app-shell rule there for why. Setting either inline would win over
   // the stylesheet's 100vh→100dvh fallback pair and defeat the point.
   return (
-    <div className="app-shell" style={{ display: 'flex', flexDirection: 'column', position: 'relative', backgroundColor: colors.bgApp, color: colors.ink }}>
+    <div className="app-shell" data-density={state.aurora?.density} data-size={state.aurora?.size} data-amoled={state.aurora?.amoled} style={{ display: 'flex', flexDirection: 'column', position: 'relative', backgroundColor: colors.bgApp, color: colors.ink }}>
       {/* Keyed so each navigation remounts the wrapper and replays the enter
           animation; data-anim picks the direction (deep slide vs tab fade). */}
       <div
@@ -81,6 +85,7 @@ function Shell() {
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
       >
         <Suspense fallback={<p role="status" style={{margin:"auto"}}>Loading…</p>}>
+        {auroraRoutes.includes(state.screen)&&<AuroraScreen/>}
         {state.screen === 'onboarding' && <Onboarding />}
         {state.screen === 'inbox' && <div style={{overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 64px) 14px 108px'}}>
           <h2>Review inbox</h2>
@@ -113,7 +118,7 @@ function Shell() {
       <TopBar />
       {TAB_SCREENS.includes(state.screen) && <BottomNav />}
       <CategorySheet />
-      <AddTransactionSheet />
+      <AddTransactionSheet key={state.addSheetOpen?state.addKind||'expense':'off'} />
       <HamburgerDrawer />
       <ProcessingOverlay />
       <Toast />

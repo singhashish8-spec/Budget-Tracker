@@ -1,14 +1,12 @@
-import {isShopping} from '../domain/commerce.js';
-import { summary } from '../services/commerce';
+import {HomeHub} from '../components/Merchants';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { colors, fonts, radii, tracking, type } from '../theme/tokens';
 import { fmt } from '../utils/currency';
-import { currentMonthKey, currentMonthLabel, ordinal, daysUntilPayday, payCycleWindow, txnWhen } from '../utils/date';
+import { currentMonthKey, currentMonthLabel, ordinal, daysUntilPayday, payCycleWindow } from '../utils/date';
 import { useApp } from '../state/useApp';
 import { billRow, alertCount, topCategories, homeTotals, inWindow, goalsSummary, categoryDetail, warrantyList, subscriptionPriceChanges, spendingForecast } from '../state/selectors';
 import * as haptics from '../services/haptics';
-import QuickAddBar from '../components/QuickAddBar';
 import DuplicateBanner from '../components/DuplicateBanner';
 import Amount from '../components/Amount';
 import Collapse from '../components/Collapse';
@@ -28,14 +26,15 @@ function nextDueDate(dueDay, now) {
 }
 
 export default function HomeScreen() {
-  const { state, go, goReview, openCategorySheet, openDetail, togglePrivacy, scanSms } = useApp();
+  const { state, go, goReview, set, openDetail, togglePrivacy, scanSms } = useApp();
   const { txns, categories } = state;
   // Spending resets on payday, not on the 1st — so the headline figure matches
   // the money you actually have to work with this cycle.
   // Period selector: null = the live pay-cycle (default), or a { y, m } calendar
   // month picked from the dropdown. Same tested window math either way, so the
   // figures stay trustworthy for any month you look back at.
-  const [period, setPeriod] = useState(null);
+  const period=state.homePeriod;
+  const setPeriod=homePeriod=>set({homePeriod});
   const [pickerOpen, setPickerOpen] = useState(false);
   const [expandedCat, setExpandedCat] = useState(null);
 
@@ -49,7 +48,6 @@ export default function HomeScreen() {
   const cycleTxns = useMemo(() => inWindow(txns, cycle), [txns, cycle]);
   const { spend, income, spendPct } = useMemo(() => homeTotals(txns, cycle), [txns, cycle]);
   const top = useMemo(() => topCategories(cycleTxns, categories), [cycleTxns, categories]);
-  const recent = useMemo(() => (period ? cycleTxns : txns).slice(0, 4), [period, cycleTxns, txns]);
   const goals = useMemo(() => goalsSummary(state.goals), [state.goals]);
 
   const monthKey = currentMonthKey();
@@ -256,49 +254,10 @@ export default function HomeScreen() {
         </button>
       )}
 
-      {!state.privacy && <ReceiptReview />}
-      <div className="home-tools">
-        {[
-          ['upi','UPI','bank'], ['purchases','Shopping','box'],
-          ['subscriptions','Subscriptions','calendar'], ['budgets','Budgets','pie'],
-        ].map(([route,label,icon])=>(
-          <button key={route} onClick={()=>{ haptics.select(); go(route); }}>
-            <span><Icon name={icon} size={22}/></span>{label}
-          </button>
-        ))}
-      </div>
-      <QuickAddBar />
-
-      <DuplicateBanner />
-      <Card style={{ gap: 2 }}>
-        <SectionHeader title="Recent" action="See all" onAction={() => go('transactions')} style={{ marginBottom: 8 }} />
-        {recent.length === 0 && <EmptyState text="No transactions yet — tap + to add one" />}
-        <List>
-        {recent.map((t) => {
-          const cat = categories.find((c) => c.id === t.cat);
-          const uncat = !t.cat;
-          const isIncome = t.type === 'income';
-          return (
-            <ListRow
-              key={t.id}
-              onClick={() => openCategorySheet(t.id)}
-              leading={<Mono label={uncat ? '?' : cat.mono} color={uncat ? colors.danger : cat.color} size={36} />}
-              title={t.merchant}
-              subtitle={t.adjustment || (uncat ? 'Needs review — tap to categorise' : `${txnWhen(t)} · ${cat.label}`)}
-              subtitleColor={uncat ? colors.danger : colors.textSecondary}
-              subtitleWeight={uncat ? 600 : 400}
-              trailing={(
-                <Amount style={{ fontSize: type.callout, fontWeight: 600, color: isIncome ? colors.primary : colors.ink }}>
-                  {isIncome ? '+' : '−'}{fmt(t.amount)}
-                </Amount>
-              )}
-            />
-          );
-        })}
-        </List>
-      </Card>
-
-
+      <details><summary>How this total works</summary>
+        Spending includes recorded expenses after linked adjustments. Income minus spending for this period is <Amount>{fmt(income-spend)}</Amount>. This figure excludes opening balances.
+      </details>
+      <HomeHub rows={period?cycleTxns:txns}><DuplicateBanner /></HomeHub>
       {priceRises.length > 0 && (
         <Card tight style={{ background: colors.warningTint, borderColor: colors.warningBorder, gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: colors.warningDark }}>
@@ -477,25 +436,4 @@ function EyeIcon({ off }) {
       {off && <path d="M3 3l18 18" />}
     </svg>
   );
-}
-
-function ReceiptReview() {
-  const {state,go} = useApp();
-  const [counts,setCounts] = useState([]);
-  useEffect(()=>{
-    let active = true;
-    summary(state.txns).then(({review=[]})=>{
-      if (!active) return;
-      const shopping = review.filter(item=>isShopping(item.event.name)).length;
-      setCounts([shopping, review.length-shopping]);
-    }).catch(()=>{ if(active) setCounts([]); });
-    return ()=>{active=false;};
-  },[state.txns,state.billRevision]);
-  return counts.map((count,i)=>count>0 ? (
-    <button key={i} className="review-link" onClick={()=>go(i?'subscriptions':'purchases')}>
-      <Icon name="receipt" size={21}/>
-      <span>Review {count} {i?'subscription':'shopping'} receipt{count===1?'':'s'}</span>
-      <span aria-hidden="true">›</span>
-    </button>
-  ):null);
 }

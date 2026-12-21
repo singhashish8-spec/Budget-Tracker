@@ -70,3 +70,4 @@ history in one screen.
 | What may automation diagnostics retain? | Session 69 · Keep the last 20 local processing summaries as counts and timestamps. Exclude raw content, payment identifiers and cloud export. |
 | May Aurora development start? | Session 70 · Owner paused all development code until explicitly authorised. WhatsApp and BHIM interaction patterns are discussion references only. |
 | Which Aurora direction was selected? | Session 71 · Hybrid Home with financial summary, four shortcuts and merchant activity. The [brief](aurora-design-brief.md) distinguishes proposals from the direction. No development authorisation. |
+| Is the development hold lifted? | Session 72 · Yes. Owner approved hybrid design and requested implementation. Development branch only until release request. |

@@ -61,7 +61,7 @@
   border-radius:19px!important; margin-top:-16px!important;
 }
 [data-surface="aurora"] .bt-material {backdrop-filter:blur(16px)}
-.home-tools {display:grid;grid-template-columns:1fr 1fr 1.45fr 1fr;gap:2px}
+.home-tools {display:grid;grid-template-columns:1fr 1.45fr 1fr 1fr;gap:2px}
 .home-tools button {
   display:grid;justify-items:center;gap:6px;align-content:start;
   font-size:clamp(11px,3.15vw,14px);font-weight:600;color:var(--c-ink);
@@ -80,3 +80,23 @@
 .review-link span:first-of-type {flex:1}
 .tool-entry,.tool-search {flex-shrink:0}
 .home-tools button:focus-visible,.tool-entry:focus-visible,.aurora-nav button:focus-visible {outline:2px solid var(--c-primary)}
+
+.au-actions,.au-row,.au-row button {display:flex;gap:8px;align-items:center;justify-content:space-between;min-width:0;color:var(--c-ink);overflow-wrap:anywhere}
+.au-actions {flex-wrap:wrap;text-align:left}
+.au-actions button,.au-actions select,.au-btn {
+  border:1px solid var(--c-divider);border-radius:15px;padding:9px 12px;
+  background:var(--c-cardSurface);color:var(--c-ink);font-size:14px;
+  min-height:44px;max-width:100%;overflow-wrap:anywhere;cursor:pointer
+}
+.au-actions button:disabled {opacity:.4}
+.au-actions button[aria-pressed=true] {background:var(--c-primary);color:var(--c-onPrimary,#fff)}
+.au-row+.au-row {border-top:1px solid var(--c-divider)}
+.au-row button {padding:14px 0;text-align:left;justify-content:flex-start;min-height:48px;cursor:pointer;font-size:15px}
+.au-row button:first-child {flex:1}
+.au-row button:last-child {max-width:43%;text-align:right;font-weight:600}
+.au-row small {display:block;color:var(--c-textSecondary);font-size:12px;margin-top:4px;font-weight:400}
+.au-avatar {flex:none;background:var(--c-primaryTint);color:var(--c-primary);border-radius:50%;width:36px;height:36px;display:grid;place-items:center;font-weight:700}
+[data-density=Compact] .au-row button {padding:6px 0}
+[data-size=Large] .au-row button {font-size:18px}
+[data-size=Large] .au-row small {font-size:15px}
+:root[data-theme=dark] [data-amoled=true] {--c-bgApp:#000;--wash:none;--c-cardSurface:#111116;background:#000!important}

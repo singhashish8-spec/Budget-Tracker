@@ -99,3 +99,6 @@ Start by comparing three everyday journeys in the existing app and a prototype. 
 6. Review Aurora light, dark and AMOLED modes, large text, screen-reader labels, reduced motion and keyboard navigation before approval. Treat Android home-screen widgets separately.
 
 Verify on small and large phones before final release. This proposal does not authorise a redesign or publication.
+
+## Session 72 · Phase 7 resumed
+Aurora merchant histories, Home configuration, calendar, recap, Activity search and tags in progress on the web candidate. Pending device acceptance, remaining design work and release.

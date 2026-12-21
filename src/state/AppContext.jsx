@@ -1,3 +1,4 @@
+import {preferences} from '../domain/aurora';
 import {serialCapture,retryDelay,permitted,captureJournal,journalKey} from '../domain/automation.js';
 import {captureGeneration} from '../services/shell.js';
 import { uniquePayment } from '../domain/paymentMatch.js';
@@ -260,6 +261,8 @@ export function AppProvider({ children }) {
           repo.getSetting('clipboardCaptureEnabled', '0'),
         ]);
         const onboarded = onboardedFlag === '1';
+        let aurora=preferences();
+        try { aurora=preferences(JSON.parse(await repo.getSetting('local.aurora','{}'))); } catch { /* use defaults */ }
         const appLock = appLockFlag === '1';
         const nativeState=paired()?await shellStatus().catch(()=>null):null;
         const consent=onboarded && nativeState?.decided===false;
@@ -290,7 +293,7 @@ export function AppProvider({ children }) {
           merchantRules: Object.fromEntries((merchantRulesList || []).map((r) => [r.signature, r.category_id])),
           onboarded,
           accounts: accountsJson ? JSON.parse(accountsJson) : DEFAULT_ACCOUNTS,
-          screen: consent?'connections':onboarded?'home':'onboarding',
+          aurora,screen: consent?'connections':onboarded?aurora.start:'onboarding',
           navStack:consent?['home']:[],
           appLock,
           locked: onboarded && appLock,
@@ -600,7 +603,7 @@ export function AppProvider({ children }) {
       handle.then((h) => h.remove()).catch(() => {});
     };
   }, [set]);
-  const goReview = useCallback(() => set({ screen: 'transactions', filter: 'review', sheetFor: null, addSheetOpen: false }), [set]);
+  const goReview = useCallback(() => set({ screen: 'transactions', filter: 'review', search:'', scope:'All', activityView:'Timeline', sheetFor: null, addSheetOpen: false }), [set]);
   const openMenu = useCallback(() => set({ menuOpen: true }), [set]);
   const closeMenu = useCallback(() => set({ menuOpen: false }), [set]);
 

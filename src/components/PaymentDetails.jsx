@@ -1,3 +1,4 @@
+import {RecordActions} from './ActivityTools';
 import {isShopping} from '../domain/commerce.js';
 import {useEffect,useState} from 'react';
 import {useApp} from '../state/useApp';
@@ -50,6 +51,7 @@ export default function PaymentDetails({txn}){
   ];
   return <section aria-label="Payment details" style={{display:'grid',gap:7,padding:13,borderRadius:16,background:colors.cardSurface,fontSize:14,overflowWrap:'anywhere'}}>
     <b>{bill?bill.name+' · Payment details':'Payment details'}</b>
+    <RecordActions txn={txn}/>
     {fields.filter(([,v])=>v).map(([k,v])=><div key={k} style={{display:'flex',justifyContent:'space-between',gap:10}}>
       <span style={{color:colors.textSecondary}}>{k}</span><span style={{textAlign:'right',maxWidth:'64%'}}>{v}</span>
     </div>)}

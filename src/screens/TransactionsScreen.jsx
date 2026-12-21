@@ -1,3 +1,7 @@
+import ActivityTools from '../components/ActivityTools';
+import {MerchantList} from '../components/Merchants';
+import {useAurora,useEvidence} from '../state/useAurora';
+import {matchActivity} from '../domain/aurora';
 import PaymentDetails from '../components/PaymentDetails';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { colors, fonts, radii, tint, tracking, type } from '../theme/tokens';
@@ -69,9 +73,14 @@ export default function TransactionsScreen() {
     if (segWrapRef.current) ro.observe(segWrapRef.current);
     return () => ro.disconnect();
   }, [filter, alerts]);
+  const {prefs}=useAurora();
+  const {map,data}=useEvidence();
+  useEffect(()=>{
+    if(state.focusSearch){searchInputRef.current?.focus();set({focusSearch:false});}
+  },[state.focusSearch,set]);
   const view = useMemo(
-    () => filterTransactions(txns, { search, filter, categories }),
-    [txns, search, filter, categories],
+    () => matchActivity(filterTransactions(txns,{filter,categories}),map,prefs,search,state.scope,new Date(),categories),
+    [txns, search, filter, categories,map,prefs,state.scope],
   );
 
   // "Show full message" is a view preference (default off), kept in localStorage
@@ -162,13 +171,15 @@ export default function TransactionsScreen() {
         setSmsMap(null);
       }}
     >
-      <div style={{ fontFamily: fonts.heading, fontSize: type.screen, fontWeight: 700, letterSpacing: tracking.screen, padding: '0 4px' }}>Transactions</div>
+      <div style={{ fontFamily: fonts.heading, fontSize: type.screen, fontWeight: 700, letterSpacing: tracking.screen, padding: '0 4px' }}>Activity</div>
+      <ActivityTools rows={view} draft={draft} setDraft={setDraft}/>
+      {data?.error&&<p>Receipt search unavailable</p>}
       <div style={{ position: 'relative' }}>
         <input
           ref={searchInputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Search name, category or amount"
+          placeholder="Search payments, products or bank"
           aria-label="Search transactions"
           style={{ width: '100%', background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: radii.pill, padding: `12px ${draft ? 42 : 18}px 12px 18px`, fontSize: type.callout, color: colors.ink }}
         />
@@ -260,6 +271,7 @@ export default function TransactionsScreen() {
         </button>
       </div>
 
+      {state.activityView==='Merchants'?<Card><MerchantList rows={view} map={map}/></Card>:<>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {groups.map((g) => {
           const collapsed = !!collapsedDays[g.key];
@@ -301,14 +313,15 @@ export default function TransactionsScreen() {
         {view.length === 0 && (
           <Card style={{ alignItems: 'center', padding: '28px 16px' }}>
             <EmptyState
-              text={search || filter !== 'all' ? 'No transactions match this search or filter.' : 'No transactions yet — tap + to add one.'}
-              action={search || filter !== 'all' ? 'Clear filters' : undefined}
-              onAction={search || filter !== 'all' ? () => { setDraft(''); set({ search: '', filter: 'all' }); } : undefined}
+              text={search || state.scope && state.scope!=='All' || filter !== 'all' ? 'No transactions match this search or filter.' : 'No transactions yet — tap + to add one.'}
+              action={search || state.scope && state.scope!=='All' || filter !== 'all' ? 'Clear filters' : undefined}
+              onAction={search || state.scope && state.scope!=='All' || filter !== 'all' ? () => { setDraft(''); set({ search:'',filter:'all',scope:'All' }); } : undefined}
             />
           </Card>
         )}
       </div>
       <div style={{ fontSize: type.footnote, color: colors.textTertiary, textAlign: 'center', padding: '4px 20px' }}>Tap a day to collapse it · tap a transaction to expand it · swipe left to categorise or delete</div>
+      </>}
     </Screen>
   );
 }

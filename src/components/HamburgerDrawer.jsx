@@ -5,6 +5,7 @@ import { useApp } from '../state/useApp';
 import * as haptics from '../services/haptics';
 
 const ITEMS = [
+  ...[['customise','Customise Home'],['calendar','Calendar'],['stories','Monthly recap'],['payday','Payday planner'],['emi','Loans']].map(([key,label])=>({key,label,mono:label.slice(0,2).toUpperCase(),color:colors.primary,tintBg:colors.primaryTint})),
   {key:'inbox',label:'Review inbox',mono:'RI',color:colors.primary,tintBg:colors.primaryTint},
   { key: 'budgets', label: 'Budgets', mono: 'BG', color: colors.primary, tintBg: colors.primaryTint },
   { key: 'csvImport', label: 'Import CSV', mono: 'IN', color: colors.primary, tintBg: colors.primaryTint },

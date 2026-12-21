@@ -27,7 +27,7 @@ function todayInputValue(d = new Date()) {
 
 export default function AddTransactionSheet() {
   const { state, set, addManualTransaction } = useApp();
-  const [type, setType] = useState('expense');
+  const [type, setType] = useState(state.addKind||'expense');
   const [amount, setAmount] = useState('');
   const [name, setName] = useState('');
   const [method, setMethod] = useState('cash');

@@ -87,7 +87,7 @@ export default function BottomNav() {
         onClick={() => {
           haptics.tap();
           if (motionOff) setChoosing(false); else closeChoosing();
-          set({ addSheetOpen: true });
+          set({ addSheetOpen: true,addKind:'expense' });
         }}
         style={choiceStyle}
       >
@@ -96,6 +96,10 @@ export default function BottomNav() {
           <div style={{ fontSize: 12.5, color: colors.textSecondary }}>Cash, or anything not tracked from SMS</div>
         </div>
       </button>
+      <div className="au-actions" style={{maxHeight:'40dvh',overflowY:'auto'}}>
+        <button onClick={()=>{closeChoosing();set({addSheetOpen:true,addKind:'income'});}}>Income</button>
+        {[['purchases','Receipt'],['reminders','Bill'],['subscriptions','Subscriptions'],['inbox','Review transfers'],['emi','Loan'],['csvImport','CSV']].map(([key,label])=><button key={key} onClick={()=>{setChoosing(false);goTab(key);}}>{label}</button>)}
+      </div>
       <button
         onClick={motionOff ? () => setChoosing(false) : closeChoosing}
         style={{ width: '100%', marginTop: 12, padding: 13, borderRadius: 100, fontSize: 14.5, fontWeight: 600, color: colors.textSecondary, cursor: 'pointer' }}
