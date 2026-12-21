@@ -84,3 +84,16 @@ Session 67 · Phase 6 candidate 69–76. Select matching EMI debit suggestions, 
 - 103–114 · Inspect local backups, recheck on preview, flag overwrites and missing documents. Retry failed snapshots. Existing manual protected JSON, atomic restore, lock and offline upgrade checks remain. Automatic snapshots are unencrypted. Database encryption, native storage and physical cross-device tests remain separate.
 - 115–125 · Secondary route splitting, indexed capture lookups, shared budget aggregation, synthetic benchmark and regression coverage. Existing schema preserved. Real device profiling remains.
 - Earlier phases · Unit prices for explicit counts, eight-store correction, account conflict checks, quote alerts and optional renewal reserves. Provider templates and receipt completeness require device evidence.
+
+## Aurora discussion proposal · No implementation yet
+
+Start by comparing three everyday journeys in the existing app and a prototype. Test finding a Zepto bill from Activity, resolving a duplicate without changing the correct expense, and checking the next renewal. Each should be easy to find from Home within two taps. Record the tap count and any wrong turns.
+
+1. Keep four stable destinations for Home, Activity, Planning and Explore. Keep Add and Search accessible and expose Review with a count.
+2. Allow configurable Home cards for available funds, pending items, upcoming commitments and spending. Preserve Hide balances.
+3. Give each payment a single detail view with source app, bank, time, reference, linked receipt, refunds and reversible corrections. Explain any missing evidence.
+4. Offer timeline, calendar and merchant views with shared search and filters. Group budgets, subscriptions, loans and payday under Planning.
+5. Make capture health, backup status and recovery easy to find. Provide guided empty states, clear errors and visible alternatives to gestures.
+6. Review Aurora light, dark and AMOLED modes, large text, screen-reader labels, reduced motion and keyboard navigation before approval. Treat Android home-screen widgets separately.
+
+Verify on small and large phones before final release. This proposal does not authorise a redesign or publication.
