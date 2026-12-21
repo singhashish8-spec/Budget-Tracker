@@ -42,11 +42,16 @@ export function pairBills(bills,payments,choices){
     if(!byAmount.has(p.paise))byAmount.set(p.paise,[]);
     byAmount.get(p.paise).push(p);
   }
+  const counts=new Map();
+  const identifiers=e=>[e.ref&&'ref:'+e.ref,e.order&&'order:'+e.order].filter(Boolean);
+  for(const e of bills)if(e.name==='Zepto'&&!e.pending){
+    for(const key of identifiers(e))counts.set(key,(counts.get(key)||0)+1);
+  }
   for(const e of bills){
     if(e.pending||['Returned','Notice','Cancelled','Failed','Paused','Expired','Trial'].includes(e.status)||!e.paise)continue;
     const key=e.key;
     const pool=(byAmount.get(e.status==='Refund'?-e.paise:e.paise)||[]).filter(p=>
-      (!e.bank||!p.bank||e.bank.toLowerCase()===p.bank.toLowerCase())&&
+      !p.conflict&&(!e.bank||!p.bank||e.bank.toLowerCase()===p.bank.toLowerCase())&&
       (!e.account||!p.account||e.account===p.account)&&
       (!e.alias||!p.alias||e.alias===p.alias)&&
       (!e.ref||!p.ref||e.ref===p.ref)&&(!p.name||p.name==='Unidentified billing'||p.name===e.name));
@@ -55,9 +60,11 @@ export function pairBills(bills,payments,choices){
     const requested=decisions.get(key);
     const auto=e.cod||e.status==='Refund'?[]:candidates.filter(p=>p.name===e.name&&p.name!=='Unidentified billing'&&
       (e.source==='Receipt'&&e.order?new Date(p.at).toDateString()===new Date(e.at).toDateString():Math.abs(p.at-e.at)<900000));
-    const hits=requested!=null?candidates.filter(p=>p.id===requested):exact.length?exact:auto;
+    // Never guess between two purchases with the same reference or order.
+    const conflict=e.name==='Zepto'&&identifiers(e).some(k=>counts.get(k)>1);
+    const hits=requested!=null?candidates.filter(p=>p.id===requested):conflict?[]:exact.length?exact:auto;
     const mode=requested!=null?'Your selection':exact.length?'Same UPI reference':'Merchant, amount and time';
-    review.push({event:e,candidates,requested});
+    review.push({event:e,candidates,requested,conflict});
     if(hits.length===1)proposals.push({id:hits[0].id,event:e,mode,rank:requested!=null?3:exact.length?2:1});
   }
   for(const {id,event,mode,rank} of proposals){

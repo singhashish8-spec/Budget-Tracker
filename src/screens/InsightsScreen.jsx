@@ -1,3 +1,4 @@
+import SpendingComparison from '../components/SpendingComparison';
 import { enteredRupees } from '../domain/money.ts';
 import { useState } from 'react';
 import { colors } from '../theme/tokens';
@@ -62,6 +63,7 @@ export default function InsightsScreen() {
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 24, fontWeight: 700, padding: '0 4px' }}>Insights</div>
 
+      <SpendingComparison/>
       <NetWorthCard assets={assets} liab={liab} items={state.netWorthItems} onAdd={addNetWorthItem} onDelete={deleteNetWorthItem} />
       <ProjectionCard p={projection} />
       {biz.count > 0 && <BusinessCard biz={biz} onOpen={() => go('transactions')} />}

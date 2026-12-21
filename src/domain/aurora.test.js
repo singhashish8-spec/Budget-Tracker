@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {defaults,preferences,groupMerchants,matchActivity,evidenceMap} from './aurora.js';
+import {spendingComparison,reviewSummary,defaults,preferences,groupMerchants,matchActivity,evidenceMap} from './aurora.js';
 
 const now=new Date(2027,0,4);
 const rows=[
@@ -33,4 +33,26 @@ test('local tags and stars survive preference validation and invalid routes fall
   assert.deepEqual(p.tools,defaults.tools);
   assert.equal(p.start,'home');
   for(const scope of ['Shopping','UPI','Family','Starred'])assert.deepEqual(matchActivity(rows,map,p,'',scope),[rows[0]]);
+});
+test('review counts only pending decisions and counts each capture once',()=>{
+  const receipts=[{requested:''},{requested:null}];
+  assert.deepEqual(reviewSummary([{cat:null},{adjustment:'Duplicate'}],[{id:1}],[{id:1},{id:2,action:'ignore'}],receipts),
+    {total:3,categories:1,payments:1,open:[receipts[1]]});
+});
+test('custom Home sizes allow only supported blocks and restore defaults',()=>{
+  assert.deepEqual(preferences({sizes:{Merchants:'Large',Review:'Wide',fake:'Small'}}).sizes,{Merchants:'Large'});
+  assert.deepEqual(preferences({sizes:{}}).sizes,{});
+});
+test('compare like dates across years and avoid double counting posted refunds',()=>{
+  const activity=[...rows,{...rows[0],id:'d',occurred_at:+new Date(2026,11,2)},{...rows[0],id:'e',netPaise:0,occurred_at:+now}];
+  for(const dim of ['Category','Merchant','Payment app']){
+    const r=spendingComparison(activity,map,[],dim,0,now);
+    assert.equal(r.spent,1505);
+    assert.equal(r.prior,50025);
+    assert.equal(r.income,0);
+    assert.equal(r.groups.reduce((s,g)=>s+g.spent,0),r.spent);
+  }
+  assert.equal(spendingComparison(activity,map,[],'Merchant',-1,now).spent,100050);
+  const march=spendingComparison([],map,[],'Category',0,new Date(2024,2,31));
+  assert.equal(+march.previousEnd,+new Date(2024,2,1));
 });

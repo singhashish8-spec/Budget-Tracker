@@ -5,7 +5,7 @@ import { colors, fonts, radii, tracking, type } from '../theme/tokens';
 import { fmt } from '../utils/currency';
 import { currentMonthKey, currentMonthLabel, ordinal, daysUntilPayday, payCycleWindow } from '../utils/date';
 import { useApp } from '../state/useApp';
-import { billRow, alertCount, topCategories, homeTotals, inWindow, goalsSummary, categoryDetail, warrantyList, subscriptionPriceChanges, spendingForecast } from '../state/selectors';
+import { billRow, topCategories, homeTotals, inWindow, goalsSummary, categoryDetail, warrantyList, subscriptionPriceChanges, spendingForecast } from '../state/selectors';
 import * as haptics from '../services/haptics';
 import DuplicateBanner from '../components/DuplicateBanner';
 import Amount from '../components/Amount';
@@ -26,7 +26,7 @@ function nextDueDate(dueDay, now) {
 }
 
 export default function HomeScreen() {
-  const { state, go, goReview, set, openDetail, togglePrivacy, scanSms } = useApp();
+  const { state, go, set, openDetail, togglePrivacy, scanSms } = useApp();
   const { txns, categories } = state;
   // Spending resets on payday, not on the 1st — so the headline figure matches
   // the money you actually have to work with this cycle.
@@ -41,7 +41,7 @@ export default function HomeScreen() {
   // Every selector below walks the full transaction array, and this screen
   // re-renders on any state change anywhere in the app (one shared context).
   // Without memoisation the whole set recomputed on every keystroke elsewhere.
-  const alerts = useMemo(() => alertCount(txns), [txns]);
+
   const cycle = useMemo(() => (period
     ? { start: new Date(period.y, period.m, 1), end: new Date(period.y, period.m + 1, 1), calendar: true }
     : payCycleWindow(state.salaryDay)), [period, state.salaryDay]);
@@ -239,20 +239,6 @@ export default function HomeScreen() {
           </div>
         </> : <Amount style={{ color: colors.accentGreen3 }}>No income recorded for this period</Amount>}
       </div>
-
-      {alerts > 0 && (
-        <button
-          onClick={() => { haptics.select(); goReview(); }}
-          style={{ display: 'flex', alignItems: 'center', gap: 12, background: colors.dangerTint, border: `1px solid ${colors.dangerBorder}`, borderRadius: radii.cardTight, padding: '13px 14px', cursor: 'pointer', textAlign: 'left', width: '100%' }}
-        >
-          <div style={{ width: 34, height: 34, borderRadius: '50%', background: colors.danger, color: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: type.title, flexShrink: 0 }}>!</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: type.callout, fontWeight: 600, color: colors.dangerDark }}>{alerts} transaction{alerts === 1 ? '' : 's'} need{alerts === 1 ? 's' : ''} review</div>
-            <div style={{ fontSize: type.footnote, color: colors.dangerDark, opacity: 0.75 }}>Choose a category</div>
-          </div>
-          <div style={{ fontSize: type.body, fontWeight: 600, color: colors.danger }}>Review</div>
-        </button>
-      )}
 
       <details><summary>How this total works</summary>
         Spending includes recorded expenses after linked adjustments. Income minus spending for this period is <Amount>{fmt(income-spend)}</Amount>. This figure excludes opening balances.

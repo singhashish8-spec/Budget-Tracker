@@ -100,3 +100,9 @@
 [data-size=Large] .au-row button {font-size:18px}
 [data-size=Large] .au-row small {font-size:15px}
 :root[data-theme=dark] [data-amoled=true] {--c-bgApp:#000;--wash:none;--c-cardSurface:#111116;background:#000!important}
+.home-tools[data-card=Small] button span {width:36px;height:36px}
+.home-tools[data-card=Large] {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.home-tools[data-card=Large] button {font-size:15px;padding:8px;background:var(--c-cardSurface);border-radius:18px}
+.au-quick[data-card=Large] {display:grid;gap:10px;padding:16px;border-radius:20px;background:var(--c-cardSurface)}
+.au-quick[data-card=Medium] {padding-block:6px}
+.au-quick[data-card=Small] input {padding-block:8px!important;min-height:44px}

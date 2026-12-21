@@ -71,3 +71,4 @@ history in one screen.
 | May Aurora development start? | Session 70 · Owner paused all development code until explicitly authorised. WhatsApp and BHIM interaction patterns are discussion references only. |
 | Which Aurora direction was selected? | Session 71 · Hybrid Home with financial summary, four shortcuts and merchant activity. The [brief](aurora-design-brief.md) distinguishes proposals from the direction. No development authorisation. |
 | Is the development hold lifted? | Session 72 · Yes. Owner approved hybrid design and requested implementation. Development branch only until release request. |
+| What is approved for the second Aurora release? | Session 75 · Owner accepted priorities 01–04 together and Air 1.12.0 after verification. |

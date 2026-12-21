@@ -9,7 +9,7 @@ export const shortcuts={
 };
 export const profiles=['Personal','Family','Office','Project','Reimbursable'];
 export const blocks=['Shortcuts','Merchants','Quick add','Review'];
-export const defaults={tools:Object.keys(shortcuts).slice(0,4),blocks,hidden:[],pins:[],archives:[],stars:[],tags:{},queries:[],start:'home',density:'Comfortable',size:'Standard',amoled:false};
+export const defaults={sizes:{},tools:Object.keys(shortcuts).slice(0,4),blocks,hidden:[],pins:[],archives:[],stars:[],tags:{},queries:[],start:'home',density:'Comfortable',size:'Standard',amoled:false};
 export function preferences(value){
   const out={...defaults};
   if(!value||typeof value!=='object')return out;
@@ -19,6 +19,7 @@ export function preferences(value){
   for(const [key,keys] of [['blocks',blocks],['tools',Object.keys(shortcuts)]]){
     if(Array.isArray(value[key])&&value[key].length===4&&new Set(value[key]).size===4&&value[key].every(v=>keys.includes(v)))out[key]=value[key];
   }
+  if(value.sizes)out.sizes=Object.fromEntries(blocks.filter(k=>['Small','Large'].includes(value.sizes[k])).map(k=>[k,value.sizes[k]]));
   if(value.tags&&typeof value.tags==='object')out.tags=Object.fromEntries(Object.entries(value.tags).filter(([,v])=>profiles.includes(v)));
   if(['transactions','home','insights'].includes(value.start))out.start=value.start;
   if(value.density==='Compact')out.density=value.density;
@@ -84,4 +85,41 @@ export function matchActivity(rows,map,prefs,query='',scope='All',now=new Date()
     const hay=[t.merchant,t.account,t.note,t.amount,t.method,t.cat,labels.get(t.cat),iso(d),info.app,info.bank,info.ref,info.payee,info.vpa,evidence?.name,evidence?.order,...(evidence?.products||[]).map(p=>p.label)].join(' ').toLowerCase();
     return terms.every(word=>hay.includes(word));
   });
+}
+
+// Count decisions, never money. A saved "keep separate" can be reopened.
+export function reviewSummary(txns,captures,pending,receipts){
+  const categories=txns.filter(t=>!t.cat&&!t.adjustment).length;
+  const payments=new Set([...captures,...pending.filter(r=>!r.action)].map(r=>r.id)).size;
+  const open=receipts.filter(r=>r.requested!=='');
+  return {categories,payments,open,total:categories+payments+open.length};
+}
+
+// Both windows use local midnight. Include the same day number in the previous
+// month, clamped to its end. Historical comparisons use whole calendar months.
+export function spendingComparison(rows,map,categories,dimension,offset=0,now=new Date()){
+  const date=(n,d=1)=>new Date(now.getFullYear(),now.getMonth()+offset+n,d);
+  const start=date(0),previous=date(-1);
+  const end=offset?date(1):date(0,now.getDate()+1);
+  const previousEnd=offset?start:new Date(Math.min(+start,+date(-1,now.getDate()+1)));
+  const names=new Map(categories.map(c=>[c.id,c.label]));
+  const groups=new Map();
+  let spent=0,prior=0,income=0;
+  for(const t of rows){
+    const at=paymentTime(t);
+    const current=at>=start&&at<end;
+    if(!current&&!(at>=previous&&at<previousEnd))continue;
+    const amount=transactionPaise(net(t));
+    if(!amount)continue;
+    if(t.type==='income'){if(current)income+=amount;continue;}
+    if(t.type!=='expense')continue;
+    const label=dimension==='Merchant'?merchantOf(t,map):dimension==='Payment app'?
+      (t.upiInfo?.app||map.get(t.id)?.app||t.method||'Unknown'):names.get(t.cat)||'Uncategorised';
+    const key=label.toLowerCase();
+    const g=groups.get(key)||{key,label,spent:0,prior:0,rows:[]};
+    if(current){spent+=amount;g.spent+=amount;g.rows.push(t);}
+    else {prior+=amount;g.prior+=amount;}
+    groups.set(key,g);
+  }
+  return {start,end,previous,previousEnd,spent,prior,income,groups:[...groups.values()].sort((a,b)=>b.spent-a.spent||b.prior-a.prior)};
 }

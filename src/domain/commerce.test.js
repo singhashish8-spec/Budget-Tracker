@@ -228,3 +228,25 @@ test('renewal holds preserve local dates and skip stopped plans',()=>{
   const plans=[{name:'Service',next:+new Date(2026,11,25,11),cycle:'Weekly',price:9900},{next:0,price:10000}];
   assert.deepEqual(renewalHolds(plans,'2026-12-25','2027-01-08').map(h=>h.due),['2026-12-25','2027-01-01']);
 });
+test('Zepto order and BHIM reference-only alert enrich one SMS debit in either order',()=>{
+  const ref='123456789012';
+  const ledger=[{...pay(1,'Processor'),sms_address:'AD-HDFCBK',source:'sms',upiInfo:{app:'BHIM',ref}}];
+  const sms={1:['A/c XX1234 debited ₹125 UPI Ref '+ref]};
+  const alert={...receipt('Zepto paid ₹125 UPI Ref '+ref,at,'Zepto'),key:'a'};
+  const invoice={...bill,ref,key:'b'};
+  for(const events of [[alert,invoice],[invoice,alert]]){
+    const r=project(ledger,events,sms);
+    assert.equal(r.orders.length,1);
+    assert.equal(r.orders[0].order,'ZX1234');
+    assert.equal(r.orders[0].bank,'HDFC Bank');
+    assert.equal(r.orders[0].app,'BHIM');
+    assert.equal(r.orders[0].products.length,2);
+    assert.equal(r.review.length,0);
+  }
+  assert.equal(project(ledger,[invoice],{1:['UPI Ref 999999999999']}).review.length,1);
+  for(const conflict of [{order:'ZX5678'},{account:'4567',order:''},{paise:5500}]){
+    const r=project(ledger,[{...invoice,account:'1234'},{...invoice,key:'c',...conflict}],sms);
+    assert.equal(r.review.length,2);
+    assert.ok(r.orders.every(x=>!x.linked));
+  }
+});

@@ -1,13 +1,13 @@
-import {useState} from 'react';
+import {useState,useEffect} from 'react';
 import {useApp} from '../state/useApp';
 import {useAurora,useEvidence} from '../state/useAurora';
-import {groupMerchants,shortcuts} from '../domain/aurora';
+import {groupMerchants,shortcuts,reviewSummary} from '../domain/aurora';
 import {txnWhen} from '../utils/date';
 import {fmt} from '../utils/currency';
 import {Card,Icon} from './ui';
 import Amount from './Amount';
 import QuickAddBar from './QuickAddBar';
-import {isShopping} from '../domain/commerce';
+import {reviewRows} from '../db/repo';
 
 export function MerchantList({rows,map,limit}){
   const {set,go,openCategorySheet}=useApp();
@@ -31,7 +31,15 @@ export function HomeHub({rows,children}){
   const {state,set,go}=useApp();
   const {prefs}=useAurora();
   const {data,map}=useEvidence();
-  const review=data?.review||[],shopping=review.filter(r=>isShopping(r.event.name)).length;
+  const [pending,update]=useState(null);
+  useEffect(()=>{
+    let active=true;
+    reviewRows('local.review.').then(rows=>{if(active)update(rows);}).catch(()=>{if(active)update(null);});
+    return ()=>{active=false;};
+  },[state.txns,state.captureQueue,state.billRevision]);
+  const review=reviewSummary(state.txns,state.captureQueue,pending||[],data?.review||[]);
+  const label=pending&&data&&!data.error&&!state.privacy?'Review inbox · '+review.total:'Review inbox';
+  const reviewButton=<button className="review-link" onClick={()=>go('inbox')}>{label} ›</button>;
   function activity(search){
     set({activityView:search?'Timeline':'Merchants',scope:'All',filter:'all',search:'',focusSearch:search});
     go('transactions');
@@ -43,13 +51,19 @@ export function HomeHub({rows,children}){
       <button onClick={()=>set({shield:true})}>Hide screen</button>
     </div>
     {data?.error&&<p>Receipt history unavailable. Showing ledger entries.</p>}
+    {prefs.hidden.includes('Review')&&review.total>0&&reviewButton}
     {prefs.blocks.filter(k=>!prefs.hidden.includes(k)).map(k=>{
-      if(k==='Shortcuts')return <div className="home-tools" key={k}>{prefs.tools.map(route=><button key={route} onClick={()=>go(route)}><span><Icon name={shortcuts[route][1]} size={22}/></span>{shortcuts[route][0]}</button>)}</div>;
-      if(k==='Quick add')return <QuickAddBar key={k}/>;
-      if(k==='Review')return <div key={k}>{children}
-        {!state.privacy&&[shopping,review.length-shopping].map((count,i)=>count>0?<button key={i} className="review-link" onClick={()=>go(i?'subscriptions':'purchases')}>Review {count} {i?'subscription':'shopping'} receipt{count===1?'':'s'}</button>:null)}
-        <button className="au-btn" onClick={()=>go('inbox')}>Review inbox ›</button></div>;
-      return <Card key={k}><div className="au-actions"><b>Recent merchants</b><button onClick={()=>activity(false)}>See all</button></div><MerchantList rows={rows} map={map} limit={5}/></Card>;
+      const size=prefs.sizes[k]||'Medium';
+      if(k==='Shortcuts')return <div data-card={size} className="home-tools" key={k}>{prefs.tools.map(route=><button key={route} onClick={()=>go(route)}><span><Icon name={shortcuts[route][1]} size={22}/></span>{shortcuts[route][0]}</button>)}</div>;
+      if(k==='Quick add')return <div key={k} data-card={size} className="au-quick">
+        {size==='Large'&&<b>Quick add</b>}<QuickAddBar/>
+        {size==='Large'&&<small>Try “500 groceries” or “got 5000 salary”.</small>}
+      </div>;
+      if(k==='Review')return <div key={k} data-card={size}>{children}{reviewButton}
+        {size!=='Small'&&!state.privacy&&data&&!data.error&&pending&&<small>{review.payments} payments · {review.open.length} receipts · {review.categories} categories</small>}
+        {size==='Large'&&!state.privacy&&review.open.slice(0,3).map(({event:e})=><p key={e.key}>{e.name} · {e.order||'Check receipt'}</p>)}
+      </div>;
+      return <Card key={k}><div className="au-actions"><b>Recent merchants</b><button onClick={()=>activity(false)}>See all</button></div><MerchantList rows={rows} map={map} limit={{Small:2,Medium:5,Large:10}[size]}/></Card>;
     })}
   </>;
 }

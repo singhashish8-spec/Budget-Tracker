@@ -1,3 +1,4 @@
+import ReceiptQueue from '../components/ReceiptQueue';
 import {renewalHolds} from '../domain/billing.js';
 import {summary} from '../services/commerce.js';
 import { compareLoan, eligibleDebit, loanDate, suggestedDebit } from '../domain/loans.js';
@@ -40,9 +41,10 @@ export default function PlanningTools({section,receipts=[]}) {
     const sms=await repo.getSetting('local.reviewSms')==='1';
     const shop=section==='orders'?JSON.parse(await repo.getSetting('local.shop','{"enabled":[],"orders":[]}')):null;
     const links=section==='inbox'?await repo.reviewRows(prefix):[];
-    update({records,rows,sms,shop,links});
+    const bills=section==='inbox'?await summary(state.txns):null;
+    update({records,rows,sms,shop,links,receipts:bills});
   }
-  useEffect(()=>{ refresh().catch(()=>showToast('Could not load records','error')); },[section,state.txns]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(()=>{ refresh().catch(()=>showToast('Could not load records','error')); },[section,state.txns,state.billRevision]); // eslint-disable-line react-hooks/exhaustive-deps
   async function run(fn){
     if (busy) return;
     block(true);
@@ -55,12 +57,13 @@ export default function PlanningTools({section,receipts=[]}) {
   const props={...data,run,state};
   return <fieldset disabled={busy} style={{...stack,padding:14,background:colors.cardSurface,border:0,borderRadius:16,minWidth:0}}>
     {section==='inbox' && <>
+      <ReceiptQueue data={data} run={run}/>
       <Corrections {...props}/>
       <label><input type="checkbox" checked={data.sms} onChange={()=>run(()=>repo.setSetting('local.reviewSms',data.sms?'0':'1'))}/> Review future SMS before posting</label>
       <small>SMS access is separate. Pay-later messages always need review. Pending items and undo history stay on this device and are excluded from backups.</small>
       <Button onClick={()=>go('upi')}>UPI activity · {state.captureQueue.filter(x=>x.app).length} app alerts</Button>
       <Button onClick={()=>go('csvImport')}>Import statement</Button>
-      {!state.captureQueue.length && !data.rows.some(r=>!r.action) && <p>No pending items</p>}
+      {!state.captureQueue.length && !data.rows.some(r=>!r.action) && <p>No pending items from SMS or notifications</p>}
       {[...state.captureQueue.filter(x=>!x.app),...data.rows.filter(r=>!r.action)].map(r=><Candidate key={r.id} row={r} txns={state.txns} decide={(item,action,link)=>run(async()=>{
         if (!r.key) await repo.enqueueReview([r]);
         await repo.decideReview(item,action,link);

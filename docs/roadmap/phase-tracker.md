@@ -102,3 +102,6 @@ Verify on small and large phones before final release. This proposal does not au
 
 ## Session 72 · Phase 7 resumed
 Aurora merchant histories, Home configuration, calendar, recap, Activity search and tags in progress on the web candidate. Pending device acceptance, remaining design work and release.
+
+## Session 75 · Aurora second release
+Review decisions, Zepto receipt evidence, spending comparisons and three sizes per Home block. Pending physical payment verification, private attachments, accessibility and privacy pass.

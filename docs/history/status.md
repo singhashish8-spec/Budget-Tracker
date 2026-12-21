@@ -3,6 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 21 December 2026
+[Session 75](sessions/2026-12-21-session-75.md) · Aurora 1.12.0 candidate. Review, receipt matching, Insights and configurable card sizes. Awaiting release checks.
 [Session 74](sessions/2026-12-21-session-74.md) · Android checks passed. Unified review proposed next. Physical Zepto payment validation pending.
 [Session 73](sessions/2026-12-21-session-73.md) · Signed Aurora 1.11.0 live on RC4. Feed 8f37fe7 verified against request 8eafb27. Phone activation pending.
 [Session 72](sessions/2026-12-21-session-72.md) · 1db7fbb passed 186 tests, both browser jobs and the Android API 35 upgrade rehearsal. Aurora Home, Activity, merchant histories, calendar, grouped Explore, invoice import and recap in development only. Live 1.10.0 unchanged.

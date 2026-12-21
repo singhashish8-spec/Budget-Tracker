@@ -29,6 +29,9 @@ function Customise(){
     </Card>
     <Card><b>Dashboard order</b>
       {p.blocks.map((name,i)=><div className="au-actions" key={name}>{name}
+        <select aria-label={name+' card size'} value={p.sizes[name]||'Medium'} onChange={e=>save({sizes:{...p.sizes,[name]:e.target.value}})}>
+          {['Small','Medium','Large'].map(size=><option key={size}>{size}</option>)}
+        </select>
         <button onClick={()=>save({hidden:flip(p.hidden,name)})}>{p.hidden.includes(name)?'Show':'Hide'}</button>
         <button aria-label={'Move '+name+' up'} disabled={!i} onClick={()=>move(i,i-1)}>↑</button>
         <button aria-label={'Move '+name+' down'} disabled={i===p.blocks.length-1} onClick={()=>move(i,i+1)}>↓</button>
@@ -39,7 +42,7 @@ function Customise(){
         <label className="au-actions" key={key}>{label}<select value={p[key]} onChange={e=>save({[key]:e.target.value})}>{options.map(v=><option key={v} value={v}>{v==='transactions'?'Activity':v}</option>)}</select></label>)}
       <label><input type="checkbox" checked={p.amoled} onChange={e=>{if(e.target.checked)setThemeMode('dark');save({amoled:e.target.checked});}}/> Black background in dark mode</label>
       <div className="au-actions">
-        <button onClick={()=>save(Object.fromEntries(['tools','blocks','hidden','density','size','amoled','start'].map(k=>[k,defaults[k]])))}>Reset layout</button>
+        <button onClick={()=>save(Object.fromEntries(['sizes','tools','blocks','hidden','density','size','amoled','start'].map(k=>[k,defaults[k]])))}>Reset layout</button>
         {undo&&<button onClick={undo}>Undo</button>}
       </div>
     </Card>

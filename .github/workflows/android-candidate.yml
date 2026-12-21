@@ -28,7 +28,7 @@ jobs:
       - name: Embed the original RC4 web build before testing the candidate over air
         run: |
           set -eu
-          test "$(cat web-version.txt)" = "1.11.0"
+          test "$(cat web-version.txt)" = "1.12.0"
           mv dist "$RUNNER_TEMP/candidate-web"
           git worktree add --detach "$RUNNER_TEMP/rc4" f329368c18d9ffb820c32d80009db5db54469a86
           (cd "$RUNNER_TEMP/rc4" && npm ci --legacy-peer-deps --no-audit --no-fund && npm run build)
