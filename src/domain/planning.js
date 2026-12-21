@@ -1,3 +1,4 @@
+import { eligibleDebit } from './loans.js';
 import { service, stores } from './commerce.js';
 import { transactionPaise } from './money.ts';
 import { parseCsv, detectDelimiter } from '../services/csvImport.js';
@@ -20,7 +21,7 @@ export function instalment(r, month, records, txns) {
   let conflict = false;
   for (const x of items) {
     if (!Number.isSafeInteger(x.paise) || x.paise<=0 || !validDay(x.date) || x.due!==due || x.expected!==expected ||
-      (x.txn && (!txns.some(t=>t.id===x.txn && t.type==='expense' && transactionPaise(t.amount)===x.paise)
+      (x.txn && (!txns.some(t=>t.id===x.txn && eligibleDebit(t) && transactionPaise(t.amount)===x.paise)
       || records.filter(p=>p.txn===x.txn).length!==1))) conflict=true;
     else paid+=x.paise;
   }

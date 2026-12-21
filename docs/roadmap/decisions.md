@@ -65,3 +65,4 @@ history in one screen.
 | When may COD or refund evidence match automatically? | Session 64 · Require a unique compatible reference and amount. Keep pending notices separate. Otherwise review the recorded movement. |
 | How are subscription accounts separated? | Session 65 · Group imported receipts by provider and optional nickname. Keep unmatched charges unassigned. Show reminders inside Subscriptions. No automatic cancellation or billing. |
 | How is the daily allowance calculated? | Session 66 · Divide verified funds after unique reserves by local calendar days up to but excluding payday. Round down to paise. Keep wealth, projected surplus and hypothetical purchases outside the ledger. |
+| How are loan projections handled? | Session 67 · Use statement inputs and fixed EMI for a temporary monthly projection. Do not infer principal from remaining instalments. A simulation cannot close a loan or post an expense. |

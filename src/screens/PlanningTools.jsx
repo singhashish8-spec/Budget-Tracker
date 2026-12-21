@@ -1,3 +1,4 @@
+import { compareLoan, eligibleDebit, loanDate, suggestedDebit } from '../domain/loans.js';
 import { compatible, kinds, prefix } from '../domain/reconciliation.js';
 import { shoppingReview } from '../domain/shopping.ts';
 import { outlook, simulate } from '../domain/outlook.js';
@@ -96,6 +97,44 @@ function Candidate({row,txns,decide}){
   </div>;
 }
 
+function LoanComparison({loan,month}){
+  const [values,setValues]=useState({principal:'',rate:'',extra:'',fee:''});
+  const [limit,show]=useState(12);
+  const labels={principal:'Opening principal (₹)',rate:'Annual interest rate (%)',extra:'Extra principal payment (₹, optional)',fee:'Prepayment fee (₹, optional)'};
+  let result,error;
+  if(values.principal&&values.rate){
+    try{
+      result=compareLoan({principal:transactionPaise(values.principal),rate:transactionPaise(values.rate),
+        emi:transactionPaise(loan.amount),month,day:Number(loan.due_day),
+        extra:transactionPaise(values.extra||'0'),fee:transactionPaise(values.fee||'0')});
+    }catch(e){error=/^(Check|EMI)/.test(e.message)?e.message:'Use non-negative numbers with up to two decimals.';}
+  }
+  return <details>
+    <summary>Principal, interest and early repayment</summary>
+    <div style={stack}>
+      <small>Enter the balance before interest for {month}. Assumes a fixed annual rate divided by 12, constant EMI of {fmtInr(loan.amount)} and extra principal paid at the start of that month. Estimates exclude other charges. Check your lender statement.</small>
+      <small>This preview does not change payments, reminders or balances. Inputs clear when you leave or change month.</small>
+      {Object.entries(labels).map(([key,label])=><Input key={key} label={label} value={values[key]} change={v=>{show(12);setValues({...values,[key]:v});}}/>)}
+      {error&&<span role="alert">{error}</span>}
+      {result&&<>
+        <b>Current schedule · {result.base.rows.length} instalments</b>
+        <span>Interest {money(result.base.interest)} · Ends {result.base.rows.at(-1).due}</span>
+        {result.base!==result.revised&&<>
+          <b>{result.months} fewer instalments</b>
+          <span>Revised interest {money(result.revised.interest)} · {result.revised.rows.length?'Ends '+result.revised.rows.at(-1).due:'Full principal paid upfront'}</span>
+          <span>{result.saved<0?'Extra cost after fee':'Savings after fee'} · {money(Math.abs(result.saved))}</span>
+        </>}
+        {result.revised.rows.length>0&&<b>Estimated payment breakdown</b>}
+        {result.revised.rows.slice(0,limit).map(r=><div key={r.due}>
+          <b>{r.due} · {money(r.payment)}</b><br/>
+          <small>Principal {money(r.capital)} · Interest {money(r.charge)} · Balance {money(r.balance)}</small>
+        </div>)}
+        {limit<result.revised.rows.length&&<Button onClick={()=>show(limit+12)}>Show more months</Button>}
+      </>}
+    </div>
+  </details>;
+}
+
 function Emi({records,state,run}){
   const loans=state.reminders.filter(r=>r.kind==='emi');
   const [id,choose]=useState(loans[0]?.id||'');
@@ -106,17 +145,34 @@ function Emi({records,state,run}){
   const [closed,close]=useState(false);
   const loan=loans.find(x=>x.id===id);
   const row=loan && validDay(month+'-01') && instalment(loan,month,records,state.txns);
-  const options=state.txns.filter(t=>t.type==='expense'&&!records.some(p=>p.txn===t.id));
+  const options=state.txns.filter(t=>eligibleDebit(t)&&!records.some(p=>p.txn===t.id));
+  const suggested=options.filter(t=>suggestedDebit(t,loan,row));
+  const changeMonth=v=>{period(v);link('');close(false);edit('');};
   const payment=options.find(t=>t.id===txn);
   const history=records.filter(p=>p.loan===id).sort((a,b)=>b.month.localeCompare(a.month));
   if (!loans.length) return <p>Create a Loan / EMI in Reminders to record payments.</p>;
   return <>
     <Select label="Loan" value={id} change={v=>{choose(v);link('');close(false);edit('');}} options={loans.map(r=>[r.id,r.label])}/>
-    <Input label="Instalment month" type="month" value={month} change={period}/>
+    <Input label="Instalment month" type="month" value={month} change={changeMonth}/>
+    {loan&&validDay(month+'-01')&&<details>
+      <summary>Payment calendar · previous 3 and next 8 months</summary>
+      <div style={stack}>
+        <small>Past due dates with missing evidence need review. A missing record does not prove a missed payment.</small>
+        {Array.from({length:12},(_,i)=>loanDate(month,i-3,1).slice(0,7)).map(m=>{
+          const entry=instalment(loan,m,records,state.txns);
+          if(!entry)return null;
+          return <Button key={m} onClick={()=>changeMonth(m)}>{entry.due} · {entry.status}
+            {entry.outstanding>0?' · '+money(entry.outstanding)+(entry.due<today()?' past due · verify':' remaining'):''}</Button>;
+        })}
+      </div>
+    </details>}
     {!row?<p>Choose a month within the loan schedule.</p>:<>
       <b>{row.due} · {row.status}</b>
       <span>Recorded {money(row.paid)} of {money(row.expected)}</span>
+      {row.status!=='Closed'&&!history.some(p=>p.closed&&p.month===month)&&<LoanComparison key={id+month} loan={loan} month={month}/>}
       {!!row.outstanding && <>
+        {!!suggested.length&&<small>Possible EMI payments within seven days of the due date. Verify before recording.</small>}
+        {suggested.map(t=><Button key={t.id} onClick={()=>link(t.id)}>Select {describe(t)[1]}</Button>)}
         <Select label="Existing expense or leave blank for manual evidence" value={txn} change={link} options={options.map(describe)}/>
         {!txn && <><Input label="Payment date" type="date" value={date} change={when}/><Input label="Payment amount (₹)" value={amount} change={edit}/></>}
         <label><input type="checkbox" checked={closed} onChange={e=>close(e.target.checked)}/> Loan closed after this instalment</label>

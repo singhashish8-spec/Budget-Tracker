@@ -64,3 +64,5 @@ Session 64 · 29, 34–36. Added Instamart, BigBasket, Myntra and Meesho imports
 Session 65 · Phase 4 candidate. Account nicknames, tiers, trials, retries, paid-through dates, overlap, price changes and renewal reminders in Subscriptions. Check real Google Play and direct billing templates, unlabelled accounts, cancellation timing and device behaviour. No background notification delivery.
 
 Session 66 · Phase 5 candidate 56–68 in Settings → Until payday. Verified daily allowance, commitment timeline, purchase preview, monthly review, merchant anomalies, budget pace and overages, three-month savings outlook and recorded net worth. Enter non-EMI commitments manually. Validate physical-device rollover and real account coverage.
+
+Session 67 · Phase 6 candidate 69–76. Select matching EMI debit suggestions, inspect a payment calendar and simulate opening principal, interest, balances and prepayments with fees in EMI history. Actual closure remains explicit evidence. No lender connection or automatic settlement.
