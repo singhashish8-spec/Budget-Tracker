@@ -3,6 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 21 December 2026
+[Session 80](sessions/2026-12-21-session-80.md) · [RC5 usability audit](../roadmap/aurora-rc5-audit.md) complete. Proposals only. Live versions unchanged.
 [Session 79](sessions/2026-12-21-session-79.md) · RC5 APK and Air 1.13.0 published and verified. Release 115bad4, feed fc42929. Android and browser checks passed.
 [Session 78](sessions/2026-12-21-session-78.md) · RC5 with web 1.13.0 adds direct shopping and billing alerts. 42deef5 passed 196 tests, browser and Android 15 emulator checks. Signed APK pending. Live 1.12.0 unchanged.
 [Session 77](sessions/2026-12-21-session-77.md) · Phase 11 release and device validation recommended. 1.13.0 awaits owner release instruction.
