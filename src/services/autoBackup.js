@@ -112,3 +112,26 @@ async function clearSnapshots() {
   }
   return removed;
 }
+
+// Read and verify under the same queue as rotation. Do not retain document payloads in status.
+export function inspectSnapshots(){
+  return enqueue(async()=>{
+    const results=[];
+    for(const path of [FILE,PREVIOUS]){
+      const previous=path===PREVIOUS;
+      try{
+        const text=await read({directory:Directory.Data,path});
+        const {when,count}=await decodeSnapshot(text);
+        results.push({previous,when,count,checked:!!JSON.parse(text).snapshotSha256});
+      }catch{results.push({previous,unavailable:true});}
+    }
+    return results;
+  });
+}
+
+export function previewSnapshot(previous){
+  return enqueue(async()=>{
+    const path=previous?PREVIOUS:FILE;
+    return (await decodeSnapshot(await read({directory:Directory.Data,path}))).data;
+  });
+}

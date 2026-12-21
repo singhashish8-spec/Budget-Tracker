@@ -332,6 +332,8 @@ test('native replay after commit cannot post twice, failed decisions can retry a
   await repo.applyUpi(payment);
   await assert.rejects(repo.applyUpi(payment),/UNIQUE/);
   await repo.skipAlert('event-2');
+  assert.deepEqual(await repo.captureReceipts(['event-2','missing','event-2']),new Set(['local.capture.event-2']));
+  assert.deepEqual(await repo.captureReceipts([]),new Set());
   await assert.rejects(repo.applyUpi({...payment,eventId:'event-2'}),/UNIQUE/);
   await repo.applyUpi({...payment,eventId:'event-3'});
   assert.equal((await repo.listTransactions()).length,2);
@@ -359,4 +361,13 @@ test('repair old decimal and stale integer paise without changing rupees, twice'
   assert.equal(await repairPaise(connection),2);
   assert.equal(await repairPaise(connection),0);
   assert.deepEqual(sql.prepare('SELECT amount,amount_paise FROM transactions ORDER BY id').all().map(r=>[r.amount,r.amount_paise]),[[0.29,29],[234,23400]]);
+});
+
+test('ambiguous settings are rejected before writing and missing files counted',async t=>{
+  const {sql,connection}=fixture(t);
+  const pair={key:'currency',value:'INR'};
+  await assert.rejects(restoreBackup(connection,{...backup,settings:[pair,pair]}),/duplicate setting/);
+  assert.equal(sql.prepare('SELECT COUNT(*) n FROM transactions').get().n,0);
+  const result=await restoreBackup(connection,{...backup,warrantyDocuments:[{id:'empty'}]},()=>{});
+  assert.equal(result.documentsSkipped,1);
 });

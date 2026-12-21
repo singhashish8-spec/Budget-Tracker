@@ -1,3 +1,6 @@
+import {journalKey,captureAdvice,captureJournal} from '../domain/automation.js';
+import {getSetting,removeReviewKey} from '../db/repo';
+import {reconnectListener} from '../services/shell.js';
 import {useEffect,useState,useRef} from 'react';
 import {useApp} from '../state/useApp';
 import {colors} from '../theme/tokens';
@@ -10,9 +13,10 @@ const action={minHeight:48,borderRadius:14,padding:10,fontWeight:600,color:color
 const time=n=>new Date(n).toLocaleString('en-IN',{dateStyle:'medium',timeStyle:'short'});
 
 export default function Connections(){
-  const {state,set,go,goBack}=useApp();
+  const {state,set,go,goBack,checkCaptures}=useApp();
   const latest=useRef(state);
   latest.current=state;
+  const [journal,history]=useState([]);
   const [info,update]=useState(null);
   const [busy,block]=useState(false);
   const [error,warn]=useState('');
@@ -20,6 +24,10 @@ export default function Connections(){
     const next=await shellStatus();
     if(!next?.history)throw Error();
     update(next);
+    try{
+      const rows=JSON.parse(await getSetting(journalKey,'[]'));
+      history(Array.isArray(rows)&&rows.length?captureJournal(rows.slice(1),rows[0],rows[0].at):[]);
+    }catch{history([]);}
     set({rcsCaptureEnabled:next.sources.length>0,captureQueue:latest.current.captureQueue.filter(c=>!c.eventId||next.sources.includes(c.app))});
     warn('');
   }
@@ -62,6 +70,20 @@ export default function Connections(){
         {info&&<button style={action} disabled={busy} onClick={()=>change(async()=>{await selectSources([]);goBack();})}>
           {info.sources.length?'Disconnect all':'Continue without capture'}</button>}
       </div>
+      {info&&<section style={card}>
+        <b>Automation status</b>
+        <span>{captureAdvice(info,journal[0]?.failed)}</span>
+        <span>{info.pending} queued · {info.dropped} expired or overflowed</span>
+        <small>Android collects allowed alerts in the background. The app checks while open and on resume. Repeated errors slow automatic checks to save battery.</small>
+        {info.granted&&!info.connected&&<button style={action} disabled={busy} onClick={()=>change(reconnectListener)}>Reconnect listener</button>}
+        <button style={action} disabled={busy||!info.granted||!info.sources.length} onClick={()=>change(()=>checkCaptures(true))}>Retry saved alerts</button>
+        {!state.privacy&&<details><summary>Recent processing attempts</summary>
+          <small>Last 20 local attempts. Counts include retries and can overlap. Empty polls are omitted.</small>
+          {!journal.length&&<p>No recorded attempts</p>}
+          {journal.map((r,i)=><p key={i}>{time(r.at)} · {r.failed?'Retry needed':'Checked'}<br/>{r.read} read · {r.linked} linked · {r.review} for review · {r.bills} bills · {r.ignored} unrecognised</p>)}
+          <button style={action} disabled={busy} onClick={()=>change(()=>removeReviewKey(journalKey))}>Clear processing history</button>
+        </details>}
+      </section>}
       {info?.available.map(name=>{
         const on=info.sources.includes(name);
         return <section style={card} key={name}>

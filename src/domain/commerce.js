@@ -5,6 +5,7 @@ const brands=['Netflix','JioHotstar','Amazon Prime','DramaBox','QuickTV','Kuku T
 const days=86400000;
 const num=s=>Math.round(Number(s?.replaceAll(',',''))*100)||0;
 const clean=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+const brandKeys=brands.map(b=>[b,clean(b)]);
 export const stores=['Amazon','Flipkart','Zepto','Blinkit','Instamart','BigBasket','Myntra','Meesho'];
 export const isShopping=name=>stores.includes(name);
 export function service(text){
@@ -19,7 +20,7 @@ export function service(text){
   if(/\bmeesho\b/i.test(text))return 'Meesho';
   if(!/amazon\s*(?:pay|prime)|prime video|audible|kindle/i.test(text)&&
     (/\bamazon(?:\.in|\s+(?:india|shopping|seller services|order|invoice|marketplace))\b/i.test(text)||/^amazon$/i.test(text.trim())))return 'Amazon';
-  return brands.find(b=>s.includes(clean(b)))||'';
+  return brandKeys.find(([,key])=>s.includes(key))?.[0]||'';
 }
 function group(label){
   if(/discount|coupon|savings/i.test(label))return 'Discount';
@@ -40,6 +41,7 @@ export function receipt(text,at,source){
   const s=text.slice(0,80000);
   if(/\b(otp|pin|password|verification code)\b/i.test(s))return null;
   const name=service(s);
+  if(!name&&!/subscription|membership|autopay|mandate|renewal|GPA\./i.test(s))return null;
   const order=s.match(/\b(?:order|invoice)\s*(?:id|no\.?|number)?[\s:#-]+((?=[a-z0-9.-]*\d)[a-z0-9.-]{4,60})/i)?.[1]||s.match(/GPA\.[\d.-]+/i)?.[0]||'';
   const cycle=/\b(weekly|per week|every (?:week|7 days))\b/i.test(s)?'Weekly':/\b(monthly|per month|every month)\b/i.test(s)?'Monthly':/\b(yearly|annual(?:ly)?|per year|every year)\b/i.test(s)?'Yearly':'';
   const status=isShopping(name)&&/refund/i.test(s)?'Refund':
@@ -67,7 +69,6 @@ export function receipt(text,at,source){
     if(products.length>=150)break;
   }
   if(products.length&&(!money||!/total|payable|amount paid/i.test(money[0])))money=null;
-  if(!name&&!/subscription|membership|autopay|mandate|renewal|GPA\./i.test(s))return null;
   const milestones=isShopping(name)?{}:subscriptionDates(s);
   const tier=isShopping(name)?'':s.match(/\b(?:plan\s*[:-]?\s*(basic|standard|premium|mobile|family|individual|super|gold|vip)|(basic|standard|premium|mobile|family|individual|super|gold|vip)\s+plan)\b/i);
   return {...(cod?{cod:true}:{}),...(pending?{pending:true}:{}),name:name||'Unidentified billing',at,order,cycle,status,source,products,paise:num(money?.[1]),

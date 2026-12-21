@@ -1,3 +1,5 @@
+import {inspectSnapshots,previewSnapshot} from '../services/autoBackup';
+import {mergeSummary} from '../domain/recovery';
 import AirPanel from './AirPanel.jsx';
 import {hasAir} from '../services/air.js';
 import { paired, shellStatus, resetCapture, reconnectListener } from '../services/shell.js';
@@ -54,6 +56,28 @@ export default function SettingsScreen() {
   const [pendingRestore, setPendingRestore] = useState(null);
   const [restoring, setRestoring] = useState(false);
   const restoreRef = useRef(null);
+  const [copies,setCopies]=useState([]);
+  const [reading,setReading]=useState(false);
+  const previewId=useRef(0);
+  const impact=pendingRestore?mergeSummary(pendingRestore,state.txns):null;
+  const inspect=async()=>{
+    setReading(true);
+    try{setCopies(await inspectSnapshots());}
+    finally{setReading(false);}
+  };
+  const preview=async load=>{
+    const id=++previewId.current;
+    setPendingRestore(null);
+    setReading(true);
+    try{
+      const data=await load();
+      if(previewId.current===id)setPendingRestore(data);
+    }catch{
+      if(previewId.current===id)showToast('Check the file, backup version and passphrase. Nothing was restored.','error');
+    }finally{
+      if(previewId.current===id){setPassphrase('');setReading(false);}
+    }
+  };
   // { phase, ... } where phase = idle | web | checking | uptodate | available |
   // downloading | ready | error. Drives the App-updates section.
   const [upd, setUpd] = useState({ phase: 'idle' });
@@ -107,17 +131,12 @@ export default function SettingsScreen() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    try {
-      setPendingRestore(await previewBackup(file, passphrase));
-      setPassphrase('');
-    } catch (err) {
-      setPendingRestore(null);
-      showToast(/passphrase|ZIP/.test(err?.message) ? err.message : 'Invalid or damaged backup', 'error');
-    }
+    await preview(()=>previewBackup(file,passphrase));
   };
 
   const confirmRestore = async () => {
-    if (!pendingRestore || restoring) return;
+    if (!pendingRestore || restoring || reading) return;
+    if(impact.changed&&!window.confirm('Replace amounts or directions on '+impact.changed+' existing transactions?'))return;
     setRestoring(true);
     try {
       const counts = await mergePreview(pendingRestore);
@@ -173,7 +192,7 @@ export default function SettingsScreen() {
   return (
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={() => (section ? (setPassphrase(''), setPendingRestore(null), setSection(null)) : goBack())} style={backBtnStyle}>
+        <button onClick={() => (section ? (previewId.current++, setPassphrase(''), setPendingRestore(null), setReading(false), setCopies([]), setSection(null)) : goBack())} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>{active ? active.label : 'Settings'}</div>
@@ -440,16 +459,30 @@ export default function SettingsScreen() {
             </div>
             <div style={{ fontSize: 13, fontWeight: 600, color: colors.primary }}>Import</div>
           </button>
+          <div style={{display:'grid',gap:10,paddingBlock:12}}>
+            <button disabled={restoring||reading} style={{color:colors.primary,minHeight:44}} onClick={inspect}>Check local recovery copies</button>
+            {reading&&<small role="status">Checking backup…</small>}
+            {copies.map(c=><div key={String(c.previous)}>
+              <b>{c.previous?'Previous copy':'Latest copy'}</b>
+              {c.unavailable?' · Missing or unreadable':<>
+                <div>{c.when?new Date(c.when).toLocaleString('en-IN'):'Date unknown'} · {c.count} records · {c.checked?'Checksum verified':'Legacy format without checksum'}</div>
+                <button style={{color:colors.primary,minHeight:44}} disabled={reading||restoring} onClick={()=>preview(()=>previewSnapshot(c.previous))}>Preview {c.previous?'previous':'latest'} copy</button>
+              </>}
+            </div>)}
+          </div>
           {pendingRestore && (
             <div role="region" aria-label="Restore preview" style={{padding:14, background:colors.bgApp, borderRadius:12, lineHeight:1.6}}>
               <strong>Review before restoring</strong>
               <div>{pendingRestore.transactions.length} transactions · {pendingRestore.budgets?.length ?? 0} budgets · {pendingRestore.goals?.length ?? 0} goals</div>
+              <div>{pendingRestore.exportedAt||'Date unavailable'} · Backup version {pendingRestore.backupVersion??1}</div>
+              <div>{impact.added} new · {impact.existing} matching IDs · {impact.changed} changed amounts or directions</div>
+              <div>{impact.documents} documents · {impact.missing} incomplete</div>
               <div>Matching records and preferences will be replaced. Other records stay on this device.</div>
               <button disabled={restoring} onClick={confirmRestore} style={{color:colors.primary, padding:12}}>{restoring ? 'Restoring…' : 'Merge backup'}</button>
               <button disabled={restoring} onClick={() => setPendingRestore(null)} style={{color:colors.ink, padding:12}}>Cancel</button>
             </div>
           )}
-          <input disabled={restoring} ref={restoreRef} type="file" accept="application/json,.json,.zip,application/zip" onChange={onRestoreFile} style={{ display: 'none' }} />
+          <input disabled={restoring||reading} ref={restoreRef} type="file" accept="application/json,.json,.zip,application/zip" onChange={onRestoreFile} style={{ display: 'none' }} />
           <button
             onClick={() => restoreRef.current?.click()}
             style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', cursor: 'pointer', paddingTop: 13 }}

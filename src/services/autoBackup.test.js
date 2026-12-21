@@ -39,7 +39,7 @@ test('automatic rotation, corrupt primary fallback, failed writes, clear and emp
     return next(name, context);
   } });
   t.after(() => { hooks.deregister(); delete globalThis.mockFiles; delete globalThis.mockGather; });
-  const { writeAutoBackup, readAutoBackup, clearAutoBackup } = await import('./autoBackup.js');
+  const { writeAutoBackup, readAutoBackup, clearAutoBackup,inspectSnapshots,previewSnapshot } = await import('./autoBackup.js');
   assert.equal((await writeAutoBackup()).ok, true);
   snapshot = { ...legacy, exportedAt: '2026-02-01T00:00:00Z' };
   truncate = true;
@@ -47,6 +47,12 @@ test('automatic rotation, corrupt primary fallback, failed writes, clear and emp
   assert.equal(storage.has('unexpected external write'),false);
   const fallback = await readAutoBackup();
   assert.equal(fallback.previous, true);
+  const status=await inspectSnapshots();
+  assert.equal(status[0].unavailable,true);
+  assert.equal(status[1].checked,true);
+  assert.equal(status[1].data,undefined);
+  await assert.rejects(previewSnapshot(false));
+  assert.deepEqual(await previewSnapshot(true),legacy);
   assert.equal(fallback.exportedAt, legacy.exportedAt);
   truncate = false;
   await writeAutoBackup();

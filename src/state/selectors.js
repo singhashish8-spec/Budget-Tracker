@@ -199,14 +199,19 @@ export function budgetWindow(budget, salaryDay = 0, now = new Date()) {
 const DAY_MS = 86400000;
 
 export function budgetRows(txns, categories, budgets, { salaryDay = 0, now = new Date() } = {}) {
+  const totalsByWindow=new Map();
   return budgets.map((b) => {
     const cat = categoryById(categories, b.cat);
     const win = budgetWindow(b, salaryDay, now);
-    // Only spending inside the window counts. Previously every transaction
-    // ever recorded was summed, so a budget could never actually reset.
-    const spent = inWindow(txns, win)
-      .filter((t) => t.type === 'expense' && t.cat === b.cat)
-      .reduce((a, t) => addMoney(a, net(t)), 0);
+    const key=+win.start+'|'+(+win.end);
+    if(!totalsByWindow.has(key)){
+      const totals=new Map();
+      for(const t of inWindow(txns,win)){
+        if(t.type==='expense')totals.set(t.cat,addMoney(totals.get(t.cat)||0,net(t)));
+      }
+      totalsByWindow.set(key,totals);
+    }
+    const spent=totalsByWindow.get(key).get(b.cat)||0;
 
     const pct = b.limit ? Math.round((spent / b.limit) * 100) : 0;
     const over = spent > b.limit;

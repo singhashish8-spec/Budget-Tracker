@@ -23,9 +23,11 @@ const banks = [
   ['Canara Bank','Canara Bank|CANBNK'],['IDFC FIRST Bank','IDFC FIRST Bank|IDFCFB'],
 ];
 export const isUpi = text => /\bUPI\b/i.test(text || '');
+const bankMatchers=banks.map(([name,pattern])=>[name,new RegExp('^(?:[A-Z]{2}-)?(?:'+pattern+')(?:-[A-Z])?$','i'),
+    new RegExp('(?:^|\\bfrom |\\byour |\\bin |\\bvia )(?:'+pattern+')(?:\\s+(?:bank\\s+)?(?:a/c|ac\\b|account|acct)|\\s*[:\\-])','i')]);
 export function sourceBank(sender, body='') {
-  const candidates = banks.filter(([,pattern])=>new RegExp('^(?:[A-Z]{2}-)?(?:'+pattern+')(?:-[A-Z])?$','i').test(sender||'') ||
-    new RegExp('(?:^|\\bfrom |\\byour |\\bin |\\bvia )(?:'+pattern+')(?:\\s+(?:bank\\s+)?(?:a/c|ac\\b|account|acct)|\\s*[:\\-])','i').test(body));
+  if(!sender&&!body)return '';
+  const candidates=bankMatchers.filter(([,from,text])=>from.test(sender||'')||text.test(body));
   return candidates.length===1?candidates[0][0]:'';
 }
 export function upiNotification(item) {

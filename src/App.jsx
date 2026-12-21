@@ -1,28 +1,28 @@
 import {confirmBoot,hasAir,air} from './services/air.js';
-import Connections from './screens/Connections';
-import UpiScreen from './screens/UpiScreen';
-import { useState, useEffect } from 'react';
+const Connections=lazy(()=>import('./screens/Connections'));
+const UpiScreen=lazy(()=>import('./screens/UpiScreen'));
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { colors, fonts, type } from './theme/tokens';
 import { setActiveCurrency } from './utils/currency';
 import { useApp } from './state/useApp';
 import { AppProvider } from './state/AppContext';
 import Onboarding from './screens/onboarding/Onboarding';
 import HomeScreen from './screens/HomeScreen';
-import TransactionsScreen from './screens/TransactionsScreen';
-import BudgetsScreen from './screens/BudgetsScreen';
-import InsightsScreen from './screens/InsightsScreen';
-import GoalsScreen from './screens/GoalsScreen';
-import DetailScreen from './screens/DetailScreen';
-import RemindersScreen from './screens/RemindersScreen';
-import WarrantyScreen from './screens/WarrantyScreen';
-import EnvelopesScreen from './screens/EnvelopesScreen';
-import EventBudgetsScreen from './screens/EventBudgetsScreen';
-import CsvImportScreen from './screens/CsvImportScreen';
-import PatternsScreen from './screens/PatternsScreen';
-import SmsScreen from './screens/SmsScreen';
-import SettingsScreen from './screens/SettingsScreen';
+const TransactionsScreen=lazy(()=>import('./screens/TransactionsScreen'));
+const BudgetsScreen=lazy(()=>import('./screens/BudgetsScreen'));
+const InsightsScreen=lazy(()=>import('./screens/InsightsScreen'));
+const GoalsScreen=lazy(()=>import('./screens/GoalsScreen'));
+const DetailScreen=lazy(()=>import('./screens/DetailScreen'));
+const RemindersScreen=lazy(()=>import('./screens/RemindersScreen'));
+const WarrantyScreen=lazy(()=>import('./screens/WarrantyScreen'));
+const EnvelopesScreen=lazy(()=>import('./screens/EnvelopesScreen'));
+const EventBudgetsScreen=lazy(()=>import('./screens/EventBudgetsScreen'));
+const CsvImportScreen=lazy(()=>import('./screens/CsvImportScreen'));
+const PatternsScreen=lazy(()=>import('./screens/PatternsScreen'));
+const SmsScreen=lazy(()=>import('./screens/SmsScreen'));
+const SettingsScreen=lazy(()=>import('./screens/SettingsScreen'));
 import TopBar from './components/TopBar';
-import PlanningTools from './screens/PlanningTools';
+const PlanningTools=lazy(()=>import('./screens/PlanningTools'));
 import BottomNav from './components/BottomNav';
 import CategorySheet from './components/CategorySheet';
 import AddTransactionSheet from './components/AddTransactionSheet';
@@ -37,7 +37,7 @@ const TAB_SCREENS = ['home', 'transactions', 'budgets', 'insights', 'inbox'];
 // Screens reached by drilling in animate differently from the top-level tabs:
 // deep screens slide in from the right (a sense of "going in"), tabs cross-fade
 // up (siblings, not a hierarchy).
-import Commerce from './screens/Commerce.jsx';
+const Commerce=lazy(()=>import('./screens/Commerce.jsx'));
 const DEEP_SCREENS = new Set(['subscriptions','purchases','connections','upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
 
 function Shell() {
@@ -80,6 +80,7 @@ function Shell() {
         data-anim={DEEP_SCREENS.has(state.screen) ? 'deep' : 'tab'}
         style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}
       >
+        <Suspense fallback={<p role="status" style={{margin:"auto"}}>Loading…</p>}>
         {state.screen === 'onboarding' && <Onboarding />}
         {state.screen === 'inbox' && <div style={{overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 64px) 14px 108px'}}>
           <h2>Review inbox</h2>
@@ -102,6 +103,7 @@ function Shell() {
         {['subscriptions','purchases'].includes(state.screen)&&<Commerce key={state.screen}/>}
         {state.screen === 'upi' && <UpiScreen />}
         {state.screen === 'settings' && <SettingsScreen />}
+        </Suspense>
       </div>
 
       {/* Filter definitions for the Liquid Glass refraction. Renders nothing

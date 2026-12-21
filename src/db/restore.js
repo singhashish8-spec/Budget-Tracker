@@ -18,6 +18,15 @@ export function validateBackup(data) {
       throw new Error('Invalid backup collection: ' + key);
     }
   }
+  const settingsKeys=new Set();
+  for(const kv of data.settings??[]){
+    if(typeof kv.key!=='string'||!kv.key||settingsKeys.has(kv.key))throw Error('Invalid or duplicate setting');
+    settingsKeys.add(kv.key);
+    if(kv.key==='accounts'){
+      const accounts=JSON.parse(kv.value);
+      if(!accounts||typeof accounts!=='object'||Array.isArray(accounts))throw Error('Invalid accounts');
+    }
+  }
   const links=(data.settings??[]).filter(kv=>String(kv.key).startsWith(prefix)).map(kv=>{
     const link=JSON.parse(kv.value);
     if(!link||typeof link.other!=='string'||typeof link.original!=='string'||kv.key!==prefix+link.other) throw Error('Invalid reconciliation');
@@ -63,7 +72,7 @@ export function validateBackup(data) {
   }
   const ids = new Set();
   for (const t of data.transactions) {
-    if (!t?.id || ids.has(t.id) || !['expense', 'income'].includes(t.type) ||
+    if (typeof t?.id!=='string'||!t.id.trim() || ids.has(t.id) || !['expense', 'income'].includes(t.type) ||
         !Number.isFinite(t.amount) || t.amount < 0 ||
         (data.backupVersion === 4
           ? transactionPaise(t.amount) !== t.amount_paise
@@ -200,7 +209,7 @@ async function mergeRows(db, data, logError) {
   counts.documents = 0;
   counts.documentsSkipped = 0;
   for (const d of data.warrantyDocuments ?? []) {
-    if (!d.id || !d.data) continue;
+    if (!d.id || !d.data) {counts.documentsSkipped++;continue;}
     try {
       await db.run(
       `INSERT OR REPLACE INTO warranty_documents (id, warranty_id, name, mime, data, created_at) VALUES (?,?,?,?,?,?)`,

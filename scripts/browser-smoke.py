@@ -56,6 +56,16 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
         page.get_by_text('Settings', exact=True).first.click()
         page.get_by_text(name, exact=True).first.click()
 
+    open_tool('Backup & restore')
+    page.get_by_text('Check local recovery copies',exact=True).click()
+    page.get_by_text('Previous copy',exact=True).wait_for()
+    source=page.locator('input[type=file][accept*="json"]').first
+    source.set_input_files({'name':'preview.json','mimeType':'application/json','buffer':b'{"app":"Budget Tracker","backupVersion":3,"transactions":[{"id":"preview-only","type":"expense","merchant":"Test","amount":10,"date":"1 Jan"}]}'})
+    region=page.get_by_role('region',name='Restore preview')
+    region.get_by_text('1 new',exact=False).wait_for()
+    region.get_by_text('Cancel',exact=True).click()
+    region.wait_for(state='hidden')
+    page.reload()
     open_tool('Until payday')
     from datetime import date, timedelta
     page.locator('input[type=date]').fill((date.today()+timedelta(days=15)).isoformat())

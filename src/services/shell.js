@@ -13,16 +13,19 @@ export async function shellStatus(){
   if(!validShell(state)) throw Error('Unsupported Android bridge');
   return state;
 }
+let generation=0;
+export const captureGeneration=()=>generation;
 export async function selectSources(sources){
   if(!paired()) return;
   const state=await shellStatus();
   if(!sources.every(x=>state.available.includes(x))) throw Error('Check selected sources');
+  generation++;
   await shell.selectSources({sources,confirmed:true});
 }
-export const resetCapture=()=>shell.resetCapture();
+export const resetCapture=()=>{generation++;return shell.resetCapture();};
 export const readBatch=()=>shell.readBatch();
 export async function acknowledge(eventId){
   if(eventId) await shell.acknowledge({ids:[eventId]});
 }
-export const forgetSource=source=>shell.forgetSource({source});
+export const forgetSource=source=>{generation++;return shell.forgetSource({source});};
 export const reconnectListener=()=>shell.reconnect();

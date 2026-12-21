@@ -67,3 +67,4 @@ history in one screen.
 | How is the daily allowance calculated? | Session 66 · Divide verified funds after unique reserves by local calendar days up to but excluding payday. Round down to paise. Keep wealth, projected surplus and hypothetical purchases outside the ledger. |
 | How are loan projections handled? | Session 67 · Use statement inputs and fixed EMI for a temporary monthly projection. Do not infer principal from remaining instalments. A simulation cannot close a loan or post an expense. |
 | When should Aurora UI/UX resume? | Session 68 · Owner deferred Phase 7 until planned Air Update functionality is developed. Proceed with 8, 9, 10 and outstanding web features, then 7 before final Phase 11 validation. Preserve IDs and separate APK-only dependencies. |
+| What may automation diagnostics retain? | Session 69 · Keep the last 20 local processing summaries as counts and timestamps. Exclude raw content, payment identifiers and cloud export. |

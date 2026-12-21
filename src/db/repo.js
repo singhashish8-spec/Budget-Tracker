@@ -999,3 +999,12 @@ export async function clearBillEvents(){
   await persist();
   window.dispatchEvent(new Event('bill-change'));
 }
+
+// Limit the indexed lookup to the current bridge batch, independent of account age.
+export async function captureReceipts(ids){
+  const keys=[...new Set(ids.filter(Boolean))].map(id=>'local.capture.'+id);
+  if(!keys.length)return new Set();
+  const db=await getDb();
+  const result=await db.query('SELECT key FROM settings WHERE key IN ('+keys.map(()=>'?').join(',')+')',keys);
+  return new Set((result.values||[]).map(r=>r.key));
+}

@@ -1,3 +1,5 @@
+import {serialCapture,retryDelay,permitted,captureJournal,journalKey} from '../domain/automation.js';
+import {captureGeneration} from '../services/shell.js';
 import { uniquePayment } from '../domain/paymentMatch.js';
 import { combine, reasonForReview } from '../domain/reconciliation.js';
 import {receipt,service,details} from '../domain/commerce.js';
@@ -1447,11 +1449,15 @@ export function AppProvider({ children }) {
   // enabled) checks the clipboard once, turning anything that parses as a
   // transaction into a captureQueue entry the user can confirm or ignore.
   // Never prompts and never throws — called on every app resume.
-  const checkCaptures = useCallback(async (notificationsOnly=false) => {
+  const failures=useRef(0);
+  const checkCaptures = useMemo(()=>serialCapture(async (notificationsOnly=false) => {
+    const epoch=captureGeneration();
+    const allowed=()=>!backStateRef.current.locked&&backStateRef.current.rcsCaptureEnabled&&captureGeneration()===epoch;
+    const stats={read:0,review:0,bills:0,linked:0,ignored:0,failed:false};
     const s = backStateRef.current;
     if (s.locked || (!s.rcsCaptureEnabled && !s.clipboardCaptureEnabled)) return;
     try {
-      const ignores = new Set(await repo.listSmsIgnores());
+      let ignores;
       const queued = new Set(s.captureQueue.map((c) => c.signature));
       const next = [];
       const resolved=new Set();
@@ -1459,30 +1465,53 @@ export function AppProvider({ children }) {
       if (s.rcsCaptureEnabled && await isNotificationAccessEnabled()) {
         const enabled=paired() ? (await shellStatus()).sources : JSON.parse(await repo.getSetting('local.upiApps','[]'));
         const items = await getCapturedNotifications(enabled.includes('Amazon Pay'));
-        const receipts=new Set(paired() ? (await repo.reviewRows('local.capture.')).map(r=>r.key) : []);
+        if(!allowed())return;
+        if(!paired())ignores=new Set(await repo.listSmsIgnores());
+        const receipts=items.length&&paired()?await repo.captureReceipts(items.map(it=>it.eventId)):new Set();
+        const waiting=new Map(s.captureQueue.filter(c=>c.eventId).map(c=>[c.eventId,c]));
+        const postedRefs=new Set(waiting.size?s.txns.map(t=>t.upiInfo?.ref).filter(Boolean):[]);
+        let labels,refs;
         async function linkAlert(parsed,it){
           if(!parsed.ref)return false;
-          const labels=await repo.reviewRows('upi.label.');
-          if(!labels.some(l=>l.ref===parsed.ref))return false;
+          if(!labels){
+            labels=await repo.reviewRows('upi.label.');
+            refs=new Set(labels.map(l=>l.ref));
+          }
+          if(!refs.has(parsed.ref))return false;
           const history=upiHistory(await repo.listTransactions(),{},labels);
           const match=uniquePayment(parsed,history);
-          if(!match)return false;
+          if(!match||!allowed())return false;
           await repo.applyUpi({...parsed,source:'notification',eventId:it.eventId,occurredAt:it.postedAt},match.id);
+          stats.linked++;
+          labels=null;
           return true;
         }
         for (const it of items) {
+          if(!allowed())return;
+          if(paired()&&(!it.eventId||!permitted(it,enabled)))continue;
           if (it.eventId && receipts.has('local.capture.'+it.eventId)) {
             resolved.add(it.eventId);
             await acknowledge(it.eventId);
             continue;
           }
+          if(it.eventId&&queued.has(it.eventId)){
+            const candidate=waiting.get(it.eventId);
+            if(candidate?.ref&&postedRefs.has(candidate.ref)&&await linkAlert(candidate,it)){
+              resolved.add(it.eventId);
+              await acknowledge(it.eventId);
+            }
+            continue;
+          }
+          stats.read++;
           const app=upiPackage(it.package);
           const content=[it.title,it.text].join(' ');
           const zepto=it.package==='com.zeptoconsumerapp', play=it.package==='com.android.vending';
           const billing=/\b(autopay|mandate|subscription|pre-debit)\b/i.test(content);
           if(zepto||play||billing){
             const event=receipt((zepto?'Zepto ':'')+content,it.postedAt,zepto?'Zepto':play?'Google Play':app||'Messages');
-            if(event)await storeEvent(event,it.eventId);
+            if(event){await storeEvent(event,it.eventId);stats.bills++;}
+            if(!allowed())return;
+            if(!event&&(zepto||play))stats.ignored++;
             if(zepto||play||!event||event.status!=='Payment'){
               await acknowledge(it.eventId);
               continue;
@@ -1490,16 +1519,18 @@ export function AppProvider({ children }) {
           }
           if (app && enabled.includes(app)) {
             const parsed=upiNotification(it);
-            if (!parsed) { await acknowledge(it.eventId); continue; }
+            if (!parsed) { stats.ignored++;await acknowledge(it.eventId); continue; }
             if(await linkAlert(parsed,it)){
               resolved.add(it.eventId);
               await acknowledge(it.eventId);
               continue;
             }
+            if(!allowed())return;
             if(service(content)==='Zepto'&&parsed.type==='expense')parsed.cat='groceries';
             const signature=it.eventId || JSON.stringify([app,it.postedAt,parsed.ref,parsed.amount,parsed.type,parsed.merchant]);
             if (!queued.has(signature)) {
               queued.add(signature);
+              stats.review++;
               next.push({...parsed,eventId:it.eventId,source:'notification',postedAt:it.postedAt,occurredAt:it.postedAt,id:'upi-'+signature,signature});
             }
             continue;
@@ -1513,9 +1544,11 @@ export function AppProvider({ children }) {
               if(upiInfo&&await linkAlert({...message,...upiInfo},it)){
                 resolved.add(it.eventId);
               }else{
+                if(!allowed())return;
+                stats.review++;
                 await repo.enqueueReview([{...message,reason:reasonForReview(it.text),upiInfo,id:'alert-'+it.eventId,source:'notification',postedAt:it.postedAt}]);
               }
-            }
+            }else stats.ignored++;
             await acknowledge(it.eventId);
             continue;
           }
@@ -1529,6 +1562,7 @@ export function AppProvider({ children }) {
       }
 
       if (!notificationsOnly && !backStateRef.current.locked && backStateRef.current.clipboardCaptureEnabled) {
+        ignores??=new Set(await repo.listSmsIgnores());
         const text = await readClipboardText();
         const sig = text ? smsSignature(text) : '';
         if (text && sig !== lastClipboardSigRef.current && !ignores.has(sig) && !queued.has(sig)) {
@@ -1541,20 +1575,38 @@ export function AppProvider({ children }) {
       }
 
       const current = backStateRef.current;
-      if (current.locked) return;
+      if (current.locked||epoch!==captureGeneration()) return;
       const approved = next.filter(c => c.source === 'clipboard' ? current.clipboardCaptureEnabled : current.rcsCaptureEnabled);
       const fresh=approved.filter(c=>!current.captureQueue.some(old=>old.id===c.id));
       if (fresh.length||resolved.size) set({ captureQueue: [...current.captureQueue.filter(x=>!resolved.has(x.eventId)), ...fresh] });
       if(resolved.size)set({txns:await repo.listTransactions()});
+      return true;
     } catch {
-      /* best-effort — never interrupt the user */
+      stats.failed=true;
+      return false;
+    } finally {
+      const recovering=failures.current>0;
+      failures.current=stats.failed?failures.current+1:0;
+      if(allowed()&&(stats.read||stats.failed||recovering)){
+        try{
+          const previous=JSON.parse(await repo.getSetting(journalKey,'[]'));
+          if(allowed())await repo.setSetting(journalKey,JSON.stringify(captureJournal(previous,stats,Date.now())));
+        }catch{ /* Diagnostics must never block the capture queue. */ }
+      }
     }
-  }, [set]);
+  }), [set]);
 
   useEffect(()=>{
     if(!state.onboarded||state.locked||!state.rcsCaptureEnabled)return;
-    const timer=setInterval(()=>{if(!document.hidden)checkCaptures(true);},12000);
-    return ()=>clearInterval(timer);
+    let timer,live=true;
+    function schedule(){
+      timer=setTimeout(async()=>{
+        if(!document.hidden)await checkCaptures(true);
+        if(live)schedule();
+      },retryDelay(failures.current));
+    }
+    schedule();
+    return ()=>{live=false;clearTimeout(timer);};
   },[state.onboarded,state.locked,state.rcsCaptureEnabled,checkCaptures]);
 
   const confirmCapture = useCallback(

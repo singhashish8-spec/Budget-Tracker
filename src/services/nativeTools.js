@@ -33,6 +33,7 @@ export async function getCapturedNotifications(amazonPay=false) {
     const stores = new Set(['in.amazon.mShop.android.shopping','com.flipkart.android','com.zeptoconsumerapp','com.grofers.customerapp']);
     return (res?.items ?? []).filter(item => (!stores.has(item.package) || (paired() && item.package==='com.zeptoconsumerapp')) || (amazonPay && item.package==='in.amazon.mShop.android.shopping'));
   } catch {
+    if(paired())throw Error("Alert read failed");
     return [];
   }
 }
