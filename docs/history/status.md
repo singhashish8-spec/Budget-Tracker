@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 21 December 2026
-[Session 65](sessions/2026-12-21-session-65.md) · Phase 4 subscription reminders and history, 1.11.0 development. Live 1.10.0.
+[Session 65](sessions/2026-12-21-session-65.md) · Phase 4 subscription reminders and history, 1.11.0 development. Live 1.10.0. 0503d0d passed browser, Android and 163 local tests.
 [Session 64](sessions/2026-12-19-session-64.md) · COD matching, partial refund evidence and four more stores in 1.11.0 development. 46c76a5 passed 159 tests in two time zones, browser and Android checks. Phone validation pending.
 [Session 63](sessions/2026-12-19-session-63.md) · Phase 3 store receipts, credit attribution and inline CSV review and receipt cross-checks. a46261b passed 156 tests, both browser runs and API 35 upgrade. 1.11.0 candidate only. Live 1.10.0.
 [Session 62](sessions/2026-12-18-session-62.md) · Phase 1 financial integrity work.
