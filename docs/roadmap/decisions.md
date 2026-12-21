@@ -76,3 +76,4 @@ history in one screen.
 | How should new shopping and billing apps be added? | Session 78 · Separate opt-in sources on RC5, evidence only. Keep Amazon Pay, Amazon purchases and Prime independently selectable. Preserve the original Bridge 2 Air channel. |
 | Release both RC5 and Air 1.13.0? | Session 79 · Explicit owner approval for signed APK prerelease and signed web feed publication. |
 | How should Aurora clutter be addressed? | Session 80 · Proposed shared navigation, payment-first Home and a single receipt flow. Awaiting design direction. No runtime changes. |
+| How to validate Aurora before implementation? | Session 81 · Isolated interactive prototype covering ten views. Separate from production data and releases. |
