@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 21 December 2026
-[Session 78](sessions/2026-12-21-session-78.md) · RC5 with web 1.13.0 adds direct shopping and billing alerts. Candidate validation pending. Live 1.12.0 unchanged.
+[Session 78](sessions/2026-12-21-session-78.md) · RC5 with web 1.13.0 adds direct shopping and billing alerts. 42deef5 passed 196 tests, browser and Android 15 emulator checks. Signed APK pending. Live 1.12.0 unchanged.
 [Session 77](sessions/2026-12-21-session-77.md) · Phase 11 release and device validation recommended. 1.13.0 awaits owner release instruction.
 [Session 76](sessions/2026-12-21-session-76.md) · Development 1.13.0 private attachments, privacy, accessibility and list performance. 4cc2eb2 passed 192 tests, both browser jobs and Android rehearsal. Live 1.12.0 unchanged.
 [Session 75](sessions/2026-12-21-session-75.md) · Aurora 1.12.0 live. Review, receipt matching, Insights and configurable card sizes. Candidate 6979d08 passed browser and Android checks. Signed feed 1e48ba5 verified. Phone acceptance pending.
