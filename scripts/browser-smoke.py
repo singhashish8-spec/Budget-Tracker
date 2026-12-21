@@ -29,7 +29,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     page.get_by_role('button', name='Add spend', exact=True).click()
     for attempt in range(2):
         page.get_by_text('Sample Store', exact=True).first.wait_for()
-        page.get_by_text('123.45').first.wait_for()
+        page.locator('.au-row').filter(has_text='Sample Store').get_by_text('−₹123.45',exact=True).wait_for()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         if not attempt:
             page.reload()

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { spacing, colors } from '../../theme/tokens';
 import * as haptics from '../../services/haptics';
 
@@ -18,8 +18,15 @@ const PULL_SETTLE = 44;
 // `onRefresh`, when passed, turns on a drag-down-at-scroll-top gesture: pull
 // past PULL_TRIGGER and release to await onRefresh(). Everything moves on
 // `transform` only (never top/height) so the drag never triggers layout.
-export default function Screen({ gap = 14, style, children, onRefresh, ...rest }) {
+const positions=new Map();
+export default function Screen({ restoreKey, restoreReady=true, gap = 14, style, children, onRefresh, ...rest }) {
   const scrollRef = useRef(null);
+  useLayoutEffect(()=>{
+    if(!restoreKey||!restoreReady)return;
+    const el=scrollRef.current;
+    el.scrollTop=positions.get(restoreKey)||0;
+    return ()=>{positions.set(restoreKey,el.scrollTop);};
+  },[restoreKey,restoreReady]);
   const drag = useRef({ active: false, pulling: false, startY: 0 });
   const [pullY, setPullY] = useState(0);
   const [refreshing, setRefreshing] = useState(false);

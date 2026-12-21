@@ -158,7 +158,7 @@ export default function TransactionsScreen() {
   );
 
   return (
-    <Screen
+    <Screen restoreKey={state.activityView||'Timeline'} restoreReady={!!data}
       gap={12}
       onRefresh={async () => {
         await scanSms({ silent: false });

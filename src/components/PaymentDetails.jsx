@@ -9,7 +9,7 @@ import {fmtInr} from '../utils/currency';
 
 // Mounted only for the payment being inspected. Never count an invoice as a debit.
 export default function PaymentDetails({txn}){
-  const {state,showToast}=useApp();
+  const {state,set,go,showToast}=useApp();
   const [saving,block]=useState(false);
   const [result,setResult]=useState(null);
   useEffect(()=>{
@@ -64,7 +64,7 @@ export default function PaymentDetails({txn}){
     }}>{bill?.manual?'Undo '+bill.name+' label':'This was Zepto · Show in Shopping'}</button>}
     {loaded&&result.error&&<small>Could not load receipts. Reopen the payment to retry.</small>}
     {loaded&&result.pending&&!bill?.linked&&<small>Possible receipt match. Check Shopping → Review receipt links.</small>}
-    {bill&&(!bill.products.length?<small>No item list supplied. Import the invoice in Shopping to add a breakdown.</small>:
+    {bill&&(!bill.products.length?<button className="au-btn" onClick={()=>{set({receiptStart:at.getTime()||Date.now()});go('purchases');}}>Items unavailable · Add invoice</button>:
       <details><summary>{bill.products.length} bill line{bill.products.length===1?'':'s'}</summary>
         {bill.products.map((p,i)=><p key={i}>{p.label}{p.quantity?' × '+p.quantity:''} · {fmtInr(p.paise/100)}<br/><small>{p.category}</small></p>)}
         <b>{bill.products.reduce((sum,p)=>sum+p.paise,0)===bill.paise?'Bill total':'Partial breakdown · payment'} · {fmtInr(bill.paise/100)}</b>

@@ -23,6 +23,12 @@ const ITEMS = [
   { key: 'patterns', label: 'Smart patterns', mono: 'SP', color: colors.warning, tintBg: colors.warningTint },
 ];
 
+const groups={
+  'Activity & shopping':['inbox','upi','purchases','stories','patterns'],
+  Planning:['budgets','payday','calendar','emi','subscriptions','reminders','goals','eventBudgets','envelopes'],
+  'Imports & documents':['connections','sms','csvImport','warranty'],
+  Preferences:['customise','settings']
+};
 export default function HamburgerDrawer() {
   const { state, go, closeMenu } = useApp();
   if (!state.menuOpen) return null;
@@ -60,7 +66,11 @@ function Explore({state, go, closeMenu}) {
         </div>
         <input type="search" className="tool-search" placeholder="Search tools and settings" aria-label="Search tools" value={query} onChange={e=>search(e.target.value)} />
         {!items.length && <p>No matching tools. Try “shopping” or “UPI”.</p>}
-        {items.map((item) => (
+        {Object.entries(groups).map(([title,keys])=>{
+          const section=keys.map(k=>items.find(i=>i.key===k)).filter(Boolean);
+          return section.length?<div key={title} style={{display:'grid',gap:8}}>
+          <b style={{marginTop:12}}>{title}</b>
+          {section.map((item) => (
           <button
             key={item.key} className="tool-entry"
             onClick={() => { haptics.select(); go(item.key); }}
@@ -97,7 +107,7 @@ function Explore({state, go, closeMenu}) {
             <div style={{ flex: 1, fontSize: 14.5, fontWeight: 600 }}>{item.label}</div>
             <div style={{ color: colors.textTertiary, fontWeight: 600 }}>›</div>
           </button>
-        ))}
+        ))}</div>:null;})}
         <div style={{ marginTop: 'auto', fontSize: 11.5, color: colors.textTertiary, padding: '0 6px' }}>Budget Tracker · your data stays on this device</div>
       </div>
     </div>

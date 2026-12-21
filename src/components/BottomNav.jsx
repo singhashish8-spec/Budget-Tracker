@@ -98,7 +98,7 @@ export default function BottomNav() {
       </button>
       <div className="au-actions" style={{maxHeight:'40dvh',overflowY:'auto'}}>
         <button onClick={()=>{closeChoosing();set({addSheetOpen:true,addKind:'income'});}}>Income</button>
-        {[['purchases','Receipt'],['reminders','Bill'],['subscriptions','Subscriptions'],['inbox','Review transfers'],['emi','Loan'],['csvImport','CSV']].map(([key,label])=><button key={key} onClick={()=>{setChoosing(false);goTab(key);}}>{label}</button>)}
+        {[['purchases','Receipt'],['reminders','Bill'],['subscriptions','Subscriptions'],['inbox','Review transfers'],['emi','Loan'],['csvImport','CSV']].map(([key,label])=><button key={key} onClick={()=>{setChoosing(false);if(key==='purchases')set({receiptStart:Date.now()});goTab(key);}}>{label}</button>)}
       </div>
       <button
         onClick={motionOff ? () => setChoosing(false) : closeChoosing}

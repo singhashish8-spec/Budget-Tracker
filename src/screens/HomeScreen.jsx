@@ -141,7 +141,7 @@ export default function HomeScreen() {
   };
 
   return (
-    <Screen style={{paddingTop:'calc(env(safe-area-inset-top, 0px) + 22px)'}} onRefresh={() => scanSms({ silent: false })}>
+    <Screen restoreKey="home" style={{paddingTop:'calc(env(safe-area-inset-top, 0px) + 22px)'}} onRefresh={() => scanSms({ silent: false })}>
       {/* Condensed header lives at the document root (portal) so it's genuinely
           fixed to the viewport — never clipped by the scroll container. It sits
           below the floating action icons (zIndex 42 < 45), left-aligned with room

@@ -508,7 +508,7 @@ export function AppProvider({ children }) {
           showToastRef.current?.(`${files.length} file${files.length === 1 ? '' : 's'} shared in — pick a product`);
         }
         const shortcut = await consumeShortcut();
-        if (shortcut === 'add') set({ addSheetOpen: true });
+        if (shortcut === 'add') set({ addSheetOpen: true,addKind:'expense' });
         else if (shortcut === 'warranty') set({ screen: 'warranty' });
       } catch {
         /* nothing shared, or an older APK without the plugin */

@@ -43,10 +43,17 @@ function Line({row,run}){
 function Lines({rows,run}){return rows.map((r,i)=><Line key={r.id||r.key||i} row={r} run={run}/>);}
 
 export default function Commerce(){
-  const {state,goBack,go,checkCaptures}=useApp();
+  const {state,set,goBack,go,checkCaptures}=useApp();
+  const [initialReceipt]=useState(state.receiptStart);
+  useEffect(()=>{
+    if(state.receiptStart){
+      set({receiptStart:null});
+      document.getElementById('receipt-import')?.scrollIntoView({block:'center'});
+    }
+  },[state.receiptStart,set]);
   const shopping=state.screen==='purchases';
   const [data,load]=useState(null),[text,write]=useState(''),[msg,say]=useState('');
-  const [day,choose]=useState(new Date().toLocaleDateString('sv-SE'));
+  const [day,choose]=useState(new Date(initialReceipt||Date.now()).toLocaleDateString('sv-SE'));
   const [busy,block]=useState(false);
   const [alias,setAlias]=useState('');
   const [name,identify]=useState('');
@@ -153,7 +160,7 @@ export default function Commerce(){
         </>}
         <button style={button} onClick={()=>go('upi')}>Review payments</button>
         {msg&&<p role="status">{msg}</p>}
-        <details style={card}><summary>Import a receipt</summary>
+        <details id="receipt-import" open={!!initialReceipt} style={card}><summary>Import a receipt</summary>
           <div style={{...grid,marginTop:12}}>
             <small>Use one receipt at a time. Check the date and extracted fields before saving. Structured details enter your backups. The original stays on your device.</small>
             {paired()&&<button style={button} disabled={busy} onClick={()=>run(async()=>{const x=await reader.pick();if(x.text)write(x.text);})}>{busy?'Reading…':'Scan PDF, image or text file'}</button>}
