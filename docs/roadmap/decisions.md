@@ -73,3 +73,4 @@ history in one screen.
 | Is the development hold lifted? | Session 72 · Yes. Owner approved hybrid design and requested implementation. Development branch only until release request. |
 | What is approved for the second Aurora release? | Session 75 · Owner accepted priorities 01–04 together and Air 1.12.0 after verification. |
 | Should private transaction files travel with backups? | Session 76 · Device-only by default. Uses local settings. Warranty documents retain their existing behaviour. |
+| How should new shopping and billing apps be added? | Session 78 · Separate opt-in sources on RC5, evidence only. Keep Amazon Pay, Amazon purchases and Prime independently selectable. Preserve the original Bridge 2 Air channel. |

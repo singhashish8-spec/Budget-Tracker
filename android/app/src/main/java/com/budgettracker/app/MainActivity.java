@@ -7,7 +7,7 @@ import com.getcapacitor.BridgeActivity;
 import com.google.android.material.color.DynamicColors;
 
 public class MainActivity extends BridgeActivity {
-    String airVersion="1.9.0";
+    String airVersion=BuildConfig.EMBEDDED_WEB;
 
     @Override protected void load() {
         java.io.File web=AirUpdates.boot(this);

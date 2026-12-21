@@ -29,10 +29,13 @@ jobs:
         run: |
           set -eu
           test "$(cat web-version.txt)" = "1.13.0"
-          mv dist "$RUNNER_TEMP/candidate-web"
+          git worktree add --detach "$RUNNER_TEMP/rc4-native" 9423eae1f40501cdb66aee5e9f664964199e5b27
           git worktree add --detach "$RUNNER_TEMP/rc4" f329368c18d9ffb820c32d80009db5db54469a86
           (cd "$RUNNER_TEMP/rc4" && npm ci --legacy-peer-deps --no-audit --no-fund && npm run build)
-          cp -r "$RUNNER_TEMP/rc4/dist" dist
+          (cd "$RUNNER_TEMP/rc4-native" && npm ci --legacy-peer-deps --no-audit --no-fund && cp -r "$RUNNER_TEMP/rc4/dist" dist && npx cap sync android && cd android && bash gradlew :app:assembleDebug)
+          (cd "$RUNNER_TEMP/rc4-native" && python3 scripts/check-pair.py android/app/build/outputs/apk/debug/app-debug.apk)
+      - name: Pair RC5 with the new embedded web
+        run: |
           npx cap sync android
       - run: python3 scripts/check-pair.py
       - run: |
@@ -43,15 +46,13 @@ jobs:
 
       - name: Build signed debug web fixtures for activation and failed boot
         run: |
-          mv dist "$RUNNER_TEMP/embedded-web"
-          mv "$RUNNER_TEMP/candidate-web" dist
           (cd android && bash gradlew -q :app:signingReport) > "$RUNNER_TEMP/report"
           debug_store=$(awk '/^Variant: debug$/{d=1} d&&/^Store: /{sub(/^Store: /,"");print;exit}' "$RUNNER_TEMP/report")
           test -f "$debug_store"
           git worktree add --detach "$RUNNER_TEMP/prior-web" e8c26fbb108fd053f46726087066da7c147a5d00
           (cd "$RUNNER_TEMP/prior-web" && npm ci --legacy-peer-deps --no-audit --no-fund && npm run build && python3 scripts/air-preflight.py)
-          bash scripts/air-check.sh "$debug_store" android/app/src/androidTest/assets
-          cd android && bash gradlew :app:assembleDebugAndroidTest
+          bash scripts/air-check.sh "$debug_store" "$RUNNER_TEMP/rc4-native/android/app/src/androidTest/assets"
+          cd "$RUNNER_TEMP/rc4-native/android" && bash gradlew :app:assembleDebugAndroidTest
       - name: Build baseline with the same debug key
         run: |
           git worktree add --detach "$RUNNER_TEMP/bt-previous" c62072788f86c85296e5de465149de8394c9a0d1
@@ -68,7 +69,7 @@ jobs:
           profile: Nexus 5
           disable-animations: true
           emulator-options: -no-window -gpu off -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 2048
-          script: python3 scripts/emulator-upgrade.py "$RUNNER_TEMP/bt-previous/android/app/build/outputs/apk/debug/app-debug.apk" android/app/build/outputs/apk/debug/app-debug.apk
+          script: python3 scripts/emulator-upgrade.py "$RUNNER_TEMP/bt-previous/android/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/rc4-native/android/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/rc4-native/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" android/app/build/outputs/apk/debug/app-debug.apk
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 10

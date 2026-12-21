@@ -1,3 +1,4 @@
+import {sourceType,allSources} from '../domain/providers';
 import {journalKey,captureAdvice,captureJournal} from '../domain/automation.js';
 import {getSetting,removeReviewKey} from '../db/repo';
 import {reconnectListener} from '../services/shell.js';
@@ -16,6 +17,8 @@ export default function Connections(){
   const {state,set,go,goBack,checkCaptures}=useApp();
   const latest=useRef(state);
   latest.current=state;
+  const [search,find]=useState('');
+  const [kind,filter]=useState('All');
   const [journal,history]=useState([]);
   const [info,update]=useState(null);
   const [busy,block]=useState(false);
@@ -61,7 +64,7 @@ export default function Connections(){
       {error&&<p role="alert">{error}</p>}
       <div style={card}>
         <b>{info?.decided?'Notification access':'Choose your sources · off by default'}</b>
-        <span>Android can send notifications from all apps. Only the sources you allow below are checked for payments, Zepto orders or subscriptions. Structured bill details are saved in the ledger and its backups. Clear imported details in Subscriptions. No sign-in or access to private payment history.</span>
+        <span>Android can send notifications from all apps. Only the sources you allow below are checked for payments, shopping orders or subscriptions. Structured bill details are saved in the ledger and its backups. Clear imported details in Subscriptions. No sign-in or access to private payment history.</span>
         <span>Eligible titles and text are encrypted on this device for review for up to 7 days, with a 300-alert limit. Disconnecting pauses capture. Reconnecting can show retained alerts.</span>
         {info&&<b>Android access {info.granted?'on':'off'} · Listener {info.connected?'connected':'disconnected'}</b>}
         <button style={action} onClick={()=>openNotificationSettings().catch(failure)}>Manage Android access</button>
@@ -84,11 +87,25 @@ export default function Connections(){
           <button style={action} disabled={busy} onClick={()=>change(()=>removeReviewKey(journalKey))}>Clear processing history</button>
         </details>}
       </section>}
-      {info?.available.map(name=>{
+      {info&&<div style={card}>
+        <b>Sources · {info.sources.length} enabled</b>
+        <input type="search" className="tool-search" aria-label="Find a source" placeholder="Search apps" value={search} onChange={e=>find(e.target.value)}/>
+        <div className="au-actions">{['All','Payments','Shopping','Subscriptions','Messages'].map(k=>
+          <button key={k} aria-pressed={kind===k} onClick={()=>filter(k)}>{k}</button>)}</div>
+        <small>Amazon Pay, Amazon orders and Amazon Prime use separate switches for the same Amazon India app. Prime Video has its own switch. Only new eligible alerts are captured.</small>
+        {allSources.some(n=>!info.available.includes(n))&&<details>
+          <summary>Additional sources need an APK upgrade</summary>
+          <p>{allSources.filter(n=>!info.available.includes(n)).join(', ')}</p>
+          <small>Use Purchases or Subscriptions to import past receipts.</small>
+        </details>}
+        <div className="au-actions"><button onClick={()=>go('purchases')}>Purchases</button><button onClick={()=>go('subscriptions')}>Subscriptions</button></div>
+      </div>}
+      {info?.available.filter(n=>(kind==='All'||sourceType(n)===kind)&&n.toLowerCase().includes(search.trim().toLowerCase()))
+        .sort((a,b)=>Number(info.installed.includes(b))-Number(info.installed.includes(a))||a.localeCompare(b)).map(name=>{
         const on=info.sources.includes(name);
         return <section style={card} key={name}>
           <b>{name} · {on?'Allowed':'Off'}</b>
-          <small>{info.installed.includes(name)?'Installed':'Not detected on this profile'} · {['Zepto','Google Play'].includes(name)?'Order or billing details go to Purchases and Subscriptions.':name.endsWith('Messages')?'Payment messages go to Review inbox. SMS inbox access is separate.':'Payment alerts go to UPI activity.'}</small>
+          <small>{info.installed.includes(name)?'Installed':'Not detected on this profile'} · {sourceType(name)==='Shopping'?'Orders and refunds go to Purchases.':sourceType(name)==='Subscriptions'?'Billing alerts go to Subscriptions.':name.endsWith('Messages')?'Payment messages go to Review inbox. SMS inbox access is separate.':'Payment alerts go to UPI activity.'}</small>
           <span>Last alert saved · {info.last[name]?time(info.last[name]):'None recorded'}</span>
           <button style={action} disabled={busy||(!on&&(!info.granted||!info.installed.includes(name)))} onClick={()=>toggle(name,on)}>{on?'Disconnect':'Allow'} {name}</button>
           <button style={{...action,color:colors.danger}} disabled={busy} onClick={()=>{

@@ -183,7 +183,7 @@ export default function Commerce(){
         <input style={input} type="search" placeholder="Search service, item, order or payment" value={query} onChange={e=>search(e.target.value)}/>
         {data&&(shopping?<section style={card}>
           <b>Orders and payments</b>
-          {!data.orders.length&&<p>Connect Zepto or import a receipt from {supportedStores.join(', ')}.</p>}
+          {!data.orders.length&&<p>Connect a supported shopping app or import a receipt from {supportedStores.join(', ')}.</p>}
           <Lines run={run} rows={data.orders.filter(matches).sort((a,b)=>b.at-a.at)}/>
         </section>:<>
           {!plans.length&&<p>Allow Google Play billing alerts or import a subscription receipt. Transactions from supported services appear here automatically.</p>}

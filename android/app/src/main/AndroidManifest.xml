@@ -33,6 +33,33 @@
         <package android:name="com.zeptoconsumerapp" />
         <package android:name="com.android.vending" />
         <package android:name="com.samsung.android.messaging" />
+        <package android:name="com.flipkart.android" />
+        <package android:name="com.grofers.customerapp" />
+        <package android:name="in.swiggy.android.instamart" />
+        <package android:name="com.bigbasket.mobileapp" />
+        <package android:name="com.myntra.android" />
+        <package android:name="com.meesho.supply" />
+        <package android:name="com.netflix.mediaclient" />
+        <package android:name="in.startv.hotstar" />
+        <package android:name="com.amazon.avod.thirdpartyclient" />
+        <package android:name="com.storymatrix.drama" />
+        <package android:name="com.zyhwplatform.shortplay" />
+        <package android:name="in.mohalla.quicktv" />
+        <package android:name="com.vlv.aravali.reels" />
+        <package android:name="com.changdu.mobovideo" />
+        <package android:name="com.dramawave.app" />
+        <package android:name="com.newleaf.app.android.victor" />
+        <package android:name="live.shorttv.apps" />
+        <package android:name="com.newreading.goodreels" />
+        <package android:name="com.radio.pocketfm" />
+        <package android:name="com.vlv.aravali" />
+        <package android:name="com.spotify.music" />
+        <package android:name="com.sonyliv" />
+        <package android:name="com.graymatrix.did" />
+        <package android:name="com.audible.application" />
+        <package android:name="com.google.android.apps.subscriptions.red" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.disney.disneyplus" />
     </queries>
     <application
         android:allowBackup="true"

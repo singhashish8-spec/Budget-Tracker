@@ -51,6 +51,10 @@ public final class AirUpdates extends Plugin {
     static synchronized File boot(MainActivity activity){
         SharedPreferences p=prefs(activity);
         long seq=p.getLong("pending",p.getLong("active",0));
+        if(seq>0 && seq<=BuildConfig.EMBEDDED_SEQUENCE){
+            fallback(activity,"New built-in version selected.");
+            return null;
+        }
         if(p.getBoolean("trial",false)){
             fallback(activity,"Previous launch interrupted. Embedded version restored.");
             return null;
@@ -79,7 +83,7 @@ public final class AirUpdates extends Plugin {
     static synchronized boolean stage(Context c,byte[] bytes) throws Exception {
         AirPackage pkg=AirPackage.verify(bytes,key(c),System.currentTimeMillis(),true);
         SharedPreferences p=prefs(c);
-        if(pkg.sequence<=p.getLong("highest",AirPackage.FLOOR))return false;
+        if(pkg.sequence<=Math.max(BuildConfig.EMBEDDED_SEQUENCE,p.getLong("highest",AirPackage.FLOOR)))return false;
         File dir=root(c);
         if(!dir.exists()&&!dir.mkdirs())throw new IOException();
         if(dir.getUsableSpace()<64L*1024*1024)throw new IOException();
@@ -108,6 +112,7 @@ public final class AirUpdates extends Plugin {
         SharedPreferences p=prefs(a);
         JSObject result=new JSObject();
         result.put("version",a.airVersion);
+        result.put("embedded",BuildConfig.EMBEDDED_WEB);
         result.put("reason",p.getString("reason",""));
         result.put("next",p.contains("pending")?p.getString("nextVersion",""):"");
         result.put("freeMB",a.getFilesDir().getUsableSpace()/1048576);

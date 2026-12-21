@@ -11,6 +11,8 @@ export const stores=['Amazon','Flipkart','Zepto','Blinkit','Instamart','BigBaske
 export const isShopping=name=>stores.includes(name);
 export function service(text){
   const s=clean(text);
+  if(/\b(?:flick|fleek)\s*reels?\b/i.test(text))return 'FlickReels';
+  if(/\bdisney\s*\+/i.test(text)&&!s.includes('hotstar'))return 'Disney Plus';
   if(s.includes('hotstar'))return 'JioHotstar';
   if(/\b(?:zepto|kiranakart)\b/i.test(text))return 'Zepto';
   if(/\bblinkit\b/i.test(text))return 'Blinkit';
@@ -38,16 +40,16 @@ export function details(s){
     bank:sourceBank('',s),account:s.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1]||'',
     vpa:s.match(/\b[\w.-]{2,64}@(?!gmail|yahoo|outlook)[a-z]{2,25}\b(?!\.[a-z0-9])/i)?.[0]||''};
 }
-export function receipt(text,at,source){
+export function receipt(text,at,source,provider){
   const s=text.slice(0,80000);
   if(/\b(otp|pin|password|verification code)\b/i.test(s))return null;
-  const name=service(s);
+  const name=provider||service(s);
   if(!name&&!/subscription|membership|autopay|mandate|renewal|GPA\./i.test(s))return null;
   const order=s.match(/\b(?:order|invoice)\s*(?:id|no\.?|number)?[\s:#-]+((?=[a-z0-9.-]*\d)[a-z0-9.-]{4,60})/i)?.[1]||s.match(/GPA\.[\d.-]+/i)?.[0]||'';
   const cycle=/\b(weekly|per week|every (?:week|7 days))\b/i.test(s)?'Weekly':/\b(monthly|per month|every month)\b/i.test(s)?'Monthly':/\b(yearly|annual(?:ly)?|per year|every year)\b/i.test(s)?'Yearly':'';
   const status=isShopping(name)&&/refund/i.test(s)?'Refund':
     isShopping(name)&&/\breturned\b/i.test(s)?'Returned':
-    /\b(?:coins?|tokens?|episode unlock|rentals?|top.up|gems?)\b/i.test(s)?'One-off':
+    /\b(?:coins?|tokens?|episode unlock|rentals?|top.up|gems?|one.time pass|day pass)\b/i.test(s)?'One-off':
     /refund(ed)?/i.test(s)?'Refund':/cancelled|canceled|revoked/i.test(s)?'Cancelled':
     /failed|declined|retry(?:ing)?|try again/i.test(s)?'Failed':/paused/i.test(s)?'Paused':/expired/i.test(s)?'Expired':
     /\btrial\b/i.test(s)?'Trial':/will be|scheduled|pre.debit|mandate (?:created|registered|approved)/i.test(s)?'Notice':

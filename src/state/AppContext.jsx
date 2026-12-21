@@ -1,3 +1,4 @@
+import {providerEvent,sourceName,sourceType} from '../domain/providers.js';
 import {preferences} from '../domain/aurora';
 import {serialCapture,retryDelay,permitted,captureJournal,journalKey} from '../domain/automation.js';
 import {captureGeneration} from '../services/shell.js';
@@ -1519,14 +1520,15 @@ export function AppProvider({ children }) {
           stats.read++;
           const app=upiPackage(it.package);
           const content=[it.title,it.text].join(' ');
-          const zepto=it.package==='com.zeptoconsumerapp', play=it.package==='com.android.vending';
+          const channel=sourceName(it);
+          const direct=paired()&&channel&&['Shopping','Subscriptions'].includes(sourceType(channel));
           const billing=/\b(autopay|mandate|subscription|pre-debit)\b/i.test(content);
-          if(zepto||play||billing){
-            const event=receipt((zepto?'Zepto ':'')+content,it.postedAt,zepto?'Zepto':play?'Google Play':app||'Messages');
+          if(direct||billing){
+            const event=direct?providerEvent(it):receipt(content,it.postedAt,app||'Messages');
             if(event){await storeEvent(event,it.eventId);stats.bills++;}
             if(!allowed())return;
-            if(!event&&(zepto||play))stats.ignored++;
-            if(zepto||play||!event||event.status!=='Payment'){
+            if(!event&&direct)stats.ignored++;
+            if(direct||!event||event.status!=='Payment'){
               await acknowledge(it.eventId);
               continue;
             }

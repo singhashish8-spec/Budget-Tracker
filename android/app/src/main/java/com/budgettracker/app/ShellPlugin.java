@@ -48,8 +48,10 @@ public class ShellPlugin extends Plugin {
                         JSONArray installed=new JSONArray();
                         for(Map.Entry<String,String> entry:CapturePolicy.SOURCES.entrySet()) {
                             try {
-                                if(ctx.getPackageManager().getApplicationInfo(entry.getKey(),0).enabled)
+                                if(ctx.getPackageManager().getApplicationInfo(entry.getKey(),0).enabled){
                                     installed.put(entry.getValue());
+                                    if(CapturePolicy.AMAZON.equals(entry.getKey()))installed.put("Amazon").put("Amazon Prime");
+                                }
                             } catch(android.content.pm.PackageManager.NameNotFoundException ignored) {}
                         }
                         out.put("installed",installed);
@@ -60,7 +62,7 @@ public class ShellPlugin extends Plugin {
                         out.put("version",info.versionName);
                         out.put("code",info.versionCode);
                         out.put("sources",new JSONArray(store.sources));
-                        out.put("available",new JSONArray(CapturePolicy.SOURCES.values()));
+                        out.put("available",new JSONArray(CapturePolicy.available()));
                         out.put("granted",store.granted);
                         out.put("connected",CaptureStore.connected);
                         out.put("failed",BankNotificationListenerService.failed);

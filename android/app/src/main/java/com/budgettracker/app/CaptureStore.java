@@ -68,7 +68,7 @@ final class CaptureStore {
                 .putInt("dropped",dropped).commit()) throw new java.io.IOException();
     }
     void select(Set<String> selected) throws Exception {
-        if (!CapturePolicy.SOURCES.values().containsAll(selected) || (!granted && !selected.isEmpty()))
+        if (!CapturePolicy.available().containsAll(selected) || (!granted && !selected.isEmpty()))
             throw new IllegalArgumentException();
         for(String source:sources) if(!selected.contains(source)) record("Disconnected",source);
         for(String source:selected) if(!sources.contains(source)) record("Allowed",source);
@@ -79,12 +79,12 @@ final class CaptureStore {
         save();
     }
     void forget(String source) throws Exception {
-        if(!CapturePolicy.SOURCES.containsValue(source)) throw new IllegalArgumentException();
+        if(!CapturePolicy.available().contains(source)) throw new IllegalArgumentException();
         sources.remove(source);
         last.remove(source);
         record("Disconnected and cleared",source);
         for (int i=queue.length()-1;i>=0;i--)
-            if (source.equals(CapturePolicy.SOURCES.get(queue.getJSONObject(i).getString("package")))) queue.remove(i);
+            if (source.equals(sourceOf(queue.getJSONObject(i)))) queue.remove(i);
         save();
     }
     static void eraseKey() throws Exception {
@@ -102,15 +102,20 @@ final class CaptureStore {
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
         return gen.generateKey();
     }
+    private String sourceOf(JSONObject row) throws Exception{
+        return row.optString("channel",CapturePolicy.SOURCES.get(row.getString("package")));
+    }
     private byte[] aad(JSONObject row) throws Exception {
-        return (row.getString("id")+"|"+row.getString("package")+"|"+row.getLong("postedAt")).getBytes("UTF-8");
+        return (row.getString("id")+"|"+row.getString("package")+"|"+row.getLong("postedAt")+(row.has("channel")?"|"+row.getString("channel"):"")).getBytes("UTF-8");
     }
     void append(String pkg,long time,String identity,String title,String body) throws Exception {
         if (!CapturePolicy.allowed(pkg,sources) || !CapturePolicy.active(time,System.currentTimeMillis())
             || !CapturePolicy.accepts(pkg,title+" "+body)) return;
+        String channel=CapturePolicy.source(pkg,title+" "+body);
+        if(!sources.contains(channel))return;
         String id = UUID.nameUUIDFromBytes((pkg+"|"+identity+"|"+time).getBytes("UTF-8")).toString();
         for (int i=0;i<queue.length();i++) if (id.equals(queue.getJSONObject(i).getString("id"))) return;
-        JSONObject row = new JSONObject().put("package",pkg).put("postedAt",time).put("id",id);
+        JSONObject row = new JSONObject().put("package",pkg).put("postedAt",time).put("id",id).put("channel",channel);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE,key(true));
         cipher.updateAAD(aad(row));
@@ -119,7 +124,7 @@ final class CaptureStore {
         row.put("data",Base64.encodeToString(cipher.doFinal(bytes),Base64.NO_WRAP));
         if (queue.length()>=CapturePolicy.LIMIT) { queue.remove(0); dropped++; }
         queue.put(row);
-        last.put(CapturePolicy.SOURCES.get(pkg),System.currentTimeMillis());
+        last.put(channel,System.currentTimeMillis());
         save();
     }
     JSONArray read() throws Exception {
@@ -128,13 +133,13 @@ final class CaptureStore {
         SecretKey secret = null;
         for (int i=0;i<queue.length();i++) {
             JSONObject row = queue.getJSONObject(i);
-            if(!CapturePolicy.allowed(row.getString("package"),sources)) continue;
+            if(!sources.contains(sourceOf(row))) continue;
             if(secret==null) secret=key(false);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.DECRYPT_MODE,secret,new GCMParameterSpec(128,Base64.decode(row.getString("iv"),0)));
             cipher.updateAAD(aad(row));
             JSONObject item = new JSONObject(new String(cipher.doFinal(Base64.decode(row.getString("data"),0)),"UTF-8"));
-            result.put(item.put("eventId",row.getString("id")).put("package",row.getString("package"))
+            result.put(item.put("channel",sourceOf(row)).put("eventId",row.getString("id")).put("package",row.getString("package"))
                 .put("postedAt",row.getLong("postedAt")));
         }
         return result;

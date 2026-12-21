@@ -94,7 +94,7 @@ for screen in ['Purchases','Subscriptions']:
     stop()
 print('Offline debug upgrade and restart passed')
 
-assert 'Success' in adb('install','-r','android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')
+assert 'Success' in adb('install','-r',sys.argv[3])
 ocr=adb('shell','am','instrument','-w','-e','class',package+'.ReceiptTest',
         package+'.test/androidx.test.runner.AndroidJUnitRunner')
 assert 'OK (1 test)' in ocr,ocr
@@ -177,3 +177,17 @@ click('Continue without capture')
 wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'restored expense')
 stop()
 print('Emulator reboot and clean app-data recovery passed')
+
+# Upgrade the same synthetic ledger in place, without granting new sources.
+ws=launch(sys.argv[4])
+wait("document.body.innerText.includes('Fixture Merchant')",'RC5 preserved ledger')
+click('Open menu')
+click('Connected apps')
+wait("['Netflix','JioHotstar','Prime Video','Amazon Prime','Amazon','Amazon Pay','Flipkart','Blinkit','FlickReels','DramaBox','BHIM'].every(n=>document.body.innerText.includes(n+' · Off'))",'new sources require opt-in')
+stop()
+ws=launch(None)
+for action in ('Open menu','Settings','App updates'):
+    click(action)
+wait("document.body.innerText.includes('Web 1.13.0') && document.body.innerText.includes('2.0.0-rc5')",'RC5 embedded version')
+stop()
+print('RC5 ledger, restart and opt-in sources passed')

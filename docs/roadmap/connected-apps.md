@@ -19,3 +19,16 @@ Date,Merchant,Debit,Credit,App,Bank,Reference
 ```
 
 No statement is fetched directly from another app. Only compatible CSV exports are supported here. Missing or redacted notifications may require manual entry. Web updates remain paused in RC2.
+
+## RC5 development · 21 December 2026
+
+The original Bridge 2 APK needs an in-place upgrade to expose the added sources. The web candidate can recognise imported receipts independently. See src/domain/providers.js and CapturePolicy.java for the complete catalog checked against Google Play identifiers. 36 Android packages expose 38 independent choices.
+
+- Payments include BHIM, Google Pay, PhonePe, Paytm and Amazon Pay.
+- Shopping includes Amazon India, Flipkart, Zepto, Blinkit, Instamart standalone, BigBasket, Myntra and Meesho.
+- Subscriptions include Netflix, JioHotstar, Amazon Prime, Prime Video, DramaBox, FlickReels, QuickTV, Kuku TV, MoboReels, DramaWave, ReelShort, ShortMax, GoodShort, Pocket FM, Kuku FM, YouTube Premium, Spotify, SonyLIV, ZEE5, Audible, Google One and Disney Plus.
+- Other evidence can come from Google Play, Google Messages and Samsung Messages.
+
+Amazon India shares a package across three separate choices. No installed-app detection grants consent. Only eligible new alerts are processed. A shopping order or subscription notice alone never creates a ledger payment. Coin packs stay outside renewal forecasts. Missing, redacted or historical details require user-supplied statements or receipts.
+
+Validate each provider with redacted real alerts. Check that disconnection stops new events, forgetting clears pending events only for that source, the app retains independent payments and renewal dates remain marked as estimates when inferred.

@@ -1,9 +1,7 @@
-import {upiPackage} from './upi.js';
+import {sourceName} from './providers.js';
 
-const sources=new Map([['com.zeptoconsumerapp','Zepto'],['com.android.vending','Google Play'],
-  ['com.google.android.apps.messaging','Google Messages'],['com.samsung.android.messaging','Samsung Messages']]);
 export function permitted(item,enabled){
-  const source=upiPackage(item.package)||sources.get(item.package);
+  const source=sourceName(item);
   return !!source&&enabled.includes(source);
 }
 
