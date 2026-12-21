@@ -9,7 +9,7 @@ import { fmt } from '../utils/currency';
 import { txnWhen } from '../utils/date';
 import { useApp } from '../state/useApp';
 import { alertCount, filterTransactions } from '../state/selectors';
-import { listSmsTextByTxn } from '../db/repo';
+import { listSmsTextByTxn,listSmsForTxn } from '../db/repo';
 import * as haptics from '../services/haptics';
 import Amount from '../components/Amount';
 import Collapse from '../components/Collapse';
@@ -85,9 +85,10 @@ export default function TransactionsScreen() {
 
   // "Show full message" is a view preference (default off), kept in localStorage
   // so it holds across launches without touching the data layer.
-  const [showMessages, setShowMessages] = useState(() => {
+  const [messagesEnabled, setShowMessages] = useState(() => {
     try { return localStorage.getItem('bt-txn-messages') === '1'; } catch { return false; }
   });
+  const showMessages=messagesEnabled&&!state.privacy;
   const toggleMessages = () => {
     setShowMessages((v) => {
       const n = !v;
@@ -103,15 +104,22 @@ export default function TransactionsScreen() {
   // the same rule Mail/Messages use.
   const [openSwipeId, setOpenSwipeId] = useState(null);
   const [collapsedDays, setCollapsedDays] = useState({});
-  // Lazily load the stored message text (txn_id → [raw_sms]) the first time it's
-  // needed — when messages are switched on or any row is expanded.
-  const [smsMap, setSmsMap] = useState(null);
-  useEffect(() => {
-    if ((showMessages || expandedId) && smsMap === null) {
-      listSmsTextByTxn().then(setSmsMap).catch(() => setSmsMap({}));
-    }
-  }, [showMessages, expandedId, smsMap]);
+  // Fetch only the inspected message unless all previews are enabled.
+  const [smsMap,setSmsMap]=useState({});
+  const [refresh,refreshMessages]=useState(0);
+  const inspected=showMessages?null:expandedId;
+  useEffect(()=>{
+    let active=true;
+    setSmsMap({});
+    if(state.privacy||(!showMessages&&!inspected))return;
+    const request=showMessages?listSmsTextByTxn():listSmsForTxn(inspected).then(rows=>({[inspected]:rows.map(r=>r.raw_sms)}));
+    request.then(rows=>{if(active)setSmsMap(rows);}).catch(()=>{});
+    return ()=>{active=false;};
+  },[showMessages,inspected,state.privacy,refresh,state.txns]);
 
+  const [pageSize,resize]=useState(100);
+  useEffect(()=>{resize(100);},[search,filter,state.scope]);
+  const categoryMap=useMemo(()=>new Map(categories.map(c=>[c.id,c])),[categories]);
   const pickCats = useMemo(
     () => categories.filter((c) => c.id !== 'income' && !disabledCats.includes(c.id)),
     [categories, disabledCats],
@@ -122,13 +130,13 @@ export default function TransactionsScreen() {
     const now = new Date();
     const out = [];
     const gmap = {};
-    for (const t of view) {
+    for (const t of view.slice(0,pageSize)) {
       const b = dayBucket(t, now);
       if (!gmap[b.key]) { gmap[b.key] = { key: b.key, label: b.label, items: [] }; out.push(gmap[b.key]); }
       gmap[b.key].items.push(t);
     }
     return out;
-  }, [view]);
+  }, [view,pageSize]);
 
   // Swipe is an ADDITIONAL fast path onto the existing tap-to-expand panel
   // below, not a replacement for it — the panel has more in it (the full
@@ -140,10 +148,10 @@ export default function TransactionsScreen() {
     <TxnRow
       key={t.id}
       t={t}
-      cat={categories.find((c) => c.id === t.cat)}
+      cat={categoryMap.get(t.cat)} evidence={data} privateMode={state.privacy}
       isOpen={expandedId === t.id}
       onToggleExpand={() => { haptics.select(); setExpandedId(expandedId === t.id ? null : t.id); }}
-      hasMsg={Array.isArray(smsMap?.[t.id]) && smsMap[t.id].length > 0}
+      hasMsg={!state.privacy&&Array.isArray(smsMap?.[t.id]) && smsMap[t.id].length > 0}
       msgs={smsMap?.[t.id]}
       showMessages={showMessages}
       pickCats={pickCats}
@@ -162,13 +170,7 @@ export default function TransactionsScreen() {
       gap={12}
       onRefresh={async () => {
         await scanSms({ silent: false });
-        // A refresh can bring in newly-imported transactions, but smsMap is
-        // only ever fetched once (see the effect above) — without this, a
-        // new row's message text stayed blank (no cache entry for its id)
-        // until the screen was left and remounted. Resetting to null makes
-        // that same effect refetch it, exactly as if messages had just been
-        // switched on.
-        setSmsMap(null);
+        refreshMessages(n=>n+1);
       }}
     >
       <div style={{ fontFamily: fonts.heading, fontSize: type.screen, fontWeight: 700, letterSpacing: tracking.screen, padding: '0 4px' }}>Activity</div>
@@ -258,7 +260,7 @@ export default function TransactionsScreen() {
         </div>
         <button
           onClick={() => { haptics.select(); toggleMessages(); }}
-          aria-pressed={showMessages}
+          disabled={state.privacy} aria-pressed={showMessages}
           title="Show the full bank message under each transaction"
           style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, padding: '8px 12px', borderRadius: 100, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: showMessages ? colors.primaryTint : colors.cardSurface, color: showMessages ? colors.primary : colors.textSecondary, border: `1px solid ${showMessages ? colors.primary : colors.cardBorder}` }}
         >
@@ -310,6 +312,7 @@ export default function TransactionsScreen() {
             </Card>
           );
         })}
+        {view.length>pageSize&&<button className="au-btn" onClick={()=>resize(n=>n+100)}>Show more · {view.length-pageSize} remaining</button>}
         {view.length === 0 && (
           <Card style={{ alignItems: 'center', padding: '28px 16px' }}>
             <EmptyState
@@ -347,7 +350,7 @@ const LONG_PRESS_MS = 450;
 // per-row drag position is real component state, and hooks can only live in
 // something React actually renders as a component.
 function TxnRow({
-  t, cat, isOpen, onToggleExpand, hasMsg, msgs, showMessages, pickCats,
+  t, cat, evidence, privateMode, isOpen, onToggleExpand, hasMsg, msgs, showMessages, pickCats,
   onCategorize, onOpenSheet, onSplit, onDelete, swipeOpen, onSwipeOpen, onSwipeClose,
 }) {
   const uncat = !t.cat;
@@ -498,7 +501,7 @@ function TxnRow({
               {uncat && !t.adjustment && (
                 <div style={{ fontSize: 12, color: colors.danger, fontWeight: 600 }}>Needs review — tap to categorise</div>
               )}
-              {t.note && !isOpen && (
+              {!privateMode && t.note && !isOpen && (
                 <div style={{ fontSize: 12, color: colors.textTertiary, fontStyle: 'italic', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>“{t.note}”</div>
               )}
             </div>
@@ -517,10 +520,10 @@ function TxnRow({
       )}
 
       <Collapse open={isOpen}>
-        {isOpen && <PaymentDetails key={t.id} txn={t}/>}
+        {isOpen && <PaymentDetails key={t.id} txn={t} evidence={evidence}/>}
         <div style={{ padding: '2px 0 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
           {hasMsg && <div style={msgBox}>{msgs.join('\n\n— — —\n\n')}</div>}
-          {t.note && <div style={{ fontSize: 12.5, color: colors.textSecondary, fontStyle: 'italic' }}>“{t.note}”</div>}
+          {!privateMode && t.note && <div style={{ fontSize: 12.5, color: colors.textSecondary, fontStyle: 'italic' }}>“{t.note}”</div>}
           <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textSecondary }}>Set category</div>
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
             {pickCats.map((c) => {

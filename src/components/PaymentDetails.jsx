@@ -1,3 +1,4 @@
+import PrivateFiles from './PrivateFiles';
 import {RecordActions} from './ActivityTools';
 import {isShopping} from '../domain/commerce.js';
 import {useEffect,useState} from 'react';
@@ -8,21 +9,22 @@ import {colors} from '../theme/tokens';
 import {fmtInr} from '../utils/currency';
 
 // Mounted only for the payment being inspected. Never count an invoice as a debit.
-export default function PaymentDetails({txn}){
+export default function PaymentDetails({txn,evidence}){
   const {state,set,go,showToast}=useApp();
   const [saving,block]=useState(false);
   const [result,setResult]=useState(null);
   useEffect(()=>{
     if(state.privacy)return;
     let live=true;
-    summary(state.txns).then(data=>{
+    if(evidence===null)return;
+    (evidence?Promise.resolve(evidence):summary(state.txns)).then(data=>{
       if(!live)return;
       const order=data.orders.find(row=>row.id===txn.id);
       const pending=data.review.some(r=>isShopping(r.event.name)&&r.candidates.some(p=>p.id===txn.id));
       setResult({order,pending,id:txn.id,available:data.available.some(t=>t.id===txn.id)});
     }).catch(()=>{if(live)setResult({error:true,id:txn.id});});
     return ()=>{live=false;};
-  },[txn.id,state.txns,state.billRevision,state.privacy]);
+  },[txn.id,state.txns,state.billRevision,state.privacy,evidence]);
   if(state.privacy)return null;
   const info=txn.upiInfo||{};
   const loaded=result?.id===txn.id;
@@ -69,5 +71,6 @@ export default function PaymentDetails({txn}){
         {bill.products.map((p,i)=><p key={i}>{p.label}{p.quantity?' × '+p.quantity:''} · {fmtInr(p.paise/100)}<br/><small>{p.category}</small></p>)}
         <b>{bill.products.reduce((sum,p)=>sum+p.paise,0)===bill.paise?'Bill total':'Partial breakdown · payment'} · {fmtInr(bill.paise/100)}</b>
       </details>)}
+    <PrivateFiles key={txn.id} id={txn.id}/>
   </section>;
 }

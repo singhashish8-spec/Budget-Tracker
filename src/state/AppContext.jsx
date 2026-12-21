@@ -590,7 +590,8 @@ export function AppProvider({ children }) {
     const handle = CapacitorApp.addListener('backButton', () => {
       const s = backStateRef.current;
       // Back must never slip past the lock screen — leave the app instead.
-      if (s.locked) return CapacitorApp.exitApp();
+      if (s.locked||s.shield) return CapacitorApp.exitApp();
+      if(s.receiptPreview)return set({receiptPreview:null});
       if (s.sheetFor) return set({ sheetFor: null });
       if (s.menuOpen) return set({ menuOpen: false });
       if (s.addSheetOpen) return set({ addSheetOpen: false });
@@ -1748,6 +1749,7 @@ export function AppProvider({ children }) {
   const ignoreSmsTransaction = useCallback(
     async (id) => {
       if(backStateRef.current.txns.some(t=>t.id===id&&t.hasLinks))return showToast('Undo the correction in Review inbox first.','error');
+      if((await repo.listReceiptFiles(id)).length&&!window.confirm('Deleting this payment also removes its private attachments. Continue?'))return;
       const raw = await repo.getRawSmsForTxn(id);
       if (raw) await repo.addSmsIgnore(smsSignature(raw));
       await repo.deleteTransaction(id);
@@ -1836,6 +1838,7 @@ export function AppProvider({ children }) {
   const deleteTransaction = useCallback(
     async (id) => {
       if(backStateRef.current.txns.some(t=>t.id===id&&t.hasLinks))return showToast('Undo the correction in Review inbox first.','error');
+      if((await repo.listReceiptFiles(id)).length&&!window.confirm('Deleting this payment also removes its private attachments. Continue?'))return;
       await repo.deleteTransaction(id);
       set({ txns: await repo.listTransactions(), sheetFor: null });
     },

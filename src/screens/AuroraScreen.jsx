@@ -80,7 +80,7 @@ function History(){
           <small>{t.adjustment||'View details'} ›</small>
         </button>
         {opened===t.id&&<>
-          <PaymentDetails txn={t}/>
+          <PaymentDetails txn={t} evidence={data}/>
           {!state.privacy&&t.note&&<p>{t.note}</p>}
           <button className="au-btn" onClick={()=>openCategorySheet(t.id)}>Edit record</button>
         </>}

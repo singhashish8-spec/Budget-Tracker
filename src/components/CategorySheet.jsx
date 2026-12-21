@@ -35,7 +35,7 @@ function dateInputValue(ms) {
 }
 
 export default function CategorySheet() {
-  const { state, closeCategorySheet, setTxnCategory, addCategory, setTransactionNote, ignoreSmsTransaction, deleteTransaction, splitMergedSms, editTransaction } = useApp();
+  const { state,togglePrivacy, closeCategorySheet, setTxnCategory, addCategory, setTransactionNote, ignoreSmsTransaction, deleteTransaction, splitMergedSms, editTransaction } = useApp();
   const [newCat, setNewCat] = useState('');
   const [newCatColor, setNewCatColor] = useState(DEFAULT_CUSTOM_COLOR);
   const [note, setNote] = useState('');
@@ -48,7 +48,7 @@ export default function CategorySheet() {
   // Load the note + every message behind this transaction whenever a different
   // one opens. More than one row means texts were merged as duplicates.
   useEffect(() => {
-    if (!txn) return;
+    if (!txn||state.privacy) return;
     setNote(txn.note || '');
     setSmsRows([]);
     setEditing(false);
@@ -57,9 +57,14 @@ export default function CategorySheet() {
       listSmsForTxn(txn.id).then(setSmsRows).catch(() => setSmsRows([]));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.sheetFor?.id, state.smsLog]);
+  }, [state.sheetFor?.id, state.smsLog,state.privacy]);
 
   if (!open || !txn) return null;
+  if(state.privacy)return <div role="dialog" aria-label="Hidden details" className="au-privacy">
+    <p>Payment details are hidden.</p>
+    <button className="au-btn" onClick={togglePrivacy}>Show balances and details</button>
+    <button className="au-btn" onClick={closeCategorySheet}>Close</button>
+  </div>;
 
   const startEdit = () => {
     setDraft({

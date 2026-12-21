@@ -1,3 +1,4 @@
+import {listFiles,saveFile,readFile,removeFiles} from './attachments.js';
 import { prefix, reconcileRows, relationship, combine, compatible } from '../domain/reconciliation.js';
 import { upiApps, upiHistory, upiRef } from '../domain/upi.js';
 import { stageStatement } from '../services/csvImport.js';
@@ -156,7 +157,11 @@ export async function deleteTransactions(ids, onProgress) {
     // Detach the messages first (keep the body as de-dup memory so they can't be
     // re-imported), then the delete is safe.
     await db.run(`UPDATE sms_log SET txn_id = NULL WHERE txn_id IN (${placeholders})`, slice);
-    await db.run(`DELETE FROM transactions WHERE id IN (${placeholders})`, slice);
+    await atomic(db,async conn=>{
+      const attached=await conn.query("SELECT 1 FROM settings WHERE key GLOB 'local.receipt.*' LIMIT 1");
+      if(attached.values.length)for(const id of slice)await removeFiles(conn,id);
+      await conn.run(`DELETE FROM transactions WHERE id IN (${placeholders})`,slice);
+    });
     done += slice.length;
     onProgress?.(done, ids.length);
   }
@@ -212,8 +217,11 @@ export async function deleteTransaction(id) {
   // Detach any stored SMS rows first (keep the body as de-dup memory) so the
   // foreign key from sms_log.txn_id doesn't block the delete — see code 787.
   await db.run(`UPDATE sms_log SET txn_id = NULL WHERE txn_id = ?`, [id]);
-  await db.run("DELETE FROM settings WHERE key=?",['upi.label.'+id]);
-  await db.run(`DELETE FROM transactions WHERE id = ?`, [id]);
+  await atomic(db,async conn=>{
+    await conn.run("DELETE FROM settings WHERE key=?",['upi.label.'+id]);
+    await removeFiles(conn,id);
+    await conn.run('DELETE FROM transactions WHERE id=?',[id]);
+  });
   await persist();
 }
 
@@ -900,6 +908,7 @@ export async function decideReview(item, action, link) {
         const row = (await db.query('SELECT * FROM transactions WHERE id=?',[entry.link])).values[0];
         await ensureUnlinked(db,entry.link);
         if (!row || JSON.stringify(row)!==entry.snapshot) throw Error('Transaction changed. Review Activity.');
+        if((await listFiles(db,entry.link)).length)throw Error('Remove private attachments before undoing this entry.');
         await db.run('DELETE FROM transactions WHERE id=?',[entry.link]);
       }
       if (entry.upiInfo && entry.action==='post') await db.run('DELETE FROM settings WHERE key=?',['upi.label.'+entry.link]);
@@ -1007,4 +1016,15 @@ export async function captureReceipts(ids){
   const db=await getDb();
   const result=await db.query('SELECT key FROM settings WHERE key IN ('+keys.map(()=>'?').join(',')+')',keys);
   return new Set((result.values||[]).map(r=>r.key));
+}
+
+export async function listReceiptFiles(id){return listFiles(await getDb(),id);}
+export async function readReceiptFile(id,info){return readFile(await getDb(),id,info);}
+export async function saveReceiptFile(id,doc){
+  await saveFile(await getDb(),id,newId('file'),doc);
+  await persist();
+}
+export async function removeReceiptFile(id,key){
+  await removeFiles(await getDb(),id,key);
+  await persist();
 }

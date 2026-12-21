@@ -41,7 +41,7 @@ const SECTIONS = [
 ];
 
 export default function SettingsScreen() {
-  const { state, go, goBack, showToast, setCurrency, setSalaryDay, setImpulseThreshold, setZeroBased, setHapticPref, askNotificationPermission, factoryReset, toggleAccount, toggleAppLock, reloadData, setThemeMode, setThemeAccent, setThemeSurface, setMotionPref, setDepth, setFrameRate, toggleRcsCapture, toggleClipboardCapture, confirmCapture, dismissCapture } = useApp();
+  const { state, go, goBack, showToast, setCurrency, setSalaryDay, setImpulseThreshold, setZeroBased, setHapticPref, askNotificationPermission, factoryReset, toggleAccount, togglePrivacy, toggleAppLock, reloadData, setThemeMode, setThemeAccent, setThemeSurface, setMotionPref, setDepth, setFrameRate, toggleRcsCapture, toggleClipboardCapture, confirmCapture, dismissCapture } = useApp();
   const [section, setSection] = useState(null);
   const [health,report]=useState(null);
   useEffect(()=>{
@@ -559,6 +559,7 @@ export default function SettingsScreen() {
             </div>
             <div style={{ color: colors.textTertiary, fontWeight: 600 }}>›</div>
           </button>
+          <ToggleRow title="Hide balances" sub="Mask figures and hide payment details, notes and message previews. Merchant names remain visible on Home and Activity." on={state.privacy} onToggle={togglePrivacy} border />
           <ToggleRow title="App lock" sub="Fingerprint / face / PIN unlock on open" on={state.appLock} onToggle={toggleAppLock} border />
           {paired()?<button style={{padding:16,color:colors.primary}} onClick={()=>go('connections')}>Manage connected apps and permissions</button>:<ToggleRow
             title="Bank notification capture"

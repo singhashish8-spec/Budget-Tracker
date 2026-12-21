@@ -1,4 +1,4 @@
-import {useState,useEffect} from 'react';
+import {useState,useEffect,useMemo} from 'react';
 import {useApp} from '../state/useApp';
 import {useAurora,useEvidence} from '../state/useAurora';
 import {groupMerchants,shortcuts,reviewSummary} from '../domain/aurora';
@@ -13,17 +13,19 @@ export function MerchantList({rows,map,limit}){
   const {set,go,openCategorySheet}=useApp();
   const {prefs}=useAurora();
   const [archive,toggle]=useState(false);
-  const groups=groupMerchants(rows,map,prefs,archive);
+  const groups=useMemo(()=>groupMerchants(rows,map,prefs,archive),[rows,map,prefs,archive]);
+  const [countShown,more]=useState(75);
   return <div>
     {!limit&&prefs.archives.length>0&&<button className="au-btn" onClick={()=>toggle(!archive)}>{archive?'Show active':'View archived'}</button>}
     {!groups.length&&<p>{rows.length?'No merchants in this view':'No transactions here yet'}</p>}
-    {groups.slice(0,limit).map(({name,key,latest:t,count})=><div className="au-row" key={key}>
+    {groups.slice(0,limit||countShown).map(({name,key,latest:t,count})=><div className="au-row" key={key}>
       <button aria-label={'Open history for '+name} onClick={()=>{set({merchantKey:key});go('merchant');}}>
         <span className="au-avatar">{prefs.pins.includes(key)?'★':Array.from(name)[0].toUpperCase()}</span>
         <span><b>{name}</b><small>{txnWhen(t)} · {count} record{count===1?'':'s'}</small></span>
       </button>
       <button onClick={()=>openCategorySheet(t.id)}><span><Amount>{t.type==='income'?'+':'−'}{fmt(t.amount)}</Amount><small>{t.adjustment||'Latest'}</small></span></button>
     </div>)}
+    {!limit&&groups.length>countShown&&<button className="au-btn" onClick={()=>more(n=>n+75)}>Show more merchants</button>}
   </div>;
 }
 

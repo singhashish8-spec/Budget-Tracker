@@ -215,7 +215,7 @@ export default function HomeScreen() {
             onClick={() => { haptics.select(); togglePrivacy(); }}
             title={state.privacy ? 'Show balances' : 'Hide balances'}
             aria-label={state.privacy ? 'Show balances' : 'Hide balances'}
-            style={{ width: 40, height: 40, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'rgba(247,244,238,0.10)', color: colors.accentGreen3, flexShrink: 0 }}
+            style={{ width: 44, height: 44, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'rgba(247,244,238,0.10)', color: colors.accentGreen3, flexShrink: 0 }}
           >
             <EyeIcon off={state.privacy} />
           </button>
@@ -229,7 +229,7 @@ export default function HomeScreen() {
           style={{ display: 'block', fontFamily: fonts.heading, fontSize: type.display, fontWeight: 700, letterSpacing: tracking.display, margin: '6px 0 14px' }}
         />
         {income > 0 ? <>
-          <ProgressBar pct={spendPct} height={6} color={colors.accentGreen1} track="var(--c-track)" />
+          {!state.privacy&&<ProgressBar pct={spendPct} height={6} color={colors.accentGreen1} track="var(--c-track)" />}
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
             <Amount style={{ fontSize: type.body, color: colors.accentGreen3 }}>{spendPct}% of income spent</Amount>
             <div style={{ fontSize: type.body }}>
@@ -244,6 +244,7 @@ export default function HomeScreen() {
         Spending includes recorded expenses after linked adjustments. Income minus spending for this period is <Amount>{fmt(income-spend)}</Amount>. This figure excludes opening balances.
       </details>
       <HomeHub rows={period?cycleTxns:txns}><DuplicateBanner /></HomeHub>
+      {!state.privacy&&<>
       {priceRises.length > 0 && (
         <Card tight style={{ background: colors.warningTint, borderColor: colors.warningBorder, gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: colors.warningDark }}>
@@ -409,6 +410,7 @@ export default function HomeScreen() {
         </Card>
       )}
 
+      </>}
     </Screen>
   );
 }

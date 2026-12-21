@@ -43,7 +43,7 @@ const auroraRoutes=['calendar','merchant','customise','stories','payday','emi'];
 const DEEP_SCREENS = new Set([...auroraRoutes,'subscriptions','purchases','connections','upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
 
 function Shell() {
-  const { state,set } = useApp();
+  const { state,set,go,togglePrivacy } = useApp();
   setActiveCurrency(state.currency);
   useEffect(()=>{
     if(state.loading||state.loadError||!hasAir())return;
@@ -64,6 +64,15 @@ function Shell() {
   }
 
   if(state.shield)return <button style={{width:'100%',height:'100dvh',background:'#090a10',color:'white'}} onClick={()=>set({shield:false})}>Screen hidden · Tap to resume</button>;
+
+  if(state.privacy&&state.onboarded&&!state.recoverable&&
+    !['home','transactions','customise','settings','connections','onboarding'].includes(state.screen)){
+    return <div className="au-privacy">
+      <p>This view contains private financial details.</p>
+      <button className="au-btn" onClick={togglePrivacy}>Show balances and continue</button>
+      <button className="au-btn" onClick={()=>go('home')}>Return Home</button>
+    </div>;
+  }
 
   // The database came up empty but a snapshot exists — offer it back rather
   // than marching the user through onboarding on top of their own data.

@@ -106,3 +106,12 @@
 .au-quick[data-card=Large] {display:grid;gap:10px;padding:16px;border-radius:20px;background:var(--c-cardSurface)}
 .au-quick[data-card=Medium] {padding-block:6px}
 .au-quick[data-card=Small] input {padding-block:8px!important;min-height:44px}
+.au-privacy {position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px;color:var(--c-ink);background:var(--c-bgApp)}
+:root[data-private] .bt-amt {visibility:hidden;filter:none;position:relative;transition:none}
+:root[data-private] .bt-amt::after {content:'••••';position:absolute;top:0;left:0;visibility:visible;letter-spacing:2px}
+.au-actions :is(button,select):focus-visible,.au-row button:focus-visible,.au-btn:focus-visible,summary:focus-visible {outline:3px solid var(--c-primary);outline-offset:2px}
+.au-actions button,.au-row button,.au-btn {touch-action:manipulation}
+.au-row span {min-width:0}
+@media (prefers-reduced-motion: reduce) {
+  .screen-enter,.bt-collapse,.bt-pull-content,.bt-amt {animation:none!important;transition:none!important}
+}

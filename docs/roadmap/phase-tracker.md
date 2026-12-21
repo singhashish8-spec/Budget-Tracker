@@ -105,3 +105,6 @@ Aurora merchant histories, Home configuration, calendar, recap, Activity search 
 
 ## Session 75 · Aurora second release
 Review decisions, Zepto receipt evidence, spending comparisons and three sizes per Home block. Pending physical payment verification, private attachments, accessibility and privacy pass.
+
+## Session 76 · Priorities 05–08
+Local photo and PDF attachments, privacy gates, keyboard and touch refinements, smaller initial lists. Physical device checks remain for file selection, external PDF viewer and screen reader.
