@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 21 December 2026
-[Session 76](sessions/2026-12-21-session-76.md) · Development 1.13.0 private attachments, privacy, accessibility and list performance. Live 1.12.0 unchanged.
+[Session 76](sessions/2026-12-21-session-76.md) · Development 1.13.0 private attachments, privacy, accessibility and list performance. 4cc2eb2 passed 192 tests, both browser jobs and Android rehearsal. Live 1.12.0 unchanged.
 [Session 75](sessions/2026-12-21-session-75.md) · Aurora 1.12.0 live. Review, receipt matching, Insights and configurable card sizes. Candidate 6979d08 passed browser and Android checks. Signed feed 1e48ba5 verified. Phone acceptance pending.
 [Session 74](sessions/2026-12-21-session-74.md) · Android checks passed. Unified review proposed next. Physical Zepto payment validation pending.
 [Session 73](sessions/2026-12-21-session-73.md) · Signed Aurora 1.11.0 live on RC4. Feed 8f37fe7 verified against request 8eafb27. Phone activation pending.
