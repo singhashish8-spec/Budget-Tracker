@@ -4,7 +4,7 @@ import {useApp} from '../state/useApp';
 import {colors} from '../theme/tokens';
 import {fmtInr} from '../utils/currency';
 import PlanningTools from './PlanningTools';
-import {receipt,isShopping,stores as supportedStores} from '../domain/commerce.js';
+import {subscriptionAlerts,receipt,isShopping,stores as supportedStores} from '../domain/commerce.js';
 import {forecast,breakdown,categories,shoppingStats} from '../domain/billing.js';
 import {storeEvent,summary,chooseLink,classify,assignZepto} from '../services/commerce.js';
 import {clearBillEvents} from '../db/repo';
@@ -48,6 +48,7 @@ export default function Commerce(){
   const [data,load]=useState(null),[text,write]=useState(''),[msg,say]=useState('');
   const [day,choose]=useState(new Date().toLocaleDateString('sv-SE'));
   const [busy,block]=useState(false);
+  const [alias,setAlias]=useState('');
   const [name,identify]=useState('');
   const [query,search]=useState('');
   const [term,setTerm]=useState('');
@@ -66,13 +67,15 @@ export default function Commerce(){
   const plans=data?.plans||[];
   const upcoming=plans.filter(p=>p.next>Date.now()).sort((a,b)=>a.next-b.next);
   const calendar=forecast(plans);
+  const alerts=subscriptionAlerts(plans);
   const [historyOpen,openHistory]=useState(false);
   const {stores,repeats}=shoppingStats(data?.orders||[]);
   const split=breakdown(data?.orders||[]);
   const review=(data?.review||[]).filter(x=>(isShopping(x.event.name))===shopping);
-  const matches=r=>[r.name,r.order,r.merchant,r.bank,r.ref,r.app,...(r.products||[]).map(p=>p.label)].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  const matches=r=>[r.name,r.alias,r.tier,r.order,r.merchant,r.bank,r.ref,r.app,...(r.products||[]).map(p=>p.label)].join(' ').toLowerCase().includes(query.trim().toLowerCase());
   const preview=text.trim()?receipt((name?name+' ':'')+text,new Date(day+'T12:00').getTime(),'Receipt'):null;
   if(preview&&name.trim()&&preview.name==='Unidentified billing')preview.name=name.trim();
+  if(preview&&!shopping&&!isShopping(preview.name)&&alias.trim())preview.alias=alias.trim();
   if(preview&&cycle)preview.cycle=cycle;
   return <div style={{flex:1,overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 74px) 16px 120px'}}>
     <div style={grid}>
@@ -127,7 +130,11 @@ export default function Commerce(){
             </details>}
             <small>Change a product category to apply it to all receipts with the same label.</small>
           </>:<>
-            <span>{plans.length} services · {money(upcoming.reduce((n,p)=>n+p.annual,0))} estimated per year</span>
+            {!!alerts.length&&<section style={grid} aria-label="Subscription reminders">
+              <b>Needs attention</b>
+              {alerts.map(a=><span key={a.name+a.label}>{a.name} · {a.label}{a.at?' · '+date(a.at):''}</span>)}
+            </section>}
+            <span>{plans.length} plans · {money(upcoming.reduce((n,p)=>n+p.annual,0))} estimated per year</span>
             <b>Next 30 days · {money(calendar.reduce((n,r)=>n+r.price,0))} projected</b>
             <small>Includes repeat charges. Estimates never add money to your ledger.</small>
             {calendar.map(r=><div key={r.name+r.at}>{date(r.at)} · {r.name} · {money(r.price)}{r.estimate?' (estimate)':''}</div>)}
@@ -149,12 +156,16 @@ export default function Commerce(){
             <textarea rows={5} style={input} value={text} maxLength={80000} placeholder="Paste receipt text" onChange={e=>write(e.target.value)}/>
             <input style={input} aria-label="Receipt date" type="date" value={day} onChange={e=>choose(e.target.value)}/>
             <input style={input} placeholder="Service name if missing" maxLength={50} value={name} onChange={e=>identify(e.target.value)}/>
+            {!shopping&&<label>Account nickname (optional)
+              <input style={input} maxLength={40} value={alias} onChange={e=>setAlias(e.target.value)} placeholder="Personal or Family"/>
+              <small>Use the same nickname on each receipt for this account. Avoid email addresses.</small>
+            </label>}
             <select style={input} value={cycle} aria-label="Billing interval" onChange={e=>period(e.target.value)}>
               {['','Weekly','Monthly','Yearly'].map(x=><option key={x} value={x}>{x||'Detect interval'}</option>)}
             </select>
             {preview?<><Line row={preview}/><b>{preview.cycle}</b></>:text&&<small>Include a service name and billing details. Remove sensitive codes.</small>}
             <button style={button} disabled={busy||!preview||!day} onClick={()=>run(async()=>{
-              await storeEvent(preview);write('');identify('');period('');say('Details saved in '+(isShopping(preview.name)?'Purchases':'Subscriptions')+'.');
+              await storeEvent(preview);setAlias('');write('');identify('');period('');say('Details saved in '+(isShopping(preview.name)?'Purchases':'Subscriptions')+'.');
             })}>Save receipt details</button>
           </div>
         </details>
@@ -166,7 +177,10 @@ export default function Commerce(){
         </section>:<>
           {!plans.length&&<p>Allow Google Play billing alerts or import a subscription receipt. Transactions from supported services appear here automatically.</p>}
           {plans.filter(p=>p.rows.some(matches)).map(p=><details key={p.name} style={card}>
-            <summary><b>{p.name}</b> · {p.cycle||'Interval unknown'} · {money(p.price)}</summary>
+            <summary><b>{p.name}</b>{p.tier?' · '+p.tier:''} · {p.cycle||'Interval unknown'} · {money(p.price)}</summary>
+            {!!p.through&&<p>Access through {date(p.through)}</p>}
+            {!!p.trialEnd&&<p>Trial ends {date(p.trialEnd)}</p>}
+            {!!p.retry&&<p>Retry scheduled for {date(p.retry)}</p>}
             <p>{p.count} payments · {money(p.total)} net paid</p>
             <p>Latest event · {p.status}{p.changed?' · Previous charge '+money(p.prior):''}</p>
             {p.next>0&&<p>{p.estimated?'Estimated renewal':'Receipt date for renewal'} · {date(p.next)}{p.next<Date.now()?' · Verify status':''}</p>}

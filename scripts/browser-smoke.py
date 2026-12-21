@@ -125,12 +125,14 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     page.get_by_role('combobox',name='Bank',exact=True).select_option(label='HDFC Bank')
     page.get_by_text('1 confirmed · Sent ₹450.25',exact=True).wait_for()
     for name, sample, result in [('Purchases','Zepto order ZX1234\nMilk ₹450.25\nGrand total ₹450.25\nUPI Ref 123456789012','ZX1234'),
-                                 ('Subscriptions','DramaBox Weekly subscription ₹199','DramaBox')]:
+                                 ('Subscriptions','DramaBox Weekly subscription ₹199 trial ends '+(date.today()+timedelta(days=3)).isoformat(),'DramaBox')]:
         page.reload()
         page.get_by_role('button',name='Open menu').click()
         page.locator('.tool-entry').get_by_text(name,exact=True).first.click()
         page.get_by_text('Import a receipt',exact=True).click()
         page.get_by_placeholder('Paste receipt text').fill(sample)
+        if name=='Subscriptions':
+            page.get_by_placeholder('Personal or Family').fill('Family')
         page.get_by_text('Save receipt details',exact=True).click()
         page.get_by_text('Details saved in',exact=False).wait_for()
         page.reload()
@@ -166,6 +168,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
             page.get_by_placeholder('Search service, item, order or payment').fill('Bread')
             expect(page.get_by_text('Order ZX1234').last).to_be_hidden()
         else:
+            page.get_by_label('Subscription reminders').get_by_text('DramaBox · Family · Trial ends',exact=False).wait_for()
             page.get_by_text('Next 30 days',exact=False).wait_for()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     open_upi()

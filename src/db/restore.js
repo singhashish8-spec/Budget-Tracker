@@ -38,7 +38,8 @@ export function validateBackup(data) {
   for (const kv of data.settings ?? []) {
     if(String(kv.key).startsWith('bill.event.')){
       const e=JSON.parse(kv.value);
-      if(!e||!Number.isFinite(e.at)||!Number.isSafeInteger(e.paise)||e.paise<0||
+      if(!e||['alias','tier'].some(k=>e[k]!=null&&(typeof e[k]!=='string'||e[k].length>40))||
+        ['trialEnd','through','retry','due'].some(k=>e[k]!=null&&!Number.isFinite(e[k]))||!Number.isFinite(e.at)||!Number.isSafeInteger(e.paise)||e.paise<0||
         !['name','cycle','source','order','ref','status'].every(k=>typeof e[k]==='string'&&e[k].length<=100)||
         !Array.isArray(e.products)||e.products.length>150||e.products.some(p=>!p||typeof p.label!=='string'||
         typeof p.category!=='string'||!Number.isSafeInteger(p.paise)))throw Error('Invalid billing details');

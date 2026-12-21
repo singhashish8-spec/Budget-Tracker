@@ -60,3 +60,5 @@ Candidate coverage for 26–28, 30–35 and 37–40 includes retail receipt pars
 Session 63 follow-up · Matching store, order reference and total can preselect a unique receipt-linked debit in inline CSV review. Split or contradictory allocations require review. Confirmed in both browser runs on a46261b. API 35 upgrade passed. Physical validation pending.
 
 Session 64 · 29, 34–36. Added Instamart, BigBasket, Myntra and Meesho imports. Review COD or credits without exact references. Test real receipts and mixed payments on phone after release.
+
+Session 65 · Phase 4 candidate. Account nicknames, tiers, trials, retries, paid-through dates, overlap, price changes and renewal reminders in Subscriptions. Check real Google Play and direct billing templates, unlabelled accounts, cancellation timing and device behaviour. No background notification delivery.

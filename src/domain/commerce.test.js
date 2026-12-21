@@ -158,3 +158,37 @@ test('retail recognition keeps restaurant payments separate',()=>{
   }
   assert.equal(project([pay(1,'Swiggy')],[]).orders.length,0);
 });
+
+import {subscriptionAlerts} from './commerce.js';
+test('cancellation keeps historical debit and paid-through date under one account',()=>{
+  const parse=(text,time)=>({...receipt('Netflix order AB1234 '+text,time,'Receipt'),alias:'Family'});
+  const events=[parse('Premium plan monthly paid ₹125',at),parse('cancelled access until 2026-03-01',at+day)];
+  const {plans}=project([pay(1,'Netflix')],events);
+  assert.equal(plans.length,1);
+  assert.equal(plans[0].tier,'Premium');
+  assert.equal(plans[0].total,12500);
+  assert.equal(plans[0].next,0);
+  assert.equal(subscriptionAlerts(plans,at)[0].at,new Date(2026,2,1,12).getTime());
+});
+test('trials and retries remain outside paid calendar and preserve dates',()=>{
+  for(const [text,key] of [['trial ends 2026-02-05','trialEnd'],['failed retry on 5 Feb 2026','retry']]){
+    const e=receipt('DramaWave weekly ₹199 '+text+' renews on 2026-02-06',at,'Google Play');
+    const {plans}=project([],[e]);
+    assert.equal(plans[0][key],new Date(2026,1,5,12).getTime());
+    assert.equal(plans[0].next,0);
+    assert.equal(plans[0].total,0);
+    assert.equal(subscriptionAlerts(plans,at).length,1);
+  }
+  assert.equal(receipt('Netflix renews on 2026-02-31',at,'Receipt').due,0);
+});
+test('separate accounts surface overlap and yearly reminders without posting notices',()=>{
+  const events=['Family','Personal'].map(alias=>({...receipt('Netflix yearly scheduled ₹999 renews on 2026-02-24',at,'Receipt'),alias}));
+  const {plans}=project([],events);
+  assert.equal(plans.length,2);
+  assert.equal(subscriptionAlerts(plans,at).length,4);
+  assert.ok(plans.every(p=>p.count===0));
+});
+test('a confirmed subscription price rise surfaces in reminders',()=>{
+  const {plans}=project([pay(1,'Netflix',100),pay(2,'Netflix',150)],[]);
+  assert.equal(subscriptionAlerts(plans,at)[0].label,'Price increased');
+});

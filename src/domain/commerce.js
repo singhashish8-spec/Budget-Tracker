@@ -1,7 +1,7 @@
 import {pairBills,categories} from './billing.js';
 import {upiRef,sourceBank,paymentTime} from './upi.js';
 
-const brands=['Netflix','JioHotstar','Amazon Prime','DramaBox','FlickReels','ReelShort','ShortMax','GoodShort','Pocket FM','Kuku FM','YouTube Premium','Spotify','SonyLIV','ZEE5','Audible','Google One','Disney Plus','Prime Video'];
+const brands=['Netflix','JioHotstar','Amazon Prime','DramaBox','QuickTV','Kuku TV','MoboReels','DramaWave','FlickReels','ReelShort','ShortMax','GoodShort','Pocket FM','Kuku FM','YouTube Premium','Spotify','SonyLIV','ZEE5','Audible','Google One','Disney Plus','Prime Video'];
 const days=86400000;
 const num=s=>Math.round(Number(s?.replaceAll(',',''))*100)||0;
 const clean=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -46,7 +46,7 @@ export function receipt(text,at,source){
     isShopping(name)&&/\breturned\b/i.test(s)?'Returned':
     /\b(?:coins?|tokens?|episode unlock|rentals?|top.up|gems?)\b/i.test(s)?'One-off':
     /refund(ed)?/i.test(s)?'Refund':/cancelled|canceled|revoked/i.test(s)?'Cancelled':
-    /failed|declined/i.test(s)?'Failed':/paused/i.test(s)?'Paused':/expired/i.test(s)?'Expired':
+    /failed|declined|retry(?:ing)?|try again/i.test(s)?'Failed':/paused/i.test(s)?'Paused':/expired/i.test(s)?'Expired':
     /\btrial\b/i.test(s)?'Trial':/will be|scheduled|pre.debit|mandate (?:created|registered|approved)/i.test(s)?'Notice':
     /delivered/i.test(s)?'Delivered':/renewed|paid|debited|charged|successful/i.test(s)?'Payment':'Observed';
   const cod=isShopping(name)&&status!=='Refund'&&/\b(?:cod|(?:cash|pay) on delivery)\b/i.test(s);
@@ -68,9 +68,22 @@ export function receipt(text,at,source){
   }
   if(products.length&&(!money||!/total|payable|amount paid/i.test(money[0])))money=null;
   if(!name&&!/subscription|membership|autopay|mandate|renewal|GPA\./i.test(s))return null;
-  const due=s.match(/(?:renews? on|next (?:payment|billing|renewal)(?: date)?)\s*:?\s*(\d{4}-\d\d-\d\d|\d{1,2} [a-z]{3,9} \d{4})/i)?.[1];
+  const milestones=isShopping(name)?{}:subscriptionDates(s);
+  const tier=isShopping(name)?'':s.match(/\b(?:plan\s*[:-]?\s*(basic|standard|premium|mobile|family|individual|super|gold|vip)|(basic|standard|premium|mobile|family|individual|super|gold|vip)\s+plan)\b/i);
   return {...(cod?{cod:true}:{}),...(pending?{pending:true}:{}),name:name||'Unidentified billing',at,order,cycle,status,source,products,paise:num(money?.[1]),
-    due:due?Date.parse(due+' 12:00')||0:0,...details(s)};
+    ...milestones,tier:tier?.[1]||tier?.[2]||'',...details(s)};
+}
+function subscriptionDates(text){
+  const dates={due:0};
+  const pattern=/\b(renews? on|next (?:payment|billing|renewal)(?: date)?|trial (?:ends?|expires?)(?: on)?|(?:access|valid|paid) (?:until|through|till)|retry(?:ing)? on)\s*:?\s*(\d{4}-\d\d-\d\d|\d{1,2} [a-z]{3,9} \d{4})\b/gi;
+  for(const [,label,value] of text.matchAll(pattern)){
+    const iso=value.includes('-');
+    const date=new Date(iso?value+'T12:00:00':value+' 12:00');
+    if(date.getDate()!==Number(iso?value.slice(-2):value.split(' ')[0]))continue;
+    const key=/^trial/i.test(label)?'trialEnd':/^retry/i.test(label)?'retry':/^(access|valid|paid)/i.test(label)?'through':'due';
+    dates[key]=date.getTime();
+  }
+  return dates;
 }
 export function nextBill(at,cycle){
   const d=new Date(at),day=d.getDate();
@@ -107,14 +120,15 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
   const bills=new Map();
   for(const e of [...events].sort((a,b)=>a.at-b.at)){
     if(!e.name||!Number.isFinite(e.at)||!Array.isArray(e.products))continue;
-    const key=e.name+'|'+(e.order||e.ref||e.key)+(e.status==='Refund'?'|refund|'+(e.ref||e.key||''):'');
+    const lifecycle=!isShopping(e.name)&&['Cancelled','Paused','Trial','Expired','Failed','Notice'].includes(e.status);
+    const key=JSON.stringify([e.name,e.alias||'',lifecycle?e.status:''])+'|'+(e.order||e.ref||e.key)+(e.status==='Refund'?'|refund|'+(e.ref||e.key||''):'');
     const old=bills.get(key);
     if(old&&((e.ref&&old.ref&&e.ref!==old.ref)||(e.paise&&old.paise&&e.paise!==old.paise))){
       bills.set(key+'|'+e.key,{...e});
       continue;
     }
     bills.set(key,{...e,cod:e.cod||old?.cod,key:old?.key||e.key,ref:e.ref||old?.ref,paise:e.paise||old?.paise,cycle:e.cycle||old?.cycle,
-      at:old?.at||e.at,products:e.products.length?e.products:old?.products||[]});
+      at:lifecycle?e.at:old?.at||e.at,products:e.products.length?e.products:old?.products||[]});
   }
   for(const e of bills.values()){
     e.products=e.products.map(p=>{
@@ -137,6 +151,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
   review.push(...refunds.review);
   const groups=new Map(),orders=[],unmatched=[],extras=[];
   const add=(name,row)=>{
+    if(row.alias)name+=' · '+row.alias;
     if(!groups.has(name))groups.set(name,[]);
     groups.get(name).push(row);
   };
@@ -145,7 +160,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const pair=links.get(p.id),e=pair?.event;
     if(e)linked.add(e);
     const name=e?.name||p.name;
-    const row={...p,name,cod:e?.cod,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
+    const row={...p,name,alias:e?.alias,tier:e?.tier,cod:e?.cod,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
       ref:p.ref||e?.ref||'',
       status:p.paise<0?'Refund':e?.status||p.status,linked:!!e};
     if(isShopping(name))orders.push(row);
@@ -160,7 +175,8 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     else add(e.name,e);
   }
   const plans=Array.from(groups,([name,rows])=>{
-    rows.sort((a,b)=>b.at-a.at);
+    const stop=['Cancelled','Failed','Paused','Expired','Refund'];
+    rows.sort((a,b)=>b.at-a.at||Number(stop.includes(b.status))-Number(stop.includes(a.status)));
     const paid=rows.filter(r=>r.id&&r.paise>0);
     const latest=rows[0],price=paid[0]?.paise||latest.paise;
     let cycle=rows.find(r=>r.cycle)?.cycle||'';
@@ -170,14 +186,33 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
       if(gaps.every(g=>g>=28&&g<=31))cycle='Monthly';
       if(gaps.every(g=>g>=365&&g<=366))cycle='Yearly';
     }
-    const stopped=['Cancelled','Failed','Paused','Expired','Refund'].includes(latest.status);
+    const stopped=stop.includes(latest.status)||latest.status==='Trial';
     const next=stopped?0:latest.due||(paid.length?nextBill(paid[0].at,cycle):0);
     const anchor=paid.length&&!latest.due?new Date(paid[0].at).getDate():undefined;
-    return {name,rows,cycle,price,next,anchor,prior:paid[1]?.paise,status:latest.status,estimated:!latest.due,
+    return {name,service:latest.name,tier:rows.find(r=>r.tier)?.tier,through:latest.through,
+      retry:latest.status==='Failed'?latest.retry:0,trialEnd:latest.status==='Trial'?latest.trialEnd:0,
+      rows,cycle,price,next,anchor,prior:paid[1]?.paise,status:latest.status,estimated:!latest.due,
       total:rows.reduce((a,r)=>a+(r.id?r.paise:0),0),count:paid.length,
       annual:next?price*({Weekly:52,Monthly:12,Yearly:1}[cycle]||0):0,
       changed:paid.length>1&&price!==paid[1].paise};
   });
   const available=payments.filter(p=>p.paise>0 && !links.has(p.id) && (!p.name||p.name==='Unidentified billing'));
   return {plans,orders,unmatched,extras,review,available};
+}
+
+export function subscriptionAlerts(plans,now=Date.now()){
+  const alerts=[];
+  for(const p of plans){
+    const add=(label,at=0)=>alerts.push({name:p.name,label,at});
+    if(p.changed&&p.status!=='Cancelled')add(p.price>p.prior?'Price increased':'Price decreased');
+    if(p.status==='Failed')add('Payment failed · check retry',p.retry);
+    if(p.trialEnd&&p.trialEnd-now<=7*days)add(p.trialEnd<now?'Check trial status':'Trial ends',p.trialEnd);
+    if(p.status==='Cancelled'&&p.through>=now)add('Cancelled · access until',p.through);
+    if(p.next&&p.next<now)add('Verify renewal',p.next);
+    if(p.next>=now&&p.next-now<=(p.cycle==='Yearly'?30:7)*days){
+      add(p.estimated?'Estimated renewal':'Renewal due',p.next);
+    }
+    if(p.next>=now&&plans.some(q=>q!==p&&q.service===p.service&&q.next>=now))add('Possible overlapping plans');
+  }
+  return alerts.sort((a,b)=>a.at-b.at);
 }
