@@ -1,6 +1,7 @@
 # `docs/roadmap/`
 
 Current plan · [Numbered delivery register](phase-tracker.md) · use these IDs for new work.
+Next is Phase 8 automation. Follow the delivery order in the register. Phase 7 UI/UX follows Air Update feature development.
 The "what's true now and where this is headed" layer — as opposed to
 `history/`, which is the append-only record of how it got there.
 

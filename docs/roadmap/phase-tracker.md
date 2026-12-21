@@ -2,6 +2,18 @@
 
 Owner-approved sequence · 18 December 2026 · Session 62
 
+## Delivery order · 21 December 2026
+
+Phase numbers remain stable for history. The owner deferred Aurora UI/UX until the planned Air Update functionality is developed.
+
+1. **Phase 8 · Automation** — start with capture reliability, retries and consent checks. Keep existing screens during feature work.
+2. **Phase 9 · Protection** — implement web-compatible backup, restore and privacy safeguards.
+3. **Phase 10 · Engineering** — complete performance and regression work. Revisit outstanding web features from Phases 1–6 and 8–10 before starting Aurora.
+4. **Phase 7 · Aurora UI/UX** — after the functional work, review the finished flows together for navigation, layout, accessibility and customisation.
+5. **Phase 11 · Release** — validate the integrated candidate on devices. Publish only on owner instruction.
+
+Track APK-only requirements separately, including native widgets and changes to background capture. Phase 12 remains deferred.
+
 Use these IDs across development, tests and later releases. Record local, browser, emulator, physical device and live release results separately in history. A test result for a synthetic provider message does not establish field coverage. Never assume a shipping date or treat a branch commit as a release.
 
 ## 1 · Financial accuracy
@@ -47,10 +59,10 @@ These are the agreed targets, including extensions to existing functionality. Pr
 - **4 · Subscriptions** — 41 streaming, 42 drama apps, 43 Google Play, 44 renewal intervals, 45 multiple accounts, 46 plans, 47 trials, 48 price warnings, 49 cancellations and paid-through, 50 retries, 51 one-off purchases, 52 calendar, 53 overlap, 54 cost history, 55 annual reminders.
 - **5 · Financial intelligence** — 56 safe to spend, 57 daily allowance, 58 payday cycle, 59 commitments, 60 cash flow, 61 overspending, 62 anomalies, 63 budgets, 64 savings forecast, 65 health explanations, 66 purchase simulator, 67 monthly summary, 68 net worth.
 - **6 · Loans** — 69 EMI detection, 70 principal and interest, 71 outstanding balances, 72 partial and early settlement, 73 overdue, 74 calendar, 75 comparison, 76 unlink.
-- **7 · Aurora** — 77 consistency, 78 details, 79 customisation, 80 movable widgets, 81 search, 82 timeline, 83 calendar, 84 merchants, 85 Settings, 86 discoverability, 87 forms, 88 failure states, 89 gestures, 90 accessibility, 91 AMOLED, 92 native widgets.
 - **8 · Automation** — 93 dashboard, 94 last capture, 95 gaps, 96 history, 97 retries, 98 background, 99 battery, 100 consent controls, 101 quality, 102 troubleshooting.
 - **9 · Protection** — 103 database encryption, 104 snapshots, 105 documents, 106 lock, 107 backup integrity, 108 cross-device restore, 109 preview, 110 interrupted writes, 111 revocation, 112 log privacy, 113 migration rollback, 114 recovery dashboard.
 - **10 · Engineering** — 115 bundle, 116 launch, 117 ledger performance, 118 device benchmark, 119 queries, 120 profiling, 121 regression, 122 TypeScript, 123 modules, 124 CI, 125 documentation.
+- **7 · Aurora** — 77 consistency, 78 details, 79 customisation, 80 movable widgets, 81 search, 82 timeline, 83 calendar, 84 merchants, 85 Settings, 86 discoverability, 87 forms, 88 failure states, 89 gestures, 90 accessibility, 91 AMOLED, 92 native widgets.
 - **11 · Release** — 126 S24, 127 lower-memory device, 128 provider alerts, 129 labelled fixtures, 130 precision, 131 offline, 132 restricted permissions, 133 accessibility, 134 channel review, 135 pilot, 136 crash rate, 137 scorecard, 138 stable pair, 139 archive.
 - **12 · Deferred** — 140 card reconciliation, 141 household budgets, 142 encrypted sync, 143 language search, 144 assistant, 145 authorised email, 146 banking connections, 147 investments, 148 multiple devices, 149 desktop, 150 monetisation. Keep outside current delivery.
 
