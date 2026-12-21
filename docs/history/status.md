@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 21 December 2026
-[Session 67](sessions/2026-12-21-session-67.md) · Phase 6 loan comparison and payment review. 1.11.0 development, live 1.10.0.
+[Session 67](sessions/2026-12-21-session-67.md) · Phase 6 loan comparison and payment review. 1.11.0 development, live 1.10.0. Browser calendar retest pending.
 [Session 66](sessions/2026-12-21-session-66.md) · Phase 5 Until payday estimates, monthly review and spending alerts. 1.11.0 development, live 1.10.0. 877a024 passed 167 tests in both time zones, browser and Android upgrade checks.
 [Session 65](sessions/2026-12-21-session-65.md) · Phase 4 subscription reminders and history, 1.11.0 development. Live 1.10.0. 0503d0d passed browser, Android and 163 local tests.
 [Session 64](sessions/2026-12-19-session-64.md) · COD matching, partial refund evidence and four more stores in 1.11.0 development. 46c76a5 passed 159 tests in two time zones, browser and Android checks. Phone validation pending.
