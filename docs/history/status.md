@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 21 December 2026
-[Session 72](sessions/2026-12-21-session-72.md) · Development resumed. Aurora Home, Activity, merchant histories, calendar, grouped Explore, invoice import and recap in development only. Live 1.10.0 unchanged.
+[Session 72](sessions/2026-12-21-session-72.md) · 1db7fbb passed 186 tests, both browser jobs and the Android API 35 upgrade rehearsal. Aurora Home, Activity, merchant histories, calendar, grouped Explore, invoice import and recap in development only. Live 1.10.0 unchanged.
 [Session 71](sessions/2026-12-21-session-71.md) · Hybrid Aurora selected. [Design brief](../roadmap/aurora-design-brief.md). Development remains paused.
 [Session 70](sessions/2026-12-21-session-70.md) · Development paused by owner until explicit instruction. Aurora design discussion only.
 [Session 69](sessions/2026-12-21-session-69.md) · 4bdb883 passed 182 tests, browser and Android checks. 1.11.0 development only. Live 1.10.0 unchanged. Aurora discussion next. Device and native checks remain open.
