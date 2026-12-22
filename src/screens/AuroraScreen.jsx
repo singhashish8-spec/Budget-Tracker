@@ -1,3 +1,4 @@
+import {modes} from '../domain/presentation';
 import {PageHeader} from '../components/TopBar';
 import {useState} from 'react';
 import {Screen,Card} from '../components/ui';
@@ -22,6 +23,10 @@ function Customise(){
     save({blocks});
   }
   return <>
+    <Card><b>Display mode</b>
+      <div className="mode-rail">{Object.keys(modes).map(mode=><button key={mode} aria-pressed={p.mode===mode} onClick={()=>save({mode})}>{mode}</button>)}</div>
+      <small className="au-hint">{modes[p.mode]}. Your custom card sizes take priority.</small>
+    </Card>
     <Card><b>Home shortcuts</b>
       {p.tools.map((key,i)=><label key={i} className="au-actions">Slot {i+1}
         <select value={key} onChange={e=>save({tools:p.tools.map((v,j)=>j===i?e.target.value:v===e.target.value?key:v)})}>
@@ -29,7 +34,7 @@ function Customise(){
         </select></label>)}
     </Card>
     <Card><b>Dashboard order</b>
-      {p.blocks.map((name,i)=><div className="au-actions" key={name}>{name}
+      {p.blocks.map((name,i)=><div className="au-actions layout-block" key={name}><b>{name==='Merchants'?'Recent activity':name}</b>
         <select aria-label={name+' card size'} value={p.sizes[name]||'Medium'} onChange={e=>save({sizes:{...p.sizes,[name]:e.target.value}})}>
           {['Small','Medium','Large'].map(size=><option key={size}>{size}</option>)}
         </select>
@@ -43,7 +48,7 @@ function Customise(){
         <label className="au-actions" key={key}>{label}<select value={p[key]} onChange={e=>save({[key]:e.target.value})}>{options.map(v=><option key={v} value={v}>{v==='transactions'?'Activity':v}</option>)}</select></label>)}
       <label><input type="checkbox" checked={p.amoled} onChange={e=>{if(e.target.checked)setThemeMode('dark');save({amoled:e.target.checked});}}/> Black background in dark mode</label>
       <div className="au-actions">
-        <button onClick={()=>save(Object.fromEntries(['sizes','tools','blocks','hidden','density','size','amoled','start'].map(k=>[k,defaults[k]])))}>Reset layout</button>
+        <button onClick={()=>save(Object.fromEntries(['mode','sizes','tools','blocks','hidden','density','size','amoled','start'].map(k=>[k,defaults[k]])))}>Reset layout</button>
         {undo&&<button onClick={undo}>Undo</button>}
       </div>
     </Card>

@@ -1,4 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
+import SearchResults from './SearchResults';
 import {paired} from '../services/shell.js';
 import {useApp} from '../state/useApp';
 import * as haptics from '../services/haptics';
@@ -35,10 +36,10 @@ const groups = [
 export default function HamburgerDrawer(){
   const {state, go, closeMenu}=useApp();
   if(!state.menuOpen)return null;
-  return <Explore zeroBased={state.zeroBased} go={go} closeMenu={closeMenu}/>;
+  return <Explore privateMode={state.privacy} zeroBased={state.zeroBased} go={go} closeMenu={closeMenu}/>;
 }
 
-function Explore({zeroBased,go,closeMenu}){
+function Explore({privateMode,zeroBased,go,closeMenu}){
   const [query,search]=useState('');
   const dialog=useRef(null);
   const list=useRef(null);
@@ -61,11 +62,11 @@ function Explore({zeroBased,go,closeMenu}){
         <button className="explore-settings" onClick={()=>{haptics.select();go('settings');}}>Settings</button>
         <button aria-label="Close" onClick={closeMenu}>×</button>
       </div>
-      <input type="search" className="tool-search" placeholder="Find a tool or setting" aria-label="Search tools"
+      <input type="search" className="tool-search" placeholder={privateMode?'Find a tool or setting':'Search payments, items or tools'} aria-label="Search tools"
         value={query} onChange={e=>{search(e.target.value);list.current.scrollTop=0;}}/>
       <div ref={list} className="explore-scroll">
         {settingsMatch&&<button className="tool-entry" onClick={()=>go('settings')}><Icon name="wrench"/>Open settings</button>}
-        {!visible.length&&!settingsMatch&&<p role="status">No matching tools. Try “shopping” or “UPI”.</p>}
+        {!privateMode&&query.trim()&&<SearchResults query={query}/>}{!visible.length&&!settingsMatch&&privateMode&&<p role="status">No matching tools. Try “shopping” or “UPI”.</p>}
         {visible.map(([label,tools])=><section key={label}>
           <h3>{label}</h3>
           <div className="explore-grid">{tools.map(([key,name,icon])=>

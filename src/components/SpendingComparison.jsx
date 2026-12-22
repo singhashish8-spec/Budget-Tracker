@@ -29,6 +29,7 @@ export default function SpendingComparison(){
       <button disabled={!offset} aria-label="Later spending" onClick={()=>move(offset+1)}>›</button>
     </div>
     <strong style={{fontSize:26}}><Amount>{fmt(spent/100)}</Amount></strong>
+    <div aria-hidden="true" className="period-bars">{[spent,prior].map((amount,i)=><span key={i} style={{width:100*amount/Math.max(1,spent,prior)+"%"}}/>)}</div>
     <small>{range(previous,previousEnd)} · <Amount>{fmt(prior/100)}</Amount></small>
     <div>{prior===0?'No earlier spending recorded':spent===prior?'Unchanged':<Amount>{fmt(Math.abs(spent-prior)/100)} {spent>prior?'more':'less'} ({Math.round(Math.abs(spent-prior)*100/prior)}%)</Amount>}</div>
     <div>Income less expenses · <Amount>{fmt((income-spent)/100)}</Amount></div>

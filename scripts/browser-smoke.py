@@ -43,6 +43,29 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
         if os.getenv('AURORA_PREVIEW'):
             page.screenshot(path=f'aurora-{width}.png')
     page.set_viewport_size({'width':360,'height':800})
+    for view in ['Essential','Advanced','Comfortable']:
+        page.get_by_role('button',name='Customise',exact=True).click()
+        page.locator('.mode-rail').get_by_role('button',name=view,exact=True).click()
+        page.wait_for_timeout(600)
+        page.reload()
+        page.locator(f'.app-shell[data-view="{view}"]').wait_for()
+    page.locator('.recent-payment button[aria-expanded]').first.click()
+    page.get_by_role('region',name='Payment details').wait_for()
+    if os.getenv('AURORA_PREVIEW'):
+        page.screenshot(path='aurora-slip.png',full_page=True)
+    page.reload()
+    page.get_by_role('button',name='Search',exact=True).first.click()
+    page.get_by_label('Search tools').fill('Sample Store')
+    result=page.locator('.search-results button').filter(has_text='Sample Store').first
+    result.wait_for()
+    if os.getenv('AURORA_PREVIEW'):
+        page.screenshot(path='aurora-search.png')
+    result.click()
+    page.get_by_role('region',name='Payment details').wait_for()
+    page.get_by_role('button',name='Delete',exact=True).last.click()
+    page.get_by_role('button',name='Undo',exact=True).click()
+    page.reload()
+    page.locator('.recent-payment').filter(has_text='Sample Store').get_by_text('−₹123.45',exact=True).wait_for()
     def receipt_panel():
         page.get_by_role('button',name='Activity',exact=True).click()
         page.locator('button[aria-expanded]').filter(has_text='Sample Store').first.click()

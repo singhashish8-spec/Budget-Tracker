@@ -80,3 +80,4 @@ history in one screen.
 | Can Aurora simplify feature scope? | Session 82 · Preserve shipped capabilities and all roadmap commitments. Use [retention checks](aurora-retention.md) before replacing screens. |
 | How should Air updates work? | Session 84 · Show release notes and size before download. Restart only on explicit tap or next normal launch. RC6 adds guarded restart. |
 | Publish both Aurora builds? | Session 85 · Owner approved the signed direct RC6 prerelease and matching 1.14.0 Air feed. |
+| 2026-12-22 | Aurora display preferences | Respect explicit Home sizes and block order over mode defaults. Generate text marks locally. Use existing transactions and evidence without new financial storage. | Session 87 |

@@ -201,3 +201,86 @@
   .page-title:has(button:not([aria-label])) {flex-wrap:wrap}
   .page-title button:not([aria-label]) {order:4;flex-basis:100%}
 }
+
+/* Aurora 2.1 — typography, actions and record hierarchy */
+:root[data-surface=aurora][data-theme=light] {
+  --c-bgApp:#f6f6fa;--c-cardSurface:#fff;--c-cardBorder:#e9e8f1;--c-ink:#211f35;
+  --c-textSecondary:#55546b;--c-textTertiary:#66637c;--c-divider:#e9e8ef;
+}
+:root[data-surface=aurora] .app-shell {background-image:linear-gradient(170deg,var(--c-primaryTint),transparent 220px)}
+:root[data-theme=dark] .app-shell[data-amoled=true]{background-image:none}
+:root[data-surface=aurora] .app-shell {--c-cardShadow:0 2px 5px #17153005}
+.app-shell {--record-size:15px;--detail-size:13px;--record-gap:12px}
+.app-shell[data-size=Large]{--record-size:18px;--detail-size:15px}
+.app-shell[data-density=Compact]{--record-gap:6px}
+.app-shell :is(button,summary,select){touch-action:manipulation;cursor:pointer}
+.app-shell summary {padding-block:9px;line-height:1.5}
+.app-shell :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]){max-width:100%;min-height:44px}
+.app-shell .au-actions select {min-width:0;max-width:100%}
+.app-shell .au-actions > button,.app-shell .au-btn {min-height:44px}
+.home-heading {line-height:1.15}
+[data-surface=aurora] .aurora-hero {padding:14px 18px 17px!important;border-radius:22px!important}
+[data-surface=aurora] .aurora-hero > .bt-amt {overflow-wrap:anywhere}
+.total-help {font-size:14px;line-height:1.55;color:var(--c-textSecondary)}
+.total-help summary {font-weight:550}
+.home-actions {margin-top:-10px}
+.cycle-summary,.pending-delete {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cycle-summary div {font-size:var(--detail-size);color:var(--c-textSecondary);padding:13px;background:var(--c-cardSurface);border-radius:15px}
+.cycle-summary b {display:block;font-size:18px;color:var(--c-ink);overflow-wrap:anywhere}
+.app-shell[data-view=Essential] .aurora-hills{display:none}
+.app-shell[data-view=Essential] .home-tools button span{width:40px;height:40px}
+.app-shell[data-view=Essential] .aurora-hero{padding-block:10px!important}
+.au-hint,.payment-slip small,.search-results small {font-size:var(--detail-size);color:var(--c-textSecondary);line-height:1.5}
+.recent-heading,.slip-header,.plan-summary {display:flex;align-items:center;gap:10px;overflow-wrap:anywhere}
+.recent-heading {justify-content:space-between;font-size:17px;letter-spacing:-.35px}
+.recent-heading button,.view-switch,.activity-options summary {min-height:44px;font-size:14px;font-weight:600;color:var(--c-primary)}
+.view-switch {text-align:left;align-self:flex-start}
+.merchant-mark {position:relative;display:inline-grid;place-items:center;width:39px;height:39px;flex:none;
+  font-size:19px;letter-spacing:-.75px;font-weight:750;border-radius:14px;line-height:1}
+.merchant-mark i{position:absolute;right:-3px;top:-3px;font-size:12px;color:var(--c-ink);background:var(--c-cardSurface);border-radius:50%;padding:2px}
+.payment-group+.payment-group {border-top:1px solid var(--c-divider)}
+.app-shell .recent-payment {gap:10px}
+.app-shell .recent-payment button:first-child {flex:0 0 44px}
+.app-shell .recent-payment button:last-child {flex:1;max-width:none;justify-content:space-between;text-align:left}
+.app-shell .recent-payment button {padding-block:var(--record-gap);font-size:var(--record-size)}
+.app-shell .recent-payment button:last-child>span:last-child{text-align:right;max-width:46%;overflow-wrap:anywhere}
+.app-shell .recent-payment small {font-size:var(--detail-size);line-height:1.4;margin-top:3px}
+.money-in {color:var(--c-successText)}
+.payment-slip {border:1px solid var(--c-divider);margin-block:8px;line-height:1.55}
+.payment-slip .slip-header {border-bottom:1px dashed var(--c-divider);padding-bottom:12px;font-size:16px}
+.payment-slip details {padding-inline:10px;border-radius:14px;background:var(--c-bgApp)}
+.payment-slip details[open]{padding-bottom:10px}
+.plan-summary small,.search-results small{display:block;margin-top:4px}
+.plan-summary::after {content:'⌄';margin-left:auto;color:var(--c-primary)}
+details[open]>.plan-summary::after {transform:rotate(180deg)}
+.mode-rail {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;border-radius:17px;background:var(--c-primaryTint);gap:3px}
+.mode-rail button {min-height:44px;padding:5px 2px;border-radius:13px;font-size:14px;color:var(--c-ink);font-weight:600;overflow-wrap:anywhere}
+.mode-rail button[aria-pressed=true] {color:var(--c-onPrimary);background:var(--c-primary)}
+.layout-block {padding-block:7px;border-bottom:1px solid var(--c-divider)}
+.layout-block b {width:100%;font-size:15px}
+.app-shell .layout-block button {min-width:44px}
+.activity-options {font-size:14px;line-height:1.55}
+.activity-options summary span {float:right;color:var(--c-textSecondary);font-weight:450}
+.activity-options[open] {background:var(--c-cardSurface);padding:0 12px 12px;border-radius:16px}
+.activity-options .au-actions {margin-top:8px}
+.txn-title>.bt-amt {font-size:var(--record-size)!important;max-width:44%;overflow-wrap:anywhere}
+.txn-title>div>div:first-child {font-size:var(--record-size)!important;font-weight:600!important}
+.txn-title>div>div:nth-child(2){font-size:var(--detail-size)!important}
+.pending-delete {padding:12px 0}
+.pending-delete strong,.pending-delete span {grid-column:1/-1}
+.pending-delete button {min-height:46px;background:var(--c-primaryTint);color:var(--c-primary);border-radius:14px}
+.pending-delete button:last-child {color:var(--c-dangerDark);background:var(--c-dangerTint)}
+.search-results button {display:flex;align-items:center;gap:12px;text-align:left;width:100%;min-height:48px;padding:8px 5px;overflow-wrap:anywhere;font-size:15px;color:var(--c-ink)}
+.search-results button>span:nth-last-child(2){flex:1;min-width:0}
+.search-results button>b{max-width:43%;font-variant-numeric:tabular-nums}
+.search-results .view-switch {color:var(--c-primary)}
+@media(max-width:380px){
+  .mode-rail button{font-size:13px}
+  .layout-block button,.layout-block select{padding-inline:8px}
+}
+@media(max-width:350px){.mode-rail{grid-template-columns:1fr}.app-shell .au-actions.layout-block{display:grid;grid-template-columns:1fr 1fr}.layout-block b{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.aurora-toast>div {animation:none!important}}
+:root:is([data-motion=off],[data-motion=reduced]) .aurora-toast>div{animation:none!important}
+.period-bars {display:grid; gap:4px}
+.period-bars span {height:7px; border-radius:6px; background:var(--c-primary)}
+.period-bars span+span {opacity:.48}

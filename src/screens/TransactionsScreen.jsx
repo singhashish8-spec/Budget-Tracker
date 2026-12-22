@@ -1,4 +1,5 @@
 import {PageHeader} from '../components/TopBar';
+import MerchantMark from '../components/MerchantMark';
 import ActivityTools from '../components/ActivityTools';
 import {MerchantList} from '../components/Merchants';
 import {useAurora,useEvidence} from '../state/useAurora';
@@ -99,6 +100,12 @@ export default function TransactionsScreen() {
   };
 
   const [expandedId, setExpandedId] = useState(null);
+  useEffect(()=>{
+    if(state.inspectPayment==null)return;
+    setExpandedId(state.inspectPayment);
+    setCollapsedDays({});
+    set({inspectPayment:null});
+  },[state.inspectPayment,set]);
   // Which row currently has its swipe actions open — separate from expandedId
   // (the tap-to-expand accordion), since a row can have either, both, or
   // neither open at once. Only one row's swipe actions stay open at a time,
@@ -362,6 +369,7 @@ function TxnRow({
   const [dragX, setDragX] = useState(0);
   // Where a long-press was released — a compact quick-action menu grows from
   // that point. null when no menu is showing.
+  const [deleting,askDelete]=useState(false);
   const [menuAt, setMenuAt] = useState(null);
   const pressTimer = useRef(null);
   const clearPressTimer = () => { clearTimeout(pressTimer.current); pressTimer.current = null; };
@@ -439,6 +447,12 @@ function TxnRow({
     }
   };
 
+  if(deleting)return <div className="pending-delete" role="group" aria-label="Pending deletion">
+    <strong>Delete this payment?</strong>
+    <span>Nothing has been removed yet.</span>
+    <button onClick={()=>askDelete(false)}>Undo</button>
+    <button onClick={()=>{askDelete(false);onDelete();}}>Confirm delete</button>
+  </div>;
   return (
     <div style={{ borderBottom: `1px solid ${colors.divider}`, position: 'relative', overflow: 'hidden' }}>
       {/* Own positioning context for the actions layer below, scoped to just
@@ -452,7 +466,7 @@ function TxnRow({
         {/* Actions sit behind the content, revealed as it slides left — sized to
             take over exactly as much of the row as they need, so a partial drag
             previews proportionally rather than popping in at full width. */}
-        <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: SWIPE_ACTION_W * 2, display: 'flex' }} aria-hidden={dragX === 0}>
+        <div style={{ position: 'absolute', top: 0, right: 0, bottom: 0, width: SWIPE_ACTION_W * 2, display: 'flex' }} aria-hidden={dragX === 0} inert={dragX===0?true:undefined}>
           <button
             onClick={() => { setDragX(0); onSwipeClose(); onOpenSheet(); }}
             style={{ width: SWIPE_ACTION_W, background: colors.primary, color: '#FFFFFF', border: 'none', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}
@@ -460,7 +474,7 @@ function TxnRow({
             Categorize
           </button>
           <button
-            onClick={() => { setDragX(0); onSwipeClose(); onDelete(); }}
+            onClick={() => { setDragX(0); onSwipeClose(); askDelete(true); }}
             style={{ width: SWIPE_ACTION_W, background: colors.danger, color: '#FFFFFF', border: 'none', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}
           >
             Delete
@@ -487,20 +501,18 @@ function TxnRow({
               if (drag.current.moved) { drag.current.moved = false; return; }
               onToggleExpand();
             }}
-            aria-expanded={isOpen}
+            className="txn-title" aria-expanded={isOpen}
             style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 0', cursor: 'pointer', textAlign: 'left', width: '100%', color: colors.ink }}
           >
-            <div style={{ width: 38, height: 38, borderRadius: 12, background: uncat ? colors.dangerTint : tint(cat.color), color: uncat ? colors.danger : cat.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
-              {uncat ? '?' : cat.mono}
-            </div>
+            <MerchantMark name={t.merchant}/>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 14.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.merchant}</div>
               <div style={{ fontSize: 12.5, color: colors.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {txnWhen(t)}{!uncat && cat ? ` · ${cat.label}` : ''}
+                {txnWhen(t)}{!privateMode&&t.upiInfo?.app?' · '+t.upiInfo.app:''}{!uncat && cat ? ` · ${cat.label}` : ''}
               </div>
               {t.adjustment && <small>{t.adjustment} · Net <Amount>{fmt(t.netPaise/100)}</Amount></small>}
               {uncat && !t.adjustment && (
-                <div style={{ fontSize: 12, color: colors.danger, fontWeight: 600 }}>Needs review — tap to categorise</div>
+                <div style={{ fontSize: 12, color: colors.danger, fontWeight: 600 }}>Choose a category</div>
               )}
               {!privateMode && t.note && !isOpen && (
                 <div style={{ fontSize: 12, color: colors.textTertiary, fontStyle: 'italic', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>“{t.note}”</div>
@@ -546,7 +558,7 @@ function TxnRow({
             <button onClick={onOpenSheet} style={{ flex: 1, background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, color: colors.ink, borderRadius: radii.pill, padding: 11, fontSize: type.body, fontWeight: 600, cursor: 'pointer' }}>Edit details</button>
             {/* splitTransaction toasts on success, and the toast carries the haptic. */}
             <button onClick={onSplit} style={{ flex: 1, background: colors.primaryTint, border: `1px solid ${colors.primary}`, color: colors.primary, borderRadius: radii.pill, padding: 11, fontSize: type.body, fontWeight: 600, cursor: 'pointer' }}>Split 50/50</button>
-            <button onClick={onDelete} style={{ flex: 1, background: colors.dangerTint, border: `1px solid ${colors.dangerBorder}`, color: colors.dangerDark, borderRadius: radii.pill, padding: 11, fontSize: type.body, fontWeight: 600, cursor: 'pointer' }}>Delete</button>
+            <button onClick={()=>askDelete(true)} style={{ flex: 1, background: colors.dangerTint, border: `1px solid ${colors.dangerBorder}`, color: colors.dangerDark, borderRadius: radii.pill, padding: 11, fontSize: type.body, fontWeight: 600, cursor: 'pointer' }}>Delete</button>
           </div>
         </div>
       </Collapse>
@@ -578,7 +590,7 @@ function TxnRow({
             <div style={{ height: 1, background: colors.divider }} />
             <button onClick={() => { setMenuAt(null); onSplit(); }} style={menuItemStyle}>Split 50/50</button>
             <div style={{ height: 1, background: colors.divider }} />
-            <button onClick={() => { setMenuAt(null); onDelete(); }} style={{ ...menuItemStyle, color: colors.dangerDark }}>Delete</button>
+            <button onClick={() => { setMenuAt(null); askDelete(true); }} style={{ ...menuItemStyle, color: colors.dangerDark }}>Delete</button>
           </div>
         </>
       )}

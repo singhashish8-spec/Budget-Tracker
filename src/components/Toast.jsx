@@ -14,12 +14,12 @@ export default function Toast() {
   if (!state.toast) return null;
   const isError = state.toastTone === 'error';
   return (
-    <div
+    <div role={isError?'alert':'status'} className="aurora-toast"
       style={{
         position: 'fixed',
         left: 0,
         right: 0,
-        bottom: 116,
+        ...(state.screen==='home'?{top:'calc(env(safe-area-inset-top, 0px) + 12px)'}:{bottom:116}),
         display: 'flex',
         justifyContent: 'center',
         zIndex: 60,

@@ -56,3 +56,28 @@ test('compare like dates across years and avoid double counting posted refunds',
   const march=spendingComparison([],map,[],'Category',0,new Date(2024,2,31));
   assert.equal(+march.previousEnd,+new Date(2024,2,1));
 });
+
+import {dueLabel,greeting,recentPayments} from './presentation.js';
+
+test('display modes preserve custom order, pins and size overrides',()=>{
+  const saved={blocks:[...defaults.blocks].reverse(),pins:['zepto'],hidden:['Review'],sizes:{Merchants:'Small'}};
+  assert.deepEqual(preferences({...saved,mode:'unrecognised'}),{...defaults,...saved});
+  const p=preferences({...saved,mode:'Advanced'});
+  assert.equal(p.mode,'Advanced');
+  assert.deepEqual(recentPayments(rows,map,p).map(t=>t.id),['c','b']);
+});
+
+test('recent payments stay separate, stable and respect archives',()=>{
+  assert.deepEqual(recentPayments(rows,map,defaults).map(t=>t.id),['c','b','a']);
+  assert.deepEqual(recentPayments(rows,map,{...defaults,archives:['zepto']}),[rows[2]]);
+  assert.deepEqual(recentPayments([rows[1],{...rows[1],id:'d'}],map,defaults).map(t=>t.id),['b','d']);
+});
+
+test('renewal labels use local calendar dates across midnight and New Year',()=>{
+  const eve=new Date(2026,11,31,23,58);
+  assert.equal(dueLabel(+new Date(2027,0,1),eve),'Tomorrow');
+  assert.equal(dueLabel(+eve-1000,eve),'Today');
+  assert.equal(dueLabel(0,eve),'');
+  assert.equal(dueLabel(+new Date(2026,11,30),eve),'Check status');
+  assert.deepEqual([11,12,17].map(greeting),['Good morning','Good afternoon','Good evening']);
+});

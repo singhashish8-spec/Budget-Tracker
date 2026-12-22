@@ -1,3 +1,4 @@
+import MerchantMark from './MerchantMark';
 import PrivateFiles from './PrivateFiles';
 import {RecordActions} from './ActivityTools';
 import {isShopping} from '../domain/commerce.js';
@@ -51,9 +52,8 @@ export default function PaymentDetails({txn,evidence}){
     ['Order',bill?.order],['Linked by',bill?.match],
     [txn.adjustment,txn.adjustment&&'Net '+fmtInr(txn.netPaise/100)]
   ];
-  return <section aria-label="Payment details" style={{display:'grid',gap:7,padding:13,borderRadius:16,background:colors.cardSurface,fontSize:14,overflowWrap:'anywhere'}}>
-    <b>{bill?bill.name+' · Payment details':'Payment details'}</b>
-    <RecordActions txn={txn}/>
+  return <section className="payment-slip" aria-label="Payment details" style={{display:'grid',gap:7,padding:13,borderRadius:16,background:colors.cardSurface,fontSize:14,overflowWrap:'anywhere'}}>
+    <div className="slip-header"><MerchantMark name={bill?.name||txn.merchant}/><b>{bill?bill.name+' · Payment details':'Payment details'}</b></div>
     {fields.filter(([,v])=>v).map(([k,v])=><div key={k} style={{display:'flex',justifyContent:'space-between',gap:10}}>
       <span style={{color:colors.textSecondary}}>{k}</span><span style={{textAlign:'right',maxWidth:'64%'}}>{v}</span>
     </div>)}
@@ -71,6 +71,7 @@ export default function PaymentDetails({txn,evidence}){
         {bill.products.map((p,i)=><p key={i}>{p.label}{p.quantity?' × '+p.quantity:''} · {fmtInr(p.paise/100)}<br/><small>{p.category}</small></p>)}
         <b>{bill.products.reduce((sum,p)=>sum+p.paise,0)===bill.paise?'Bill total':'Partial breakdown · payment'} · {fmtInr(bill.paise/100)}</b>
       </details>)}
+    <RecordActions txn={txn}/>
     <PrivateFiles key={txn.id} id={txn.id}/>
   </section>;
 }

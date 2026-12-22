@@ -1,3 +1,5 @@
+import MerchantMark from '../components/MerchantMark';
+import {dueLabel} from '../domain/presentation';
 import {PageHeader} from '../components/TopBar';
 import {useState,useEffect} from 'react';
 import {registerPlugin} from '@capacitor/core';
@@ -21,7 +23,7 @@ const date=t=>new Date(t).toLocaleDateString('en-IN',{day:'numeric',month:'short
 
 function Line({row,run}){
   return <div style={{...grid,gap:6,paddingBlock:10,borderTop:'1px solid '+colors.divider}}>
-    <b>{row.name} · {row.paise?money(row.paise):'No amount'}</b>
+    <div className="slip-header"><MerchantMark name={row.name}/><b>{row.name} · {row.paise?money(row.paise):'No amount'}</b></div>
     <small>{date(row.at)} · {row.status==='Refund'?(row.id?'Credit recorded':row.pending?'Refund notice · check credit':'Refund · credit unverified'):row.status} · {row.source}</small>
     <span>{row.id?(row.linked?'Linked payment':'Ledger payment'):'Evidence only · excluded from spend'}</span>
         {row.cod&&<small>Pay on delivery · {row.linked?'Payment linked':'Confirm an existing payment after delivery. Use order history for split payments.'}</small>}
@@ -90,6 +92,7 @@ export default function Commerce(){
     <div style={grid}>
       <PageHeader back={goBack} title={shopping?'Purchases':'Subscriptions'}/>
       {state.privacy?<p>Turn off Hide balances to view this section.</p>:<>
+        {!data&&!msg&&!state.privacy&&<div role="status" className="au-hint">Loading records…</div>}
         {shopping&&data&&<details style={card}>
           <summary>Missing a purchase?</summary>
           <small>Choose the existing debit from Activity. This labels it with the selected store without adding an expense. Only select a payment you recognise.</small>
@@ -181,6 +184,8 @@ export default function Commerce(){
           </div>
         </details>
         <input style={input} type="search" placeholder="Search service, item, order or payment" value={query} onChange={e=>search(e.target.value)}/>
+        {data&&query.trim()&&!(shopping?data.orders.some(matches):plans.some(p=>p.rows.some(matches))||data.extras.some(matches)||data.unmatched.some(matches))&&
+          <button className="au-btn" onClick={()=>search('')}>No matches · Clear search</button>}
         {data&&(shopping?<section style={card}>
           <b>Orders and payments</b>
           {!data.orders.length&&<p>Connect a supported shopping app or import a receipt from {supportedStores.join(', ')}.</p>}
@@ -188,7 +193,9 @@ export default function Commerce(){
         </section>:<>
           {!plans.length&&<p>Allow Google Play billing alerts or import a subscription receipt. Transactions from supported services appear here automatically.</p>}
           {plans.filter(p=>p.rows.some(matches)).map(p=><details key={p.name} style={card}>
-            <summary><b>{p.name}</b>{p.tier?' · '+p.tier:''} · {p.cycle||'Interval unknown'} · {money(p.price)}</summary>
+            <summary className="plan-summary"><MerchantMark name={p.name}/><span><b>{p.name}</b>{p.tier?' · '+p.tier:''} · {p.cycle||'Interval unknown'} · {money(p.price)}
+              {p.next>0&&<small>{p.estimated?'Estimated renewal':'Renewal'} · {dueLabel(p.next)} · {date(p.next)}</small>}
+            </span></summary>
             {!!p.through&&<p>Access through {date(p.through)}</p>}
             {!!p.trialEnd&&<p>Trial ends {date(p.trialEnd)}</p>}
             {!!p.retry&&<p>Retry scheduled for {date(p.retry)}</p>}

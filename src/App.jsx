@@ -84,7 +84,7 @@ function Shell() {
   // see the .app-shell rule there for why. Setting either inline would win over
   // the stylesheet's 100vh→100dvh fallback pair and defeat the point.
   return (
-    <div className="app-shell" data-density={state.aurora?.density} data-size={state.aurora?.size} data-amoled={state.aurora?.amoled} style={{ display: 'flex', flexDirection: 'column', position: 'relative', backgroundColor: colors.bgApp, color: colors.ink }}>
+    <div className="app-shell" data-view={state.aurora?.mode||"Comfortable"} data-density={state.aurora?.density} data-size={state.aurora?.size} data-amoled={state.aurora?.amoled} style={{ display: 'flex', flexDirection: 'column', position: 'relative', backgroundColor: colors.bgApp, color: colors.ink }}>
       {/* Keyed so each navigation remounts the wrapper and replays the enter
           animation; data-anim picks the direction (deep slide vs tab fade). */}
       <div

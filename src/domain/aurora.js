@@ -8,8 +8,8 @@ export const shortcuts={
   upi:['UPI','bank'],budgets:['Budgets','pie'],emi:['Loans','coin'],goals:['Goals','trendUp'],inbox:['Review','receipt'],reminders:['Bills','calendar'],stories:['Recap','forecast']
 };
 export const profiles=['Personal','Family','Office','Project','Reimbursable'];
-export const blocks=['Shortcuts','Merchants','Quick add','Review'];
-export const defaults={sizes:{},tools:Object.keys(shortcuts).slice(0,4),blocks,hidden:[],pins:[],archives:[],stars:[],tags:{},queries:[],start:'home',density:'Comfortable',size:'Standard',amoled:false};
+export const blocks=['Merchants','Shortcuts','Review','Quick add'];
+export const defaults={mode:'Comfortable',sizes:{},tools:Object.keys(shortcuts).slice(0,4),blocks,hidden:[],pins:[],archives:[],stars:[],tags:{},queries:[],start:'home',density:'Comfortable',size:'Standard',amoled:false};
 export function preferences(value){
   const out={...defaults};
   if(!value||typeof value!=='object')return out;
@@ -22,6 +22,7 @@ export function preferences(value){
   if(value.sizes)out.sizes=Object.fromEntries(blocks.filter(k=>['Small','Large'].includes(value.sizes[k])).map(k=>[k,value.sizes[k]]));
   if(value.tags&&typeof value.tags==='object')out.tags=Object.fromEntries(Object.entries(value.tags).filter(([,v])=>profiles.includes(v)));
   if(['transactions','home','insights'].includes(value.start))out.start=value.start;
+  if(['Essential','Advanced'].includes(value.mode))out.mode=value.mode;
   if(value.density==='Compact')out.density=value.density;
   if(value.size==='Large')out.size=value.size;
   out.amoled=value.amoled===true;

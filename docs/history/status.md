@@ -3,6 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 22 December 2026
+[Session 87](sessions/2026-12-22-session-87.md) · Aurora visual and interaction candidate. RC6 and Air 1.14.0 remain live.
 [Session 86](sessions/2026-12-22-session-86.md) · Post-RC6 visual recommendations for discussion. No release changes.
 [Session 85](sessions/2026-12-22-session-85.md) · RC6 APK build 13 and Air 1.14.0 published and verified. Release 626cc87, feed 1c1d8ea.
 [Session 84](sessions/2026-12-22-session-84.md) · RC6 and Web 1.14.0 candidate 405e45d passed browser and Android 15 emulator checks. Unreleased. Live RC5 and 1.13.0 unchanged.

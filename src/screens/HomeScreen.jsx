@@ -1,3 +1,4 @@
+import {greeting} from '../domain/presentation';
 import TopBar from '../components/TopBar';
 import {HomeHub} from '../components/Merchants';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -168,7 +169,7 @@ export default function HomeScreen() {
 
       <div className="home-heading" style={{ padding: '0 56px 0 4px', flexWrap: 'wrap', gap: 6, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <div style={{ position: 'relative' }}>
-          <div style={{ fontFamily: fonts.heading, fontSize: type.screen, fontWeight: 700, letterSpacing: tracking.screen }}>Home</div>
+          <div style={{ fontFamily: fonts.heading, fontSize: type.screen, fontWeight: 700, letterSpacing: tracking.screen }}>{greeting(now.getHours())}</div>
           {/* Period selector — switch the month the whole dashboard shows. */}
           <button
             onClick={() => { haptics.select(); setPickerOpen((o) => !o); }}
@@ -249,7 +250,11 @@ export default function HomeScreen() {
         </> : <Amount style={{ color: colors.accentGreen3 }}>No income recorded for this period</Amount>}
       </div>
 
-      <details><summary>How this total works</summary>
+      {!state.privacy&&state.aurora?.mode==='Advanced'&&<div className="cycle-summary">
+        <div>Recorded income<b>{fmt(income)}</b></div>
+        <div>Income less spend<b>{fmt(income-spend)}</b></div>
+      </div>}
+      <details className="total-help"><summary>How this total works</summary>
         Spending includes recorded expenses after linked adjustments. Income minus spending for this period is <Amount>{fmt(income-spend)}</Amount>. This figure excludes opening balances.
       </details>
       <HomeHub rows={period?cycleTxns:txns}><DuplicateBanner /></HomeHub>

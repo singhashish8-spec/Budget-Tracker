@@ -1,3 +1,5 @@
+import MerchantMark from './MerchantMark';
+import RecentPayments from './RecentPayments';
 import {useState,useEffect,useMemo} from 'react';
 import {useApp} from '../state/useApp';
 import {useAurora,useEvidence} from '../state/useAurora';
@@ -20,7 +22,7 @@ export function MerchantList({rows,map,limit}){
     {!groups.length&&<p>{rows.length?'No merchants in this view':'No transactions here yet'}</p>}
     {groups.slice(0,limit||countShown).map(({name,key,latest:t,count})=><div className="au-row" key={key}>
       <button aria-label={'Open history for '+name} onClick={()=>{set({merchantKey:key});go('merchant');}}>
-        <span className="au-avatar">{prefs.pins.includes(key)?'★':Array.from(name)[0].toUpperCase()}</span>
+        <MerchantMark name={name} pinned={prefs.pins.includes(key)}/>
         <span><b>{name}</b><small>{txnWhen(t)} · {count} record{count===1?'':'s'}</small></span>
       </button>
       <button onClick={()=>openCategorySheet(t.id)}><span><Amount>{t.type==='income'?'+':'−'}{fmt(t.amount)}</Amount><small>{t.adjustment||'Latest'}</small></span></button>
@@ -30,9 +32,10 @@ export function MerchantList({rows,map,limit}){
 }
 
 export function HomeHub({rows,children}){
-  const {state,set,go}=useApp();
+  const {state,set,go,openMenu}=useApp();
   const {prefs}=useAurora();
   const {data,map}=useEvidence();
+  const [history,toggleHistory]=useState(false);
   const [pending,update]=useState(null);
   useEffect(()=>{
     let active=true;
@@ -42,13 +45,13 @@ export function HomeHub({rows,children}){
   const review=reviewSummary(state.txns,state.captureQueue,pending||[],data?.review||[]);
   const label=pending&&data&&!data.error&&!state.privacy?'Review inbox · '+review.total:'Review inbox';
   const reviewButton=<button className="review-link" onClick={()=>go('inbox')}>{label} ›</button>;
-  function activity(search){
-    set({activityView:search?'Timeline':'Merchants',scope:'All',filter:'all',search:'',focusSearch:search});
+  function activity(timeline){
+    set({activityView:timeline?'Timeline':'Merchants',scope:'All',filter:'all',search:'',focusSearch:false});
     go('transactions');
   }
   return <>
     <div className="au-actions home-actions">
-      <button onClick={()=>activity(true)}>Search</button>
+      <button onClick={openMenu}>Search</button>
       <button onClick={()=>go('customise')}>Customise</button>
       <button onClick={()=>set({shield:true})}>Hide screen</button>
     </div>
@@ -65,7 +68,15 @@ export function HomeHub({rows,children}){
         {size!=='Small'&&!state.privacy&&data&&!data.error&&pending&&<small>{review.payments} payments · {review.open.length} receipts · {review.categories} categories</small>}
         {size==='Large'&&!state.privacy&&review.open.slice(0,3).map(({event:e})=><p key={e.key}>{e.name} · {e.order||'Check receipt'}</p>)}
       </div>;
-      return <Card key={k}><div className="au-actions"><b>Recent merchants</b><button onClick={()=>activity(false)}>See all</button></div><MerchantList rows={rows} map={map} limit={{Small:2,Medium:5,Large:10}[size]}/></Card>;
+      return <Card key={k} style={{gap:4}}>
+        <div className="recent-heading">
+          <b>{history?'Recent merchants':'Recent payments'}</b>
+          <button onClick={()=>activity(!history)}>See all</button>
+        </div>
+        {history?<MerchantList rows={rows} map={map} limit={{Small:2,Medium:5,Large:10}[size]}/>:
+          <RecentPayments rows={rows} map={map} data={data} prefs={prefs}/>}
+        <button className="view-switch" onClick={()=>toggleHistory(!history)}>{history?'Show payments':'Group by merchant'}</button>
+      </Card>;
     })}
   </>;
 }
