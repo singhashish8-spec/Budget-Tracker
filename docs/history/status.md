@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 22 December 2026
-[Session 84](sessions/2026-12-22-session-84.md) · RC6 and Web 1.14.0 under validation with a corrected browser fixture and Android restart test. Production remains RC5 and 1.13.0.
+[Session 84](sessions/2026-12-22-session-84.md) · RC6 and Web 1.14.0 browser consent checks passed at 44215c2, native restart validation pending. Production remains RC5 and 1.13.0.
 [Session 83](sessions/2026-12-22-session-83.md) · Aurora delivery split reviewed. Air first on compatible RC5. No release.
 [Session 82](sessions/2026-12-22-session-82.md) · [Feature retention](../roadmap/aurora-retention.md) required for Aurora migration. RC5 and Web 1.13.0 unchanged.
 [Session 81](sessions/2026-12-22-session-81.md) · Interactive Aurora prototype with synthetic data. No release.
