@@ -15,6 +15,10 @@ if [ -n "${2:-}" ]; then
   mkdir -p "$2"
   java -cp "$temp" com.budgettracker.app.SignAir "$ks" "$RUNNER_TEMP/prior-web/dist" 1.9.1 "$2/prior.bt"
   cp "$temp/test.bt" "$2/good.bt"
+  if [ -n "${3:-}" ]; then
+    mkdir -p android/app/src/androidTest/assets
+    java -cp "$temp" com.budgettracker.app.SignAir "$ks" "$3" 1.14.2 android/app/src/androidTest/assets/restart.bt
+  fi
   mkdir "$temp/bad"
   echo '<html>Interrupted test</html>' >"$temp/bad/index.html"
   cp dist/favicon.svg "$temp/bad/"

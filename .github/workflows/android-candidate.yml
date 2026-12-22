@@ -51,7 +51,10 @@ jobs:
           test -f "$debug_store"
           git worktree add --detach "$RUNNER_TEMP/prior-web" e8c26fbb108fd053f46726087066da7c147a5d00
           (cd "$RUNNER_TEMP/prior-web" && npm ci --legacy-peer-deps --no-audit --no-fund && npm run build && python3 scripts/air-preflight.py)
-          bash scripts/air-check.sh "$debug_store" "$RUNNER_TEMP/rc4-native/android/app/src/androidTest/assets"
+          # Build a newer disposable UI without changing the embedded candidate or signed feed.
+          (trap 'git restore web-version.txt' EXIT; echo 1.14.2 > web-version.txt; npm run build -- --outDir "$RUNNER_TEMP/restart-ui")
+          bash scripts/air-check.sh "$debug_store" "$RUNNER_TEMP/rc4-native/android/app/src/androidTest/assets" "$RUNNER_TEMP/restart-ui"
+          (cd android && bash gradlew :app:assembleDebugAndroidTest)
           cd "$RUNNER_TEMP/rc4-native/android" && bash gradlew :app:assembleDebugAndroidTest
       - name: Build baseline with the same debug key
         run: |

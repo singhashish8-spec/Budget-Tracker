@@ -318,6 +318,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
         root=Path(tmp)
         subprocess.run(['node','scripts/air-panel-test.mjs',tmp],cwd=Path.cwd().parent,check=True)
+        assert 'Easier receipt search' in (root/'panel.js').read_text() and 'air-android-11' not in (root/'panel.js').read_text()
         (root/'index.html').write_text('<!doctype html><html data-surface="aurora"><meta charset="utf-8"><link rel="stylesheet" href="panel.css"><main style="padding:24px"></main><script type="module" src="panel.js"></script></html>')
         for legacy in [False,True]:
             page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/'+('?legacy' if legacy else ''))

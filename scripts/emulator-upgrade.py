@@ -191,3 +191,15 @@ for action in ('Open menu','Settings','App updates'):
 wait("document.body.innerText.includes('Web 1.14.0') && document.body.innerText.includes('2.0.0-rc6')",'RC6 embedded version')
 stop()
 print('RC6 ledger, restart and opt-in sources passed')
+
+assert 'Success' in adb('install','-r','android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')
+restart=adb('shell','am','instrument','-w','-e','fixture','restart.bt','-e','class',package+'.AirRestartTest',
+            package+'.test/androidx.test.runner.AndroidJUnitRunner')
+assert 'OK (1 test)' in restart,restart
+ws=launch(None)
+wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'restart preserved existing expense')
+for action in ('Open menu','Settings','App updates'):
+    click(action)
+wait("document.body.innerText.includes('Web 1.14.2')",'restarted into verified candidate')
+stop()
+print('Guarded restart, web boot confirmation and ledger continuity passed')
