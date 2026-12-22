@@ -35,7 +35,10 @@ export default function SearchResults({query}){
       </button>;
     })}
     <button className="view-switch" onClick={()=>activity(null)}>{results.length?'View results in Activity':'Search in Activity'}</button>
-    {extras.map(([route,title,row])=>row&&<button key={route} onClick={()=>go(route)}>
+    {extras.map(([route,title,row])=>row&&<button key={route} onClick={()=>{
+      if(route==='subscriptions'||route==='purchases')set({commerceQuery:{route,value:query.trim()}});
+      go(route);
+    }}>
       <span>{title}<small>{row.name||row.product||row.label}</small></span>›
     </button>)}
   </section>;

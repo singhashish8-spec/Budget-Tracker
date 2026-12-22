@@ -339,6 +339,7 @@ export default function HomeScreen() {
               <button
                 onClick={() => toggleCategory(c.id)}
                 aria-expanded={isOpen}
+                aria-label={'Category breakdown for '+c.label}
                 style={{ display: 'flex', alignItems: 'center', gap: 11, cursor: 'pointer', textAlign: 'left', width: '100%', color: colors.ink }}
               >
                 <Mono label={c.mono} color={c.color} size={32} />

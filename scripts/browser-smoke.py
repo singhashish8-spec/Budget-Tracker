@@ -30,6 +30,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     for attempt in range(2):
         page.get_by_text('Sample Store', exact=True).first.wait_for()
         page.locator('.au-row').filter(has_text='Sample Store').get_by_text('−₹123.45',exact=True).wait_for()
+        page.locator('.aurora-hero').get_by_text('₹123.45',exact=True).first.wait_for()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         if not attempt:
             page.reload()
@@ -286,6 +287,15 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     open_upi()
     page.get_by_text('1 confirmed · Sent ₹450.25',exact=True).wait_for()
     print('Zepto and subscription import and restart passed')
+    page.reload()
+    page.get_by_role('button',name='Explore',exact=True).click()
+    page.get_by_label('Search tools').fill('Milk')
+    page.locator('.search-results button').filter(has_text='Purchases').first.click()
+    expect(page.locator('#commerce-search')).to_have_value('Milk')
+    page.get_by_text('1 receipt line').last.click()
+    page.get_by_label('Category for Milk').wait_for()
+    if os.getenv('AURORA_PREVIEW'):
+        page.screenshot(path='aurora-zepto.png')
     page.reload()
     page.get_by_role('button',name='Activity',exact=True).click()
     page.get_by_label('Search transactions').fill('Milk purchases')

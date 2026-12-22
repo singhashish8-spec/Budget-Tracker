@@ -284,3 +284,7 @@ details[open]>.plan-summary::after {transform:rotate(180deg)}
 .period-bars {display:grid; gap:4px}
 .period-bars span {height:7px; border-radius:6px; background:var(--c-primary)}
 .period-bars span+span {opacity:.48}
+#commerce-search {scroll-margin-top:calc(16px + env(safe-area-inset-top))}
+.renewal-row {display:grid;grid-template-columns:auto 1fr minmax(70px,34%);align-items:center;gap:10px;overflow-wrap:anywhere;border-top:1px solid var(--c-divider);padding:10px 0}
+.renewal-row small {display:block;margin-top:4px;line-height:1.4;color:var(--c-textSecondary)}
+.renewal-row strong {text-align:right;font-variant-numeric:tabular-nums}

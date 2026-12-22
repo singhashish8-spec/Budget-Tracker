@@ -50,7 +50,7 @@ export default function CountUp({ value, format, style, className, frameRate = '
   // is re-derived from `value` on every real render, so React never has stale
   // state to disagree with.
   const paint = (n) => {
-    if (nodeRef.current) nodeRef.current.textContent = format(Math.round(n));
+    if (nodeRef.current) nodeRef.current.textContent = format(n === target ? n : Math.round(n));
   };
 
   // Paint the committed value on every render so React-driven updates (a new
@@ -94,7 +94,7 @@ export default function CountUp({ value, format, style, className, frameRate = '
   // the first effect runs; every update after that goes through `paint`.
   return (
     <Amount ref={nodeRef} style={style} className={className}>
-      {format(Math.round(shownRef.current))}
+      {format(shownRef.current)}
     </Amount>
   );
 }

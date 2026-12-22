@@ -61,6 +61,15 @@ export default function Commerce(){
   const [alias,setAlias]=useState('');
   const [name,identify]=useState('');
   const [query,search]=useState('');
+  useEffect(()=>{
+    if(!state.commerceQuery)return;
+    if(!state.privacy&&state.commerceQuery.route===state.screen){
+      if(!data&&!msg)return;
+      search(state.commerceQuery.value);
+      document.getElementById('commerce-search')?.scrollIntoView({block:'start'});
+    }
+    set({commerceQuery:null});
+  },[state.commerceQuery,state.screen,state.privacy,data,msg,set]);
   const [term,setTerm]=useState('');
   const [store,selectStore]=useState('Zepto');
   const [selected,pick]=useState('');
@@ -151,7 +160,10 @@ export default function Commerce(){
             <span>{plans.length} plans · {money(upcoming.reduce((n,p)=>n+p.annual,0))} estimated per year</span>
             <b>Next 30 days · {money(calendar.reduce((n,r)=>n+r.price,0))} projected</b>
             <small>Includes repeat charges. Estimates never add money to your ledger.</small>
-            {calendar.map(r=><div key={r.name+r.at}>{date(r.at)} · {r.name} · {money(r.price)}{r.estimate?' (estimate)':''}</div>)}
+            {calendar.map(r=><div className="renewal-row" key={r.name+r.at}>
+              <MerchantMark name={r.name}/><span><b>{r.name}</b><small>{dueLabel(r.at)} · {date(r.at)}</small></span>
+              <strong>{money(r.price)}{r.estimate?' (estimate)':''}</strong>
+            </div>)}
             <b>Later renewals</b>
             {!upcoming.some(p=>!calendar.some(c=>c.name===p.name))&&<small>No later dates identified.</small>}
             {upcoming.filter(p=>!calendar.some(c=>c.name===p.name)).map(p=><div key={p.name}>{p.name} · {date(p.next)}{p.estimated?' (estimate)':''}</div>)}
@@ -183,8 +195,8 @@ export default function Commerce(){
             })}>Save receipt details</button>
           </div>
         </details>
-        <input style={input} type="search" placeholder="Search service, item, order or payment" value={query} onChange={e=>search(e.target.value)}/>
-        {data&&query.trim()&&!(shopping?data.orders.some(matches):plans.some(p=>p.rows.some(matches))||data.extras.some(matches)||data.unmatched.some(matches))&&
+        <input id="commerce-search" aria-label="Search purchases and subscriptions" style={input} type="search" placeholder="Search service, item, order or payment" value={query} onChange={e=>search(e.target.value)}/>
+        {data&&query.trim()&&!(shopping?data.orders.some(matches):plans.some(p=>matches(p)||p.rows.some(matches))||data.extras.some(matches)||data.unmatched.some(matches))&&
           <button className="au-btn" onClick={()=>search('')}>No matches · Clear search</button>}
         {data&&(shopping?<section style={card}>
           <b>Orders and payments</b>
@@ -192,7 +204,7 @@ export default function Commerce(){
           <Lines run={run} rows={data.orders.filter(matches).sort((a,b)=>b.at-a.at)}/>
         </section>:<>
           {!plans.length&&<p>Allow Google Play billing alerts or import a subscription receipt. Transactions from supported services appear here automatically.</p>}
-          {plans.filter(p=>p.rows.some(matches)).map(p=><details key={p.name} style={card}>
+          {plans.filter(p=>matches(p)||p.rows.some(matches)).map(p=><details key={p.name} style={card}>
             <summary className="plan-summary"><MerchantMark name={p.name}/><span><b>{p.name}</b>{p.tier?' · '+p.tier:''} · {p.cycle||'Interval unknown'} · {money(p.price)}
               {p.next>0&&<small>{p.estimated?'Estimated renewal':'Renewal'} · {dueLabel(p.next)} · {date(p.next)}</small>}
             </span></summary>

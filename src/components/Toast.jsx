@@ -19,9 +19,9 @@ export default function Toast() {
         position: 'fixed',
         left: 0,
         right: 0,
-        ...(state.screen==='home'?{top:'calc(env(safe-area-inset-top, 0px) + 12px)'}:{bottom:116}),
+        ...(state.screen==='home'?{top:'calc(env(safe-area-inset-top, 0px) + 12px)',right:68,left:12}:{bottom:116}),
         display: 'flex',
-        justifyContent: 'center',
+        justifyContent: state.screen==='home'?'flex-start':'center',
         zIndex: 60,
         pointerEvents: 'none',
       }}
@@ -39,7 +39,7 @@ export default function Toast() {
           fontWeight: 500,
           animation: 'rise 0.25s ease-out',
           boxShadow: isError ? '0 8px 24px rgba(217,67,47,0.35)' : '0 8px 24px rgba(16,36,28,0.3)',
-          maxWidth: '85vw',
+          maxWidth: '85vw',width:state.screen==='home'?'100%':undefined,overflowWrap:'anywhere',
           textAlign: 'center',
         }}
       >

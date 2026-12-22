@@ -49,7 +49,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),Silent) as server, sync_pla
     button('Open history for Zepto').click()
     shot('Merchant')
     page.reload()
-    page.locator('button[aria-expanded]').filter(has_text='Groceries').first.click()
+    button('Category breakdown for Groceries').click()
     page.get_by_text('See full breakdown',exact=False).first.click()
     shot('Detail')
     for name in ('Activity','Insights'):

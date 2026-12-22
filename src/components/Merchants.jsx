@@ -43,7 +43,10 @@ export function HomeHub({rows,children}){
     return ()=>{active=false;};
   },[state.txns,state.captureQueue,state.billRevision]);
   const review=reviewSummary(state.txns,state.captureQueue,pending||[],data?.review||[]);
-  const label=pending&&data&&!data.error&&!state.privacy?'Review inbox · '+review.total:'Review inbox';
+  const counted=pending&&data&&!data.error&&!state.privacy;
+  const label=counted?(review.total?'Review inbox · '+review.total:'Review inbox · All clear'):'Review inbox';
+  const summaryText=[[review.payments,'payment','payments'],[review.open.length,'receipt','receipts'],[review.categories,'category','categories']]
+    .filter(([count])=>count>0).map(([count,one,many])=>count+' '+(count===1?one:many)).join(' · ');
   const reviewButton=<button className="review-link" onClick={()=>go('inbox')}>{label} ›</button>;
   function activity(timeline){
     set({activityView:timeline?'Timeline':'Merchants',scope:'All',filter:'all',search:'',focusSearch:false});
@@ -65,7 +68,7 @@ export function HomeHub({rows,children}){
         {size==='Large'&&<small>Try “500 groceries” or “got 5000 salary”.</small>}
       </div>;
       if(k==='Review')return <div key={k} data-card={size}>{children}{reviewButton}
-        {size!=='Small'&&!state.privacy&&data&&!data.error&&pending&&<small>{review.payments} payments · {review.open.length} receipts · {review.categories} categories</small>}
+        {size!=='Small'&&counted&&summaryText&&<small>{summaryText}</small>}
         {size==='Large'&&!state.privacy&&review.open.slice(0,3).map(({event:e})=><p key={e.key}>{e.name} · {e.order||'Check receipt'}</p>)}
       </div>;
       return <Card key={k} style={{gap:4}}>
