@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import { colors, tint } from '../theme/tokens';
 import { fmt } from '../utils/currency';
 import { txnWhen } from '../utils/date';
@@ -226,9 +227,9 @@ function TxnList({ txns, color, mono, onTap }) {
 
 function Shell({ title, mono, color, onBack, children }) {
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={onBack} style={backBtnStyle}>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <header className="page-title">
+        <button aria-label="Back" onClick={onBack} style={backBtnStyle}>
           <BackIcon />
         </button>
         {mono && (
@@ -237,7 +238,8 @@ function Shell({ title, mono, color, onBack, children }) {
           </div>
         )}
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>{title}</div>
-      </div>
+        <TopBar/>
+      </header>
       {children}
     </div>
   );

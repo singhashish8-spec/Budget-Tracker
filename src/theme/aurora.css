@@ -185,3 +185,19 @@
 [data-surface=aurora] .au-row small {font-size:13px}
 [data-surface=aurora] [data-size=Large] .au-row small {font-size:15px}
 .explore-title .explore-settings {width:auto;margin-left:auto;padding-inline:12px;color:var(--c-primary);font-size:15px;font-weight:600}
+
+/* Keep actions in the heading row so scrolling never covers the ledger. */
+.page-title {display:flex;align-items:center;gap:10px;min-height:46px;flex-shrink:0}
+.page-title h2,.page-title>div {margin:0;min-width:0;overflow-wrap:anywhere;line-height:1.24}
+.page-title h2 {font-size:22px;font-family:'Space Grotesk',sans-serif;letter-spacing:-.5px}
+.page-title button[aria-label=Back],.page-menu {display:grid!important;place-items:center;flex:none;
+  width:44px!important;height:44px!important;background:var(--c-cardSurface)!important;border-radius:50%;
+  border:1px solid var(--c-divider)!important;cursor:pointer;color:var(--c-ink)}
+.page-menu {margin-left:auto}
+.home-heading {position:relative}
+.home-heading .page-menu {position:absolute;right:0;top:0}
+.page-title button:not([aria-label]) {min-height:44px}
+@media(max-width:390px){
+  .page-title:has(button:not([aria-label])) {flex-wrap:wrap}
+  .page-title button:not([aria-label]) {order:4;flex-basis:100%}
+}

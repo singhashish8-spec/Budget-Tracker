@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import { enteredRupees } from '../domain/money.ts';
 import { useState } from 'react';
 import { colors } from '../theme/tokens';
@@ -98,16 +99,17 @@ export default function RemindersScreen() {
   const rows = [...state.reminders].sort((a, b) => a.due_day - b.due_day).map((r) => ({ raw: r, ...billRow(r) }));
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={goBack} style={backBtnStyle}>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <header className="page-title">
+        <button aria-label="Back" onClick={goBack} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>Bills &amp; EMIs</div>
         <button onClick={() => go('warranty')} style={{ marginLeft: 'auto', fontSize: 12.5, fontWeight: 600, color: colors.primary, background: colors.primaryTint, border: `1px solid ${colors.primary}`, borderRadius: 100, padding: '7px 13px', cursor: 'pointer' }}>
           Warranties
         </button>
-      </div>
+        <TopBar/>
+      </header>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {rows.map((b) => {

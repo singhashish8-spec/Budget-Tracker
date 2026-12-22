@@ -21,7 +21,7 @@ const CsvImportScreen=lazy(()=>import('./screens/CsvImportScreen'));
 const PatternsScreen=lazy(()=>import('./screens/PatternsScreen'));
 const SmsScreen=lazy(()=>import('./screens/SmsScreen'));
 const SettingsScreen=lazy(()=>import('./screens/SettingsScreen'));
-import TopBar from './components/TopBar';
+import {PageHeader} from './components/TopBar';
 const PlanningTools=lazy(()=>import('./screens/PlanningTools'));
 import BottomNav from './components/BottomNav';
 import CategorySheet from './components/CategorySheet';
@@ -96,8 +96,8 @@ function Shell() {
         <Suspense fallback={<p role="status" style={{margin:"auto"}}>Loading…</p>}>
         {auroraRoutes.includes(state.screen)&&<AuroraScreen/>}
         {state.screen === 'onboarding' && <Onboarding />}
-        {state.screen === 'inbox' && <div style={{overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 64px) 14px 108px'}}>
-          <h2>Review inbox</h2>
+        {state.screen === 'inbox' && <div style={{overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 14px) 14px 108px'}}>
+          <PageHeader title="Review inbox"/>
           <PlanningTools section="inbox"/>
         </div>}
         {state.screen === 'home' && <HomeScreen />}
@@ -124,7 +124,7 @@ function Shell() {
           visible and costs nothing until a skin references it by id. */}
       <GlassFilters />
 
-      <TopBar />
+
       {TAB_SCREENS.includes(state.screen) && <BottomNav />}
       <CategorySheet />
       <AddTransactionSheet key={state.addSheetOpen?state.addKind||'expense':'off'} />

@@ -1,10 +1,11 @@
+import {PageHeader} from '../components/TopBar';
 import ActivityTools from '../components/ActivityTools';
 import {MerchantList} from '../components/Merchants';
 import {useAurora,useEvidence} from '../state/useAurora';
 import {matchActivity} from '../domain/aurora';
 import PaymentDetails from '../components/PaymentDetails';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { colors, fonts, radii, tint, tracking, type } from '../theme/tokens';
+import { colors, radii, tint, type } from '../theme/tokens';
 import { fmt } from '../utils/currency';
 import { txnWhen } from '../utils/date';
 import { useApp } from '../state/useApp';
@@ -173,7 +174,7 @@ export default function TransactionsScreen() {
         refreshMessages(n=>n+1);
       }}
     >
-      <div style={{ fontFamily: fonts.heading, fontSize: type.screen, fontWeight: 700, letterSpacing: tracking.screen, padding: '0 4px' }}>Activity</div>
+      <PageHeader title="Activity"/>
       <ActivityTools rows={view} draft={draft} setDraft={setDraft}/>
       {data?.error&&<p>Receipt search unavailable</p>}
       <div style={{ position: 'relative' }}>

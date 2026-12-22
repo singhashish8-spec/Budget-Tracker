@@ -1,6 +1,7 @@
 {
   "version": "1.14.0",
   "changes": [
+    "Reach the menu next to each page title, with more room for your records.",
     "See what’s new and the download size before choosing to update.",
     "Restart from the update screen on Android shell RC6 or later.",
     "Find tools in a smaller, searchable Explore menu.",

@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import { enteredRupees } from '../domain/money.ts';
 import { useMemo, useState } from 'react';
 import { colors } from '../theme/tokens';
@@ -62,11 +63,12 @@ export default function WarrantyScreen() {
   const viewing = viewingId ? items.find((i) => i.id === viewingId) : null;
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={goBack} style={backBtnStyle}><BackIcon /></button>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <header className="page-title">
+        <button aria-label="Back" onClick={goBack} style={backBtnStyle}><BackIcon /></button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>Warranties</div>
-      </div>
+        <TopBar/>
+      </header>
 
       {state.pendingShare?.length > 0 && (
         <div style={{ background: colors.primaryTint, border: `1px solid ${colors.primary}`, borderRadius: 12, padding: '13px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>

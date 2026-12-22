@@ -108,7 +108,7 @@ export const metrics = {
 
 export const spacing = {
   screenSide: 16,
-  screenTop: 74,
+  screenTop: 14,
   screenBottom: 100,
 };
 

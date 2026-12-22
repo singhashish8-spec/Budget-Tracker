@@ -1,3 +1,4 @@
+import {PageHeader} from '../components/TopBar';
 import {useState,useEffect} from 'react';
 import {registerPlugin} from '@capacitor/core';
 import {useApp} from '../state/useApp';
@@ -85,10 +86,9 @@ export default function Commerce(){
   if(preview&&name.trim()&&preview.name==='Unidentified billing')preview.name=name.trim();
   if(preview&&!shopping&&!isShopping(preview.name)&&alias.trim())preview.alias=alias.trim();
   if(preview&&cycle)preview.cycle=cycle;
-  return <div style={{flex:1,overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 74px) 16px 120px'}}>
+  return <div style={{flex:1,overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 14px) 16px 120px'}}>
     <div style={grid}>
-      <button style={{...button,justifySelf:'start'}} onClick={goBack}>Back</button>
-      <h2>{shopping?'Purchases':'Subscriptions'}</h2>
+      <PageHeader back={goBack} title={shopping?'Purchases':'Subscriptions'}/>
       {state.privacy?<p>Turn off Hide balances to view this section.</p>:<>
         {shopping&&data&&<details style={card}>
           <summary>Missing a purchase?</summary>

@@ -2,7 +2,7 @@ name: Aurora web checks
 on:
   push:
     branches: [work/personal-rc3-45]
-    paths: ['src/**', 'scripts/browser-smoke.py', '.github/workflows/aurora-check.yml']
+    paths: ['src/**', 'scripts/browser-smoke.py', 'scripts/aurora-layout.py', '.github/workflows/aurora-check.yml']
 permissions:
   contents: read
 jobs:

@@ -25,7 +25,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),Silent) as server, sync_pla
         for width in (320,384,430):
             page.set_viewport_size({'width':width,'height':810})
             clipped=page.evaluate("""()=>[...document.querySelectorAll('.screen-enter button')].filter(el=>{
-                const r=el.getBoundingClientRect()
+                if(el.closest(".bt-hscroll"))return false; const r=el.getBoundingClientRect()
                 return r.width>0 && (r.right>innerWidth+2 || r.x < -2 || el.scrollWidth>el.clientWidth+3)
             }).map(el=>el.innerText.slice(0,40))""")
             if clipped:

@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import {HomeHub} from '../components/Merchants';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -165,7 +166,7 @@ export default function HomeScreen() {
         document.body,
       )}
 
-      <div style={{ padding: '0 56px 0 4px', flexWrap: 'wrap', gap: 6, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+      <div className="home-heading" style={{ padding: '0 56px 0 4px', flexWrap: 'wrap', gap: 6, display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
         <div style={{ position: 'relative' }}>
           <div style={{ fontFamily: fonts.heading, fontSize: type.screen, fontWeight: 700, letterSpacing: tracking.screen }}>Home</div>
           {/* Period selector — switch the month the whole dashboard shows. */}
@@ -201,6 +202,7 @@ export default function HomeScreen() {
             </>
           )}
         </div>
+        <TopBar/>
         {daysToPay != null && (
           <div style={{ background: colors.successTint, color: colors.successText, borderRadius: radii.pill, padding: '6px 12px', fontSize: type.footnote, fontWeight: 600, marginTop: 4 }}>
             {daysToPay === 0 ? 'Payday today' : `${daysToPay} day${daysToPay === 1 ? '' : 's'} to payday`}

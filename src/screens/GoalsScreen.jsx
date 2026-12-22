@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import { enteredRupees } from '../domain/money.ts';
 import { useState } from 'react';
 import { colors } from '../theme/tokens';
@@ -25,13 +26,14 @@ export default function GoalsScreen() {
   const summary = goalsSummary(state.goals);
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={goBack} style={backBtnStyle}>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <header className="page-title">
+        <button aria-label="Back" onClick={goBack} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>Savings goals</div>
-      </div>
+        <TopBar/>
+      </header>
 
       {summary.count > 0 && (
         <div style={{ background: colors.surfaceDark, borderRadius: 12, padding: '18px 16px', color: colors.onPrimary }}>

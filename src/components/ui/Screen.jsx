@@ -12,7 +12,7 @@ const PULL_SETTLE = 44;
 
 // The scroll container every screen sits in. The padding string
 // `calc(env(safe-area-inset-top, 0px) + 74px) 16px 100px` was previously
-// retyped verbatim in ~18 files — the top offset clears the floating TopBar,
+// retyped verbatim in ~18 files — the top offset includes the system inset,
 // the bottom clears the BottomNav plus the gesture bar.
 //
 // `onRefresh`, when passed, turns on a drag-down-at-scroll-top gesture: pull

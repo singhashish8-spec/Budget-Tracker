@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import { useState } from 'react';
 import { colors, tint } from '../theme/tokens';
 import { fmt } from '../utils/currency';
@@ -32,13 +33,14 @@ export default function SmsScreen() {
   };
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={goBack} style={backBtnStyle}>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <header className="page-title">
+        <button aria-label="Back" onClick={goBack} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>SMS auto-tracking</div>
-      </div>
+        <TopBar/>
+      </header>
 
       <div style={{ background: on ? colors.successTint : colors.dangerTint, border: `1px solid ${on ? colors.successBorder : colors.dangerBorder}`, borderRadius: 12, padding: '13px 15px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ width: 10, height: 10, borderRadius: '50%', background: on ? colors.primary : colors.danger, flexShrink: 0 }} />

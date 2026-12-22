@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import {inspectSnapshots,previewSnapshot} from '../services/autoBackup';
 import {mergeSummary} from '../domain/recovery';
 import AirPanel from './AirPanel.jsx';
@@ -190,13 +191,14 @@ export default function SettingsScreen() {
   const active = SECTIONS.find((s) => s.key === section);
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <header className="page-title">
         <button aria-label="Back" onClick={() => (section ? (previewId.current++, setPassphrase(''), setPendingRestore(null), setReading(false), setCopies([]), setSection(null)) : goBack())} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>{active ? active.label : 'Settings'}</div>
-      </div>
+        <TopBar/>
+      </header>
 
       {['inbox','emi','payday','orders'].includes(section) && <PlanningTools key={section} section={section} />}
       {!section && [

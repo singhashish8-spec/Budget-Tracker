@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import { enteredRupees } from '../domain/money.ts';
 import { useState } from 'react';
 import { colors, tint } from '../theme/tokens';
@@ -28,13 +29,14 @@ export default function EventBudgetsScreen() {
   const other = rows.filter((r) => r.status !== 'active');
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={goBack} style={backBtnStyle}>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <header className="page-title">
+        <button aria-label="Back" onClick={goBack} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>Festival & event budgets</div>
-      </div>
+        <TopBar/>
+      </header>
 
       <div style={{ fontSize: 13, color: colors.textSecondary, padding: '0 4px', lineHeight: 1.5 }}>
         A temporary budget for a named event — Diwali, a wedding, a trip — with its own date range. Spend is tallied automatically from your transactions in that window, and compared against the same event last year.

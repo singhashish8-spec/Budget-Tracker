@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import { enqueueReview } from '../db/repo';
 import { useRef, useState } from 'react';
 import { colors, tint } from '../theme/tokens';
@@ -133,13 +134,14 @@ export default function CsvImportScreen() {
   }
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={rows ? () => setRows(null) : goBack} style={backBtnStyle}>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <header className="page-title">
+        <button aria-label="Back" onClick={rows ? () => setRows(null) : goBack} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>Import CSV</div>
-      </div>
+        <TopBar/>
+      </header>
 
       {!rows && (
         <>
@@ -253,13 +255,14 @@ function CsvReviewStep({ imported, skipped, onToggle, source, categories, editin
   const needCount = selected.filter(t => !t.cat).length;
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 120px', display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', minHeight: 0 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={onBack} style={backBtnStyle}>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 120px', display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', minHeight: 0 }}>
+      <header className="page-title">
+        <button aria-label="Back" onClick={onBack} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>Review import</div>
-      </div>
+        <TopBar/>
+      </header>
 
       <div style={{ background: colors.successTint, border: `1px solid ${colors.successBorder}`, borderRadius: 12, padding: '13px 15px', fontSize: 14 }}>
         <span style={{ fontWeight: 600, color: colors.primary }}>{imported.length} transactions found</span>

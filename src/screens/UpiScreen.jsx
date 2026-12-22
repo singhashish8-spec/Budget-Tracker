@@ -1,3 +1,4 @@
+import {PageHeader} from '../components/TopBar';
 import { compatible } from '../domain/reconciliation.js';
 import { paired, acknowledge, shellStatus } from '../services/shell.js';
 import { useEffect, useState } from 'react';
@@ -82,9 +83,9 @@ export default function UpiScreen(){
       await acknowledge(item.eventId);
     }
   }
-  return <div data-upi-scroll="" style={{flex:1,overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 72px) 16px 110px'}}>
+  return <div data-upi-scroll="" style={{flex:1,overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 14px) 16px 110px'}}>
     <div style={grid}>
-      <div style={{display:'flex',alignItems:'center',gap:14}}><button style={button} onClick={goBack}>Back</button><h2>UPI activity</h2></div>
+      <PageHeader back={goBack} title="UPI activity"/>
       {state.privacy?<p>Turn off Hide balances to see payments.</p>:<>
         <small>Confirmed records on this device. Some apps and banks omit payment details. Unknown labels can be edited.</small>
         {paired()?<>

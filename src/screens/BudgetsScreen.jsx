@@ -1,3 +1,4 @@
+import TopBar from '../components/TopBar';
 import { enteredRupees, addMoney } from '../domain/money.ts';
 import { useMemo, useState } from 'react';
 import { colors, tint } from '../theme/tokens';
@@ -93,11 +94,11 @@ export default function BudgetsScreen() {
   );
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ padding: '0 4px' }}>
+    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <header className="page-title"><div>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 24, fontWeight: 700 }}>Budgets</div>
         <div style={{ fontSize: 13, color: colors.textSecondary }}>{monthLabel}</div>
-      </div>
+      </div><TopBar/></header>
 
       <div style={{ background: colors.surfaceDark, borderRadius: 12, padding: 18, color: colors.onPrimary }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>

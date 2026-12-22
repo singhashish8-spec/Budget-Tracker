@@ -1,3 +1,4 @@
+import {PageHeader} from '../components/TopBar';
 import {sourceType,allSources} from '../domain/providers';
 import {journalKey,captureAdvice,captureJournal} from '../domain/automation.js';
 import {getSetting,removeReviewKey} from '../db/repo';
@@ -57,10 +58,9 @@ export default function Connections(){
       await selectSources(on?current.sources.filter(x=>x!==name):[...new Set([...current.sources,name])]);
     });
   }
-  return <div style={{flex:1,overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 76px) 16px 110px'}}>
+  return <div style={{flex:1,overflowY:'auto',padding:'calc(env(safe-area-inset-top, 0px) + 14px) 16px 110px'}}>
     <div style={stack}>
-      <button style={{...action,justifySelf:'start'}} onClick={goBack}>Back</button>
-      <h2>Connected apps</h2>
+      <PageHeader back={goBack} title="Connected apps"/>
       {error&&<p role="alert">{error}</p>}
       <div style={card}>
         <b>{info?.decided?'Notification access':'Choose your sources · off by default'}</b>

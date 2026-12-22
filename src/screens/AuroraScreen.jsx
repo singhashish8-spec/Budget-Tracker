@@ -1,3 +1,4 @@
+import {PageHeader} from '../components/TopBar';
 import {useState} from 'react';
 import {Screen,Card} from '../components/ui';
 import Amount from '../components/Amount';
@@ -136,8 +137,7 @@ export default function AuroraScreen(){
   const {state,goBack}=useApp();
   const route=state.screen;
   return <Screen>
-    <div className="au-actions" style={{paddingRight:56}}><button onClick={goBack}>‹ Back</button>
-      <b>{{merchant:'Merchant history',customise:'Customise Home',stories:'Monthly recap',calendar:'Calendar',payday:'Until payday',emi:'Loans'}[route]}</b></div>
+    <PageHeader back={goBack} title={{merchant:'Merchant history',customise:'Customise Home',stories:'Monthly recap',calendar:'Calendar',payday:'Until payday',emi:'Loans'}[route]}/>
     {route==='customise'?<Customise/>:route==='merchant'?<History/>:['stories','calendar'].includes(route)?<Month recap={route==='stories'}/>:<PlanningTools section={route}/>}
   </Screen>;
 }
