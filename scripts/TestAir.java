@@ -9,7 +9,13 @@ public class TestAir {
         byte[] data=Files.readAllBytes(Path.of(args[1]));
         long now=System.currentTimeMillis();
         AirPackage pkg=AirPackage.verify(data,pub,now,true);
-        if(!pkg.version.equals("1.13.0"))throw new AssertionError();
+        if(!pkg.version.equals("1.14.0"))throw new AssertionError();
+        String digest=java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+        AirPackage.checkSelection(data,pkg.version,digest,pub,now);
+        for(String[] selection:new String[][]{{"1.15.0",digest},{pkg.version,"0".repeat(64)}}){
+            try { AirPackage.checkSelection(data,selection[0],selection[1],pub,now); throw new AssertionError(); }
+            catch(IOException expected){}
+        }
         for(int i=0;i<4;i++){
             byte[] changed=data.clone();
             if(i==0)changed[changed.length-10]^=1;

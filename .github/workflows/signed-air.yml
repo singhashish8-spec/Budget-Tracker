@@ -74,7 +74,7 @@ jobs:
           set -euo pipefail
           version=$(cat request/web-version.txt)
           python3 - <<'PY'
-          import json,base64,subprocess,os,pathlib
+          import json,base64,subprocess,os,pathlib,hashlib
           url='repos/'+os.environ['GITHUB_REPOSITORY']
           branch='air-android-11'
           def api(path,body=None):
@@ -89,7 +89,11 @@ jobs:
               previous=base64.b64decode(prior['content']).decode().strip()
               if tuple(map(int,previous.split('.')))>=tuple(map(int,version.split('.'))): raise SystemExit('Version must increase')
           blob=api('/git/blobs',{'content':base64.b64encode(pathlib.Path('current.bt').read_bytes()).decode(),'encoding':'base64'})
-          tree=api('/git/trees',{'tree':[{'path':'current.bt','mode':'100644','type':'blob','sha':blob['sha']},{'path':'version.txt','type':'blob','mode':'100644','content':version}]})
+          notes=json.loads(pathlib.Path('request/src/releaseNotes.json').read_text())
+          archive=pathlib.Path('current.bt').read_bytes()
+          if notes.get('version')!=version or not isinstance(notes.get('changes'),list) or not 1<=len(notes['changes'])<=8 or not all(isinstance(x,str) and 0<len(x.strip())<=180 for x in notes['changes']): raise SystemExit('Supply release notes for this version')
+          announcement=json.dumps(dict(version=version,changes=notes['changes'],size=len(archive),sha256=hashlib.sha256(archive).hexdigest()))
+          tree=api('/git/trees',{'tree':[{'path':'release.json','mode':'100644','type':'blob','content':announcement},{'path':'current.bt','mode':'100644','type':'blob','sha':blob['sha']},{'path':'version.txt','type':'blob','mode':'100644','content':version}]})
           commit=api('/git/commits',{'tree':tree['sha'],'message':'Signed Android web '+version+' '+os.environ['GITHUB_SHA'],'parents':[parent] if parent else []})
           if parent:
               subprocess.run(['gh','api','-X','PATCH',url+'/git/refs/heads/'+branch,'-f','sha='+commit['sha'],'-F','force=false'],check=True)

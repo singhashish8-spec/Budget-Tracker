@@ -78,3 +78,4 @@ history in one screen.
 | How should Aurora clutter be addressed? | Session 80 · Proposed shared navigation, payment-first Home and a single receipt flow. Awaiting design direction. No runtime changes. |
 | How to validate Aurora before implementation? | Session 81 · Isolated interactive prototype covering ten views. Separate from production data and releases. |
 | Can Aurora simplify feature scope? | Session 82 · Preserve shipped capabilities and all roadmap commitments. Use [retention checks](aurora-retention.md) before replacing screens. |
+| How should Air updates work? | Session 84 · Show release notes and size before download. Restart only on explicit tap or next normal launch. RC6 adds guarded restart. |

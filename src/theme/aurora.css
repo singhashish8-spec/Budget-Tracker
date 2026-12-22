@@ -115,3 +115,52 @@
 @media (prefers-reduced-motion: reduce) {
   .screen-enter,.bt-collapse,.bt-pull-content,.bt-amt {animation:none!important;transition:none!important}
 }
+
+/* One quiet canvas across Aurora. Keep the user-selected colour and type scale. */
+:root[data-surface="aurora"] .app-shell {
+  background-image:linear-gradient(180deg,var(--c-primaryTint),transparent 210px);
+  font-variant-numeric:tabular-nums;
+  line-height:1.45;
+}
+.app-shell :is(input,select,textarea,button,summary):focus-visible,
+.explore-sheet :focus-visible {outline:2px solid var(--c-primary);outline-offset:-2px}
+.app-shell button:disabled {opacity:.58}
+.app-shell :is(h1,h2,h3){text-wrap:balance;line-height:1.22}
+.explore-sheet {
+  margin:auto auto 0; padding:0; border:none; width:min(100%,480px);max-width:100%;
+  max-height:none; background:var(--c-bgApp); color:var(--c-ink);
+  border-radius:26px 26px 0 0;overflow:hidden;
+}
+.explore-sheet::backdrop {background:#110e254f}
+.explore-body {display:flex;flex-direction:column;padding:12px 18px 0;max-height:88vh;max-height:88dvh}
+.explore-title {display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.explore-title h2 {font-size:23px;font-weight:700;letter-spacing:-.6px;margin:0}
+.explore-title button {width:44px;height:44px;font-size:26px;color:var(--c-textSecondary)}
+.explore-body .tool-search {border:1px solid var(--c-divider);border-radius:14px;min-height:46px}
+.explore-scroll {overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.explore-scroll section {border-bottom:1px solid var(--c-divider);padding:14px 0 9px}
+.explore-scroll h3 {font-size:13px;color:var(--c-textSecondary);font-weight:600;margin:0 0 4px 5px}
+.explore-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+.tool-entry {display:flex;align-items:center;gap:9px;min-height:50px;padding:8px 5px;text-align:left;
+  font-size:15px;line-height:1.3;font-weight:550;color:var(--c-ink);border-radius:11px;overflow-wrap:anywhere}
+.tool-entry svg {color:var(--c-primary)}
+.tool-entry:active,.explore-title button:active {background:var(--c-primaryTint)}
+@media(max-width:355px){.explore-grid {grid-template-columns:1fr}}
+.air-panel {display:grid;gap:18px;text-align:center;font-size:15px;line-height:1.5;padding-top:6px}
+.air-panel h2 {font-size:23px;letter-spacing:-.5px;margin:14px 0 4px}
+.air-panel p,.air-version,.air-panel small,.air-diagnostics {color:var(--c-textSecondary);font-size:14px;line-height:1.55;margin:6px 0}
+.air-mark {display:grid;place-items:center;margin:auto;background:var(--c-primaryTint);color:var(--c-primary);height:64px;width:64px;border-radius:22px}
+.air-notes {padding:16px;border-radius:16px;background:var(--c-bgApp);text-align:left}
+.air-notes ul {margin:8px 0 0;padding-left:20px;color:var(--c-textSecondary)}
+.air-notes li+li {margin-top:7px}
+.air-notes li::marker {color:var(--c-primary)}
+.air-panel button,.air-diagnostics button {min-height:48px;color:var(--c-primary);font-weight:600;border-radius:15px}
+.air-panel .air-main {background:var(--c-primary);color:var(--c-onPrimary);padding:12px}
+.air-panel progress {accent-color:var(--c-primary);max-width:100%}
+.air-version {text-align:center}
+.air-panel summary,.air-diagnostics summary {padding:14px 0;text-align:left;cursor:pointer;font-weight:600;border-top:1px solid var(--c-divider)}
+@keyframes explore-rise {from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion="off"]):not([data-motion="reduced"]) .explore-sheet[open] {animation:explore-rise .19s ease-out}
+  :root[data-surface="aurora"] .screen-enter[data-anim] {animation-duration:.18s}
+}

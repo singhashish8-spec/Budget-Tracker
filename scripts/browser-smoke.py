@@ -97,6 +97,14 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     page.get_by_text('Scheduled items are excluded.',exact=True).wait_for()
     page.reload()
     page.get_by_role('button',name='Explore',exact=True).click()
+    page.get_by_role('dialog',name='Explore').wait_for()
+    assert page.locator('.tool-entry').count() == 18
+    for width in (320,384,430):
+        page.set_viewport_size({'width':width,'height':810})
+        assert page.evaluate('Array.from(document.querySelectorAll(".tool-entry")).every(b=>b.scrollWidth<=b.clientWidth+1 && b.offsetHeight>=44)')
+        if os.getenv('AURORA_PREVIEW'):
+            page.screenshot(path=f'aurora-menu-{width}.png')
+    page.set_viewport_size({'width':360,'height':800})
     page.get_by_label('Search tools').fill('zepto')
     page.locator('.tool-entry').get_by_text('Purchases',exact=True).click()
     page.get_by_text('Import a receipt', exact=True).wait_for()

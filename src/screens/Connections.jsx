@@ -1,7 +1,7 @@
 import {sourceType,allSources} from '../domain/providers';
 import {journalKey,captureAdvice,captureJournal} from '../domain/automation.js';
 import {getSetting,removeReviewKey} from '../db/repo';
-import {reconnectListener} from '../services/shell.js';
+import {reconnectListener,resetCapture} from '../services/shell.js';
 import {useEffect,useState,useRef} from 'react';
 import {useApp} from '../state/useApp';
 import {colors} from '../theme/tokens';
@@ -118,6 +118,15 @@ export default function Connections(){
         <small>Last 100 events on this phone. Android access times show when the app noticed a change. Earlier permission dates are unknown.</small>
         {info?.history.slice().reverse().map((e,i)=><div key={i}>{e.source} · {e.action}<br/><small>{time(e.at)}</small></div>)}
       </div>
+      <details style={card}>
+        <summary>Capture settings</summary>
+        <p>Reset notification capture on this device. Saved transactions and the review inbox stay.</p>
+        <button disabled={busy} style={{...action,color:colors.danger}} onClick={async()=>{
+          if(!window.confirm('Disable capture and erase all queued alerts, older alerts and permission history?'))return;
+          try {await resetCapture();window.location.reload();}
+          catch {warn('Could not reset capture. Try again.');}
+        }}>Clear and disable capture</button>
+      </details>
       <button style={action} onClick={()=>go('upi')}>Review alerts or import UPI history</button>
     </div>
   </div>;

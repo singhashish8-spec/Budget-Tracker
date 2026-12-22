@@ -47,6 +47,13 @@ public final class AirPackage {
         if(number<=FLOOR || (installing && (expires<=now || expires-now>32L*86400000))) throw new IOException("Expired or outdated");
         return new AirPackage(fields[0],number,Arrays.copyOfRange(data,end+1,data.length));
     }
+    static void checkSelection(byte[] bytes,String version,String sha256,PublicKey key,long now) throws Exception {
+        StringBuilder hash=new StringBuilder();
+        for(byte b:MessageDigest.getInstance("SHA-256").digest(bytes))
+            hash.append(String.format(Locale.ROOT,"%02x",b & 255));
+        if(!sha256.equals(hash.toString()) || !verify(bytes,key,now,true).version.equals(version))
+            throw new IOException("Release changed");
+    }
     public void extract(File root) throws IOException {
         if(!root.mkdir()) throw new IOException("Staging unavailable");
         Set<String> names=new HashSet<>();

@@ -1,115 +1,76 @@
-import { useState } from 'react';
-import { paired } from '../services/shell.js';
-import { colors, fonts } from '../theme/tokens';
-import { useApp } from '../state/useApp';
+import {useEffect, useRef, useState} from 'react';
+import {paired} from '../services/shell.js';
+import {useApp} from '../state/useApp';
 import * as haptics from '../services/haptics';
+import {Icon} from './ui';
 
-const ITEMS = [
-  ...[['customise','Customise Home'],['calendar','Calendar'],['stories','Monthly recap'],['payday','Payday planner'],['emi','Loans']].map(([key,label])=>({key,label,mono:label.slice(0,2).toUpperCase(),color:colors.primary,tintBg:colors.primaryTint})),
-  {key:'inbox',label:'Review inbox',mono:'RI',color:colors.primary,tintBg:colors.primaryTint},
-  { key: 'budgets', label: 'Budgets', mono: 'BG', color: colors.primary, tintBg: colors.primaryTint },
-  { key: 'csvImport', label: 'Import CSV', mono: 'IN', color: colors.primary, tintBg: colors.primaryTint },
-  { key: 'sms', label: 'SMS auto-tracking', mono: 'SM', color: colors.primary, tintBg: colors.primaryTint },
-  ...(paired()?[{key:'connections',label:'Connected apps',mono:'CA',color:colors.primary,tintBg:colors.primaryTint}]:[]),
-  { key: 'upi', label: 'UPI activity', mono: 'UP', color: colors.primary, tintBg: colors.primaryTint },
-  {key:'purchases',label:'Purchases',mono:'PU',color:colors.primary,tintBg:colors.primaryTint},
-  {key:'subscriptions',label:'Subscriptions',mono:'SU',color:colors.primary,tintBg:colors.primaryTint},
-  { key: 'settings', label: 'Settings', mono: 'ST', color: colors.primary, tintBg: colors.primaryTint },
-  { key: 'goals', label: 'Savings goals', mono: 'SG', color: colors.primary, tintBg: colors.primaryTint },
-  { key: 'reminders', label: 'Bill reminders', mono: 'BR', color: colors.warning, tintBg: colors.warningTint },
-  { key: 'warranty', label: 'Warranties', mono: 'WR', color: '#1E8F72', tintBg: '#1E8F721F' },
-  { key: 'envelopes', label: 'Envelopes', mono: 'EV', color: '#5B6B8F', tintBg: '#5B6B8F1F', needsZeroBased: true },
-  { key: 'eventBudgets', label: 'Festival & event budgets', mono: 'FB', color: '#8F4D9E', tintBg: '#8F4D9E1F' },
-  { key: 'patterns', label: 'Smart patterns', mono: 'SP', color: colors.warning, tintBg: colors.warningTint },
+const groups = [
+  ['Track', [
+    ['inbox','Review inbox','check','correct refund transfer duplicate reversal'],
+    ['upi','UPI activity','bank','bhim payments gpay phonepe paytm'],
+    ['purchases','Purchases','box','shopping orders zepto amazon flipkart blinkit receipt'],
+    ['subscriptions','Subscriptions','calendar','renewals netflix prime hotstar drama'],
+    ['reminders','Bill reminders','receipt','due dates'],
+    ['warranty','Warranties','shield','documents']
+  ]],
+  ['Plan', [
+    ['budgets','Budgets','pie'], ['payday','Payday planner','cash','salary'],
+    ['emi','Loans','coin','emi history'], ['goals','Savings goals','forecast'],
+    ['calendar','Calendar','calendar'], ['envelopes','Envelopes','box'],
+    ['eventBudgets','Festival & event budgets','people']
+  ]],
+  ['Understand', [
+    ['stories','Monthly recap','doc'], ['patterns','Smart patterns','trendUp']
+  ]],
+  ['Import & connect', [
+    ['connections','Connected apps','grid','notifications permissions capture'],
+    ['sms','SMS auto-tracking','receipt','messages'], ['csvImport','Import CSV','clip','statements']
+  ]],
+  ['Preferences', [
+    ['customise','Customise Home','home','shortcuts'],
+    ['settings','Settings','wrench','appearance theme updates privacy backup restore']
+  ]]
 ];
 
-const groups={
-  'Activity & shopping':['inbox','upi','purchases','stories','patterns'],
-  Planning:['budgets','payday','calendar','emi','subscriptions','reminders','goals','eventBudgets','envelopes'],
-  'Imports & documents':['connections','sms','csvImport','warranty'],
-  Preferences:['customise','settings']
-};
-export default function HamburgerDrawer() {
-  const { state, go, closeMenu } = useApp();
-  if (!state.menuOpen) return null;
-  return <Explore state={state} go={go} closeMenu={closeMenu} />;
+export default function HamburgerDrawer(){
+  const {state, go, closeMenu}=useApp();
+  if(!state.menuOpen)return null;
+  return <Explore zeroBased={state.zeroBased} go={go} closeMenu={closeMenu}/>;
 }
 
-function Explore({state, go, closeMenu}) {
-  const [query, search] = useState('');
-  const items = ITEMS.filter(i => (!i.needsZeroBased || state.zeroBased) &&
-    (i.label + ' ' + i.key + ' ' + ({inbox:'correct refund transfer duplicate reversal',purchases:'shopping zepto orders receipt',settings:'appearance theme updates privacy backup',subscriptions:'renewals netflix',upi:'bhim payments',connections:'notifications'}[i.key] || '')).toLowerCase().includes(query.trim().toLowerCase()));
-
-  return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 55 }}>
-      <div onClick={closeMenu} style={{ position: 'absolute', inset: 0, background: 'rgba(27,31,35,0.4)' }} />
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          right: 0,
-          bottom: 0,
-          width: 'min(100%, 440px)',
-          overflowY: "auto",
-          background: colors.bgApp,
-          padding: 'calc(env(safe-area-inset-top, 0px) + 18px) 16px calc(30px + env(safe-area-inset-bottom, 0px))',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 8,
-          animation: 'slidein 0.22s ease-out',
-          boxShadow: '-12px 0 32px rgba(27,31,35,0.18)',
-        }}
-      >
-        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-          <div style={{ fontFamily: fonts.heading, fontSize: 20, fontWeight: 700 }}>Explore</div>
-          <button style={{padding:12,color:colors.primary}} onClick={closeMenu}>Close</button>
-        </div>
-        <input type="search" className="tool-search" placeholder="Search tools and settings" aria-label="Search tools" value={query} onChange={e=>search(e.target.value)} />
-        {!items.length && <p>No matching tools. Try “shopping” or “UPI”.</p>}
-        {Object.entries(groups).map(([title,keys])=>{
-          const section=keys.map(k=>items.find(i=>i.key===k)).filter(Boolean);
-          return section.length?<div key={title} style={{display:'grid',gap:8}}>
-          <b style={{marginTop:12}}>{title}</b>
-          {section.map((item) => (
-          <button
-            key={item.key} className="tool-entry"
-            onClick={() => { haptics.select(); go(item.key); }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              background: colors.cardSurface,
-              border: `1px solid ${colors.cardBorder}`,
-              borderRadius: 12,
-              padding: '13px 14px',
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
-            <div
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 10,
-                background: item.tintBg,
-                color: item.color,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: "'Space Grotesk', sans-serif",
-                fontWeight: 700,
-                fontSize: 12,
-                flexShrink: 0,
-              }}
-            >
-              {item.mono}
-            </div>
-            <div style={{ flex: 1, fontSize: 14.5, fontWeight: 600 }}>{item.label}</div>
-            <div style={{ color: colors.textTertiary, fontWeight: 600 }}>›</div>
-          </button>
-        ))}</div>:null;})}
-        <div style={{ marginTop: 'auto', fontSize: 11.5, color: colors.textTertiary, padding: '0 6px' }}>Budget Tracker · your data stays on this device</div>
+function Explore({zeroBased,go,closeMenu}){
+  const [query,search]=useState('');
+  const dialog=useRef(null);
+  const list=useRef(null);
+  useEffect(()=>{
+    const node=dialog.current;
+    node.showModal();
+    return ()=>node.close();
+  },[]);
+  const visible=groups.map(([label,tools])=>[label,tools.filter(([key,name,,aliases=''])=>
+    (key!=='connections'||paired()) && (key!=='envelopes'||zeroBased) &&
+    [label,key,name,aliases].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+  )]).filter(([,tools])=>tools.length);
+  return <dialog ref={dialog} className="explore-sheet" aria-labelledby="explore-title"
+    onCancel={e=>{e.preventDefault();closeMenu();}}
+    onClick={e=>{if(e.target===dialog.current)closeMenu();}}>
+    <div className="explore-body">
+      <div className="explore-title">
+        <h2 id="explore-title">Explore</h2>
+        <button aria-label="Close" onClick={closeMenu}>×</button>
+      </div>
+      <input type="search" className="tool-search" placeholder="Find a tool or setting" aria-label="Search tools"
+        value={query} onChange={e=>{search(e.target.value);list.current.scrollTop=0;}}/>
+      <div ref={list} className="explore-scroll">
+        {!visible.length&&<p role="status">No matching tools. Try “shopping” or “UPI”.</p>}
+        {visible.map(([label,tools])=><section key={label}>
+          <h3>{label}</h3>
+          <div className="explore-grid">{tools.map(([key,name,icon])=>
+            <button key={key} className="tool-entry" onClick={()=>{haptics.select();go(key);}}>
+              <Icon name={icon} size={20}/><span>{name}</span>
+            </button>)}</div>
+        </section>)}
       </div>
     </div>
-  );
+  </dialog>;
 }

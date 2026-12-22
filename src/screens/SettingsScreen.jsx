@@ -2,7 +2,7 @@ import {inspectSnapshots,previewSnapshot} from '../services/autoBackup';
 import {mergeSummary} from '../domain/recovery';
 import AirPanel from './AirPanel.jsx';
 import {hasAir} from '../services/air.js';
-import { paired, shellStatus, resetCapture, reconnectListener } from '../services/shell.js';
+import { paired, shellStatus, reconnectListener } from '../services/shell.js';
 import PlanningTools from './PlanningTools';
 import { useEffect, useRef, useState } from 'react';
 import { colors } from '../theme/tokens';
@@ -618,8 +618,9 @@ export default function SettingsScreen() {
 
       {/* App updates */}
       {section==='updates' && paired() && <div style={card}>
-        <b>Android diagnostics</b>
         {hasAir()?<AirPanel/>:<p>Embedded web {import.meta.env.VITE_APP_VERSION}</p>}
+        {health?.version&&<p className="air-version">Android {health.version}</p>}
+        <details className="air-diagnostics"><summary>Technical details</summary>
         {!health?'Checking…':health.error?'Bridge unavailable. Manual tracking remains available.':<>
           <p>APK {health.version} ({health.code}) · Bridge {health.bridge}</p>
           <p>Access {health.granted?'granted':'off'} · Listener {health.connected?'connected':'disconnected'}</p>
@@ -632,12 +633,8 @@ export default function SettingsScreen() {
         <div style={{ display: 'grid', gap: 16, marginTop: 20 }}>
           <button type="button" style={{ minHeight: 48, padding: 12, borderRadius: 16, background: colors.primary, color: colors.onPrimary }}
             onClick={()=>shellStatus().then(report).catch(()=>report({error:true}))}>Refresh</button>
-          <button type="button" style={{ minHeight: 48, padding: 12, borderRadius: 16, background: colors.dangerTint, color: colors.danger, border: `1px solid ${colors.dangerBorder}` }}
-            onClick={async()=>{
-              if(!window.confirm('Disable capture and erase all queued alerts, legacy alerts and permission history? Saved transactions and Review inbox stay.'))return;
-              try { await resetCapture(); window.location.reload(); } catch { report({error:true}); }
-            }}>Clear and disable capture</button>
-        </div>
+          <button type="button" onClick={()=>go('connections')}>Manage connected apps</button>
+        </div></details>
       </div>}
       {section === 'updates' && !paired() && (
         <div style={card}>

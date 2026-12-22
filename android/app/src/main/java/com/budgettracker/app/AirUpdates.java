@@ -112,6 +112,8 @@ public final class AirUpdates extends Plugin {
         SharedPreferences p=prefs(a);
         JSObject result=new JSObject();
         result.put("version",a.airVersion);
+        result.put("restartSupported",true);
+        result.put("highest",Math.max(BuildConfig.EMBEDDED_SEQUENCE,p.getLong("highest",AirPackage.FLOOR)));
         result.put("embedded",BuildConfig.EMBEDDED_WEB);
         result.put("reason",p.getString("reason",""));
         result.put("next",p.contains("pending")?p.getString("nextVersion",""):"");
@@ -125,7 +127,26 @@ public final class AirUpdates extends Plugin {
         call.resolve();
         a.runOnUiThread(a::recreate);
     }
+    @PluginMethod public void restart(PluginCall call){
+        MainActivity a=(MainActivity)getActivity();
+        a.runOnUiThread(()->{
+            SharedPreferences p=prefs(a);
+            if(a.isFinishing() || a.isDestroyed() || !p.contains("pending") ||
+                    !p.getString("nextVersion","").equals(call.getString("version"))){
+                call.reject("No matching update ready");
+                return;
+            }
+            // Re-enter the normal verified boot path, including trial and rollback.
+            call.resolve();
+            a.recreate();
+        });
+    }
     @PluginMethod public void check(PluginCall call){
+        String expected=call.getString("version");
+        String digest=call.getString("sha256");
+        if(expected==null || digest==null || !digest.matches("[0-9a-f]{64}")){
+            call.reject("Check for updates first"); return;
+        }
         Context c=getContext();
         IO.execute(()->{
             HttpsURLConnection conn=null;
@@ -137,7 +158,11 @@ public final class AirUpdates extends Plugin {
                 conn.setUseCaches(false);
                 int code=conn.getResponseCode();
                 boolean updated=false;
-                if(code==200)updated=stage(c,read(conn.getInputStream()));
+                if(code==200){
+                    byte[] bytes=read(conn.getInputStream());
+                    AirPackage.checkSelection(bytes,expected,digest,key(c),System.currentTimeMillis());
+                    updated=stage(c,bytes);
+                }
                 else if(code!=404)throw new IOException();
                 prefs(c).edit().putLong("checked",System.currentTimeMillis()).apply();
                 JSObject result=new JSObject();

@@ -28,13 +28,13 @@ jobs:
       - name: Embed the original RC4 web build before testing the candidate over air
         run: |
           set -eu
-          test "$(cat web-version.txt)" = "1.13.0"
+          test "$(cat web-version.txt)" = "1.14.0"
           git worktree add --detach "$RUNNER_TEMP/rc4-native" 9423eae1f40501cdb66aee5e9f664964199e5b27
           git worktree add --detach "$RUNNER_TEMP/rc4" f329368c18d9ffb820c32d80009db5db54469a86
           (cd "$RUNNER_TEMP/rc4" && npm ci --legacy-peer-deps --no-audit --no-fund && npm run build)
           (cd "$RUNNER_TEMP/rc4-native" && npm ci --legacy-peer-deps --no-audit --no-fund && cp -r "$RUNNER_TEMP/rc4/dist" dist && npx cap sync android && cd android && bash gradlew :app:assembleDebug)
           (cd "$RUNNER_TEMP/rc4-native" && python3 scripts/check-pair.py android/app/build/outputs/apk/debug/app-debug.apk)
-      - name: Pair RC5 with the new embedded web
+      - name: Pair RC6 with the new embedded web
         run: |
           npx cap sync android
       - run: python3 scripts/check-pair.py
