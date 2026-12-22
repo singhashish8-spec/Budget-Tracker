@@ -47,7 +47,7 @@ export function HomeHub({rows,children}){
     go('transactions');
   }
   return <>
-    <div className="au-actions">
+    <div className="au-actions home-actions">
       <button onClick={()=>activity(true)}>Search</button>
       <button onClick={()=>go('customise')}>Customise</button>
       <button onClick={()=>set({shield:true})}>Hide screen</button>

@@ -98,7 +98,8 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     page.reload()
     page.get_by_role('button',name='Explore',exact=True).click()
     page.get_by_role('dialog',name='Explore').wait_for()
-    assert page.locator('.tool-entry').count() == 18
+    assert page.locator('.tool-entry').count() == 17
+    page.get_by_role('button', name='Settings',exact=True).wait_for()
     for width in (320,384,430):
         page.set_viewport_size({'width':width,'height':810})
         assert page.evaluate('Array.from(document.querySelectorAll(".tool-entry")).every(b=>b.scrollWidth<=b.clientWidth+1 && b.offsetHeight>=44)')
@@ -311,6 +312,35 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     payment.get_by_text('This was Zepto · Show in Shopping',exact=True).wait_for()
     expect(page.locator('button[aria-expanded]').filter(has_text='Sample Store')).to_have_count(1)
     print('Activity and Shopping use the same existing transaction through label and undo')
+    # Render the actual panel in isolation with a synthetic bridge. No network or device access.
+    import tempfile
+    import subprocess
+    with tempfile.TemporaryDirectory(dir=Path.cwd()) as tmp:
+        root=Path(tmp)
+        subprocess.run(['node','scripts/air-panel-test.mjs',tmp],cwd=Path.cwd().parent,check=True)
+        (root/'index.html').write_text('<!doctype html><html data-surface="aurora"><meta charset="utf-8"><link rel="stylesheet" href="panel.css"><main style="padding:24px"></main><script type="module" src="panel.js"></script></html>')
+        for legacy in [False,True]:
+            page.goto(f'http://127.0.0.1:{server.server_port}/{root.name}/'+('?legacy' if legacy else ''))
+            def press(label):
+                page.get_by_role('button',name=label,exact=True).click()
+            press('Check for updates')
+            page.get_by_text('Easier receipt search',exact=True).wait_for()
+            assert page.evaluate('!window.download && !window.restart')
+            if os.getenv('AURORA_PREVIEW') and not legacy:
+                page.screenshot(path='aurora-update.png')
+            press('Not now')
+            assert page.evaluate('!window.download')
+            press('Check for updates')
+            press('Download and update')
+            page.get_by_text('Ready to restart',exact=True).wait_for()
+            assert page.evaluate('window.download==="1.15.0" && !window.restart')
+            if legacy:
+                assert page.get_by_role('button',name='Restart now').count()==0
+                page.get_by_text('Close Budget Tracker',exact=False).wait_for()
+            else:
+                press('Restart now')
+                assert page.evaluate('window.restart==="1.15.0"')
+        print('Update consent, deferral, version and restart controls passed with simulated bridge')
     assert not errors, errors
     browser.close()
     server.shutdown()

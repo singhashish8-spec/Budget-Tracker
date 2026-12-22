@@ -209,6 +209,13 @@ export default function HomeScreen() {
       </div>
 
       <div ref={heroRef} className="aurora-hero" style={{ background: colors.surfaceDark, borderRadius: radii.card, padding: '20px 18px', color: colors.onPrimary }}>
+        <svg aria-hidden="true" className="aurora-hills" viewBox="0 0 360 180" preserveAspectRatio="none">
+          <circle cx="275" cy="69" r="21" fill="#ffe1bc"/>
+          <path d="M148 124Q195 66 231 82T306 73T360 60V180H148Z" fill="#bc9cef"/>
+          <path d="M92 147Q176 72 231 102T360 81V180H92Z" fill="#8462d1"/>
+          <path d="M0 124Q69 85 184 115T360 95V180H0Z" fill="#463080"/>
+          <path d="M0 119Q74 102 178 129T360 113V180H0Z" fill="#342367"/>
+        </svg>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <div style={{ fontSize: type.footnote, letterSpacing: 1, textTransform: 'uppercase', color: colors.accentGreen3, fontWeight: 600 }}>{spentLabel}</div>
           <button

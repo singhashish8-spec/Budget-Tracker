@@ -192,31 +192,27 @@ export default function SettingsScreen() {
   return (
     <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 74px) 16px 40px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-        <button onClick={() => (section ? (previewId.current++, setPassphrase(''), setPendingRestore(null), setReading(false), setCopies([]), setSection(null)) : goBack())} style={backBtnStyle}>
+        <button aria-label="Back" onClick={() => (section ? (previewId.current++, setPassphrase(''), setPendingRestore(null), setReading(false), setCopies([]), setSection(null)) : goBack())} style={backBtnStyle}>
           <BackIcon />
         </button>
         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700 }}>{active ? active.label : 'Settings'}</div>
       </div>
 
       {['inbox','emi','payday','orders'].includes(section) && <PlanningTools key={section} section={section} />}
-      {/* Top-level menu */}
-      {!section && (
-        <div style={{ background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: 12, overflow: 'hidden' }}>
-          {SECTIONS.map((s, i) => (
-            <button
-              key={s.key}
-              onClick={() => setSection(s.key)}
-              style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', cursor: 'pointer', padding: '15px 16px', borderBottom: i < SECTIONS.length - 1 ? `1px solid ${colors.divider}` : 'none' }}
-            >
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 600 }}>{s.label}</div>
-                <div style={{ fontSize: 12.5, color: colors.textSecondary }}>{s.sub}</div>
-              </div>
-              <div style={{ color: colors.textTertiary, fontWeight: 600, fontSize: 18 }}>›</div>
-            </button>
-          ))}
-        </div>
-      )}
+      {!section && [
+        ['Preferences', ['appearance','money','privacy']],
+        ['System', ['updates','backup','about']],
+        ['Activity & planning', ['inbox','orders','payday','emi']]
+      ].map(([group,keys])=><section className="settings-group" key={group}>
+        <h3>{group}</h3>
+        <div>{keys.map(key=>{
+          const item=SECTIONS.find(entry=>entry.key===key);
+          return <button key={key} onClick={()=>setSection(key)}>
+            <span><b>{item.label}</b><small>{item.sub}</small></span>
+            <span aria-hidden="true">›</span>
+          </button>;
+        })}</div>
+      </section>)}
 
       {/* Appearance */}
       {section === 'appearance' && (

@@ -159,8 +159,29 @@
 .air-panel progress {accent-color:var(--c-primary);max-width:100%}
 .air-version {text-align:center}
 .air-panel summary,.air-diagnostics summary {padding:14px 0;text-align:left;cursor:pointer;font-weight:600;border-top:1px solid var(--c-divider)}
-@keyframes explore-rise {from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes explore-rise {from{transform:translateY(16px)}to{transform:none}}
 @media(prefers-reduced-motion:no-preference){
   :root:not([data-motion="off"]):not([data-motion="reduced"]) .explore-sheet[open] {animation:explore-rise .19s ease-out}
   :root[data-surface="aurora"] .screen-enter[data-anim] {animation-duration:.18s}
 }
+.settings-group h3 {font-size:14px;color:var(--c-textSecondary);margin:8px 4px}
+.settings-group>div {background:var(--c-cardSurface);border-radius:18px;padding-inline:16px}
+.settings-group button {text-align:left;width:100%;padding:15px 0;display:flex;align-items:center;justify-content:space-between;gap:14px;color:var(--c-ink)}
+.settings-group button+button {border-top:1px solid var(--c-divider)}
+.settings-group b {font-weight:600;font-size:16px}
+.settings-group small {display:block;color:var(--c-textSecondary);font-size:14px;margin-top:3px}
+.settings-group [aria-hidden] {color:var(--c-textTertiary);font-size:21px}
+.aurora-hills {display:none}
+[data-surface=aurora] .aurora-hero {
+  position:relative;isolation:isolate;overflow:hidden;
+  --hero:linear-gradient(108deg,#312167,#694cbd 70%,#a57bdb);
+  --c-ink:white;--c-accentGreen1:#97f0d4;--c-accentGreen2:white;--c-accentGreen3:#faf7ff;
+  --c-track:#ffffff4a;--c-primaryTint:#ffffff20;
+}
+[data-surface=aurora] .aurora-hills {display:block;position:absolute;z-index:-2;inset:0;width:100%;height:100%}
+[data-surface=aurora] .aurora-hero::after {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#322268 20%,transparent 78%),linear-gradient(transparent 44%,#312063d9 79%)}
+[data-surface=aurora] .home-actions {gap:4px;justify-content:space-evenly}
+[data-surface=aurora] .home-actions button {padding:8px 6px;min-height:44px;background:none;border:0;color:var(--c-primary);font-weight:600}
+[data-surface=aurora] .au-row small {font-size:13px}
+[data-surface=aurora] [data-size=Large] .au-row small {font-size:15px}
+.explore-title .explore-settings {width:auto;margin-left:auto;padding-inline:12px;color:var(--c-primary);font-size:15px;font-weight:600}

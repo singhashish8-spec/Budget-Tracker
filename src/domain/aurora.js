@@ -4,7 +4,7 @@ import {transactionPaise} from './money.ts';
 import {iso} from './planning.js';
 
 export const shortcuts={
-  purchases:['Shopping','box'],subscriptions:['Subscriptions','calendar'],payday:['Payday','cash'],calendar:['Calendar','calendar'],
+  purchases:['Shopping','box'],subscriptions:['Subscriptions','receipt'],payday:['Payday','cash'],calendar:['Calendar','calendar'],
   upi:['UPI','bank'],budgets:['Budgets','pie'],emi:['Loans','coin'],goals:['Goals','trendUp'],inbox:['Review','receipt'],reminders:['Bills','calendar'],stories:['Recap','forecast']
 };
 export const profiles=['Personal','Family','Office','Project','Reimbursable'];

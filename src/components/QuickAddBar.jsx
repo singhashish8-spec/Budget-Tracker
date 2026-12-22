@@ -43,7 +43,7 @@ export default function QuickAddBar() {
           value={text}
           onChange={(e) => { setText(e.target.value); if (pending) setPending(null); }}
           onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
-          placeholder="Quick add — e.g. 500 groceries, 1200 petrol"
+          placeholder="Quick add · 500 groceries"
           style={{ flex: 1, minWidth: 0, background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: 100, padding: '11px 16px', fontSize: 14, color: colors.ink }}
         />
         <button
