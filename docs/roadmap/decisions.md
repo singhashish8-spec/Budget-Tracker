@@ -77,3 +77,4 @@ history in one screen.
 | Release both RC5 and Air 1.13.0? | Session 79 · Explicit owner approval for signed APK prerelease and signed web feed publication. |
 | How should Aurora clutter be addressed? | Session 80 · Proposed shared navigation, payment-first Home and a single receipt flow. Awaiting design direction. No runtime changes. |
 | How to validate Aurora before implementation? | Session 81 · Isolated interactive prototype covering ten views. Separate from production data and releases. |
+| Can Aurora simplify feature scope? | Session 82 · Preserve shipped capabilities and all roadmap commitments. Use [retention checks](aurora-retention.md) before replacing screens. |
