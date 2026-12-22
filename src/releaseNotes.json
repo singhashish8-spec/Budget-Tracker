@@ -1,10 +1,11 @@
 {
-  "version": "1.14.0",
+  "version": "1.15.0",
   "changes": [
-    "Reach the menu next to each page title, with more room for your records.",
-    "See what’s new and the download size before choosing to update.",
-    "Restart from the update screen on Android shell RC6 or later.",
-    "Find tools in a smaller, searchable Explore menu.",
-    "Manage alert capture separately in Connected apps."
+    "Choose Essential, Comfortable or Advanced in Customise Home. Your saved layout stays in place.",
+    "Open recent payments and linked bills directly from Home.",
+    "Search Explore for a payment, product or subscription and follow it to the matching records.",
+    "See upcoming renewals and compare spending across periods.",
+    "Confirm or undo a deletion before it changes your ledger.",
+    "Home now shows paise in the spending total."
   ]
 }

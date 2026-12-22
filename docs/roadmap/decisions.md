@@ -81,3 +81,4 @@ history in one screen.
 | How should Air updates work? | Session 84 · Show release notes and size before download. Restart only on explicit tap or next normal launch. RC6 adds guarded restart. |
 | Publish both Aurora builds? | Session 85 · Owner approved the signed direct RC6 prerelease and matching 1.14.0 Air feed. |
 | 2026-12-22 | Aurora display preferences | Respect explicit Home sizes and block order over mode defaults. Generate text marks locally. Use existing transactions and evidence without new financial storage. | Session 87 |
+| Release Aurora 2.1? | Session 88 · Owner approved signed Air 1.15.0 only for the existing Android app. |

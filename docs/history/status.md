@@ -3,6 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 22 December 2026
+[Session 88](sessions/2026-12-22-session-88.md) · Preparing Air 1.15.0 for the existing signed Android channel.
 [Session 87](sessions/2026-12-22-session-87.md) · Aurora candidate f8ab114 passed 200 tests, 27 browser views and Android 15 upgrade checks. Unpublished. RC6 and Web 1.14.0 remain live.
 [Session 86](sessions/2026-12-22-session-86.md) · Post-RC6 visual recommendations for discussion. No release changes.
 [Session 85](sessions/2026-12-22-session-85.md) · RC6 APK build 13 and Air 1.14.0 published and verified. Release 626cc87, feed 1c1d8ea.
