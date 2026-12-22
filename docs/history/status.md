@@ -3,7 +3,7 @@
 > Unlike the rest of this folder, this file is *overwritten* each session,
 > not appended to.
 ## Current work · 22 December 2026
-[Session 90](sessions/2026-12-22-session-90.md) · Automatic payment enrichment in development. Air 1.15.0 live.
+[Session 90](sessions/2026-12-22-session-90.md) · Automatic payment enrichment under browser and Android verification. Air 1.15.0 live.
 [Session 89](sessions/2026-12-22-session-89.md) · Automation requirement reaffirmed. Merchant shortcut and incomplete evidence display remain open.
 [Session 88](sessions/2026-12-22-session-88.md) · Signed Air 1.15.0 published and verified. RC6 unchanged. Manual Zepto shortcut wording flagged.
 [Session 87](sessions/2026-12-22-session-87.md) · Aurora candidate f8ab114 passed 200 tests, 27 browser views and Android 15 upgrade checks. Unpublished. RC6 and Web 1.14.0 remain live.

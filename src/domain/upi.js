@@ -34,7 +34,8 @@ export function sourceBank(sender, body='') {
 // Only explicit payment-channel wording, never the payee's VPA suffix.
 export function paymentApp(text){
   const matches=new Set();
-  for(const m of String(text||'').matchAll(/\b(?:via|using|through|paid with|payment app\s*[:=-])\s+(?:the\s+)?(bhim(?!\s+upi\b)|google\s*pay|gpay|phonepe|paytm|amazon\s*pay)\b(?!@)/gi)){
+  const wording=String(text||'').replace(/\bpayment app\s*[:=-]\s*/gi,'via ');
+  for(const m of wording.matchAll(/\b(?:via|using|through|paid with)\s+(?:the\s+)?(bhim(?!\s+upi\b)|google\s*pay|gpay|phonepe|paytm|amazon\s*pay)\b(?!@)/gi)){
     const name=m[1].toLowerCase().replace(/\s/g,'');
     matches.add(({bhim:'BHIM',googlepay:'Google Pay',gpay:'Google Pay',phonepe:'PhonePe',paytm:'Paytm',amazonpay:'Amazon Pay'})[name]);
   }
@@ -55,14 +56,14 @@ export const paymentTime=t=>t.occurredAt??t.occurred_at??t.sms_date??t.created_a
 export function upiHistory(txns,texts,labels) {
   const index=new Map(labels.map(l=>[l.key.slice('upi.label.'.length),l]));
   return txns.flatMap(t=>{
-    const label=index.get(t.id);
+    const label=index.get(t.id)||t.upiInfo;
     const parts=(texts[t.id]||[]).filter(isUpi);
     const body=parts.join(' ');
     const refs=new Set(parts.map(upiRef).filter(Boolean));
     if(label?.ref)refs.add(label.ref);
     if (!label && !body && !isUpi(t.method) && !isUpi(t.account) && !(t.source==='csv' && isUpi(t.merchant))) return [];
     const masked=label?.masked||body.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
-    return [{...t,conflict:refs.size>1,masked,payee:label?.payee||'',sources:label?.sources||[],...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||paymentApp(body),bank:label?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
+    return [{...t,conflict:refs.size>1,masked,payee:label?.payee||'',sources:label?.sources||[],...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||t.upiInfo?.app||paymentApp(body),bank:label?.bank||t.upiInfo?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
   }).sort((a,b)=>paymentTime(b)-paymentTime(a));
 }
 export function upiCsv(text){

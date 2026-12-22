@@ -52,7 +52,7 @@ export function pairBills(bills,payments,choices){
     if(!eligible(e))continue;
     const key=e.key;
     const pool=(byAmount.get(e.status==='Refund'?-e.paise:e.paise)||[]).filter(p=>
-      !p.conflict&&(!e.bank||!p.bank||e.bank.toLowerCase()===p.bank.toLowerCase())&&
+      !p.conflict&&(!e.app||!p.app||e.app===p.app)&&(!e.bank||!p.bank||e.bank.toLowerCase()===p.bank.toLowerCase())&&
       (!e.account||!p.account||e.account===p.account)&&
       (!e.alias||!p.alias||e.alias===p.alias)&&
       (!e.ref||!p.ref||e.ref===p.ref)&&(!p.name||p.name==='Unidentified billing'||p.name===e.name));

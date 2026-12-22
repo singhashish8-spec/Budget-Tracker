@@ -27,12 +27,14 @@ export function service(text){
 }
 function group(label){
   if(/discount|coupon|savings/i.test(label))return 'Discount';
-  if(/delivery|handling|fee|gst|tax/i.test(label))return 'Fees & tax';
-  if(/milk|paneer|curd|cheese|butter/i.test(label))return 'Dairy';
+  if(/\b(?:delivery|handling|fees?|gst|tax)\b/i.test(label))return 'Fees & tax';
+  if(/\b(?:iphone|smartphone|headphones?|earbuds?|charger|laptop|tablet case|usb cable|power bank)\b/i.test(label))return 'Electronics';
+  if(/\b(?:bandages?|thermometer|first aid|antiseptic|paracetamol)\b/i.test(label))return 'Health';
+  if(/\b(?:milk|paneer|curd|cheese|butter)\b/i.test(label))return 'Dairy';
   if(/soap|shampoo|toothpaste|sanitary|skin care/i.test(label))return 'Personal care';
   if(/cleaner|detergent|dishwash|tissue/i.test(label))return 'Household';
   if(/chocolate|chips|cookie|biscuit/i.test(label))return 'Snacks';
-  if(/bread|atta|rice|dal|tomato|onion|banana|apple|potato|egg/i.test(label))return 'Groceries';
+  if(/\b(?:bread|atta|rice|dal|tomato(?:es)?|onions?|bananas?|apples?|potato(?:es)?|eggs?|coffee|tea|flour|pulses|lentils?|sugar|basmati|wheat|oats|spinach|carrots?)\b/i.test(label))return 'Groceries';
   return 'Other';
 }
 export function details(s){
@@ -77,7 +79,7 @@ export function receipt(text,at,source,provider){
   const milestones=isShopping(name)?{}:subscriptionDates(s);
   const tier=isShopping(name)?'':s.match(/\b(?:plan\s*[:-]?\s*(basic|standard|premium|mobile|family|individual|super|gold|vip)|(basic|standard|premium|mobile|family|individual|super|gold|vip)\s+plan)\b/i);
   return {...(cod?{cod:true}:{}),...(pending?{pending:true}:{}),name:name||'Unidentified billing',at,order,cycle,status,source,products,paise:num(money?.[1]),
-    ...milestones,tier:tier?.[1]||tier?.[2]||'',...details(s)};
+    app:paymentApp(s),...milestones,tier:tier?.[1]||tier?.[2]||'',...details(s)};
 }
 function subscriptionDates(text){
   const dates={due:0};
@@ -153,13 +155,14 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const key=JSON.stringify([e.name,e.alias||'',lifecycle?e.status:''])+'|'+(order||e.ref||e.key)+(e.status==='Refund'?'|refund|'+(e.ref||e.key||''):'');
     const old=bills.get(key);
     if(old&&((isShopping(e.name)&&(
+        (old.app&&e.app&&old.app!==e.app)||
         (old.account&&e.account&&old.account!==e.account)||
         (old.bank&&e.bank&&old.bank.toLowerCase()!==e.bank.toLowerCase())||
         (decided.has(old.key)&&decided.has(e.key)&&old.key!==e.key)))||(e.ref&&old.ref&&e.ref!==old.ref)||(e.paise&&old.paise&&e.paise!==old.paise))){
       bills.set(key+'|'+e.key,{...e});
       continue;
     }
-    bills.set(key,{...e,order:old?.order||e.order,bank:e.bank||old?.bank,account:e.account||old?.account,
+    bills.set(key,{...e,app:e.app||old?.app,order:old?.order||e.order,bank:e.bank||old?.bank,account:e.account||old?.account,
       cod:e.cod||old?.cod,key:decided.has(e.key)?e.key:old?.key||e.key,ref:e.ref||old?.ref,paise:e.paise||old?.paise,cycle:e.cycle||old?.cycle,
       at:lifecycle?e.at:old?.at||e.at,products:e.products.length?e.products:old?.products||[]});
   }
@@ -194,7 +197,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const pair=links.get(p.id),e=pair?.event;
     if(e)linked.add(e);
     const name=e?.name||p.name;
-    const row={...p,name,bank:p.bank||e?.bank,account:p.account||e?.account,alias:p.alias||e?.alias,tier:e?.tier,cod:e?.cod,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
+    const row={...p,name,app:p.app||e?.app,upi:p.upi||!!e?.app,bank:p.bank||e?.bank,account:p.account||e?.account,alias:p.alias||e?.alias,tier:e?.tier,cod:e?.cod,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
       ref:p.ref||e?.ref||'',
       status:p.paise<0?'Refund':e?.status||p.status,linked:!!e};
     if(isShopping(name))orders.push(row);

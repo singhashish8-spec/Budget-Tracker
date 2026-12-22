@@ -66,3 +66,23 @@ test('recurring plans and existing corrections preserve expense boundaries',()=>
   assert.equal(run({...t,adjustment:'Duplicate'},[],{}).cat,undefined);
   assert.equal(run({...t,adjustment:'Own transfer'},[],{}).cat,undefined);
 });
+
+test('receipt supplies a missing channel only after a verified match',()=>{
+  const invoice={...receipt('Blinkit order AB1234\nPayment app:PhonePe\nGrand total ₹125.35\nUPI Ref '+ref,at,'Receipt'),key:'receipt'};
+  const sms={x:['UPI/'+ref+' debited ₹125.35']};
+  assert.equal(run(payment,[invoice],sms).upiInfo.app,'PhonePe');
+  assert.equal(run(payment,[invoice],texts).detectedMerchant,undefined);
+  assert.equal(run(payment,[invoice],texts).upiInfo.app,'BHIM');
+  assert.equal(run(payment,[invoice],{}).upiInfo,undefined);
+});
+test('business categories require clear wording and exclude personal and deferred payments',()=>{
+  for(const [merchant,cat] of [['Green Bakery','food'],['Local Pharmacy','health'],['City Metro Rail','transport'],['Fresh Supermarket','groceries'],['Personal Name',null],['cafe@bank',null]]){
+    assert.equal(run({...payment,merchant},[],{}).cat,cat);
+  }
+  assert.equal(run({...payment,merchant:'Green Bakery',note:'Pay-later (sample)'},[],{}).cat,null);
+});
+test('item words do not turn coffee into fees or a phone into produce',()=>{
+  const order=bill('Flipkart','Coffee ₹75\nApple iPhone ₹50.35');
+  assert.deepEqual(order.products.map(p=>p.category),['Groceries','Electronics']);
+  assert.equal(run(payment,[order]).cat,'shopping');
+});
