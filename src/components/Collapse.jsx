@@ -4,7 +4,7 @@
 // stilled when Animations = Off or the OS prefers reduced motion.
 export default function Collapse({ open, children }) {
   return (
-    <div className="bt-collapse" data-open={open ? '1' : '0'} style={{ display: 'grid', gridTemplateRows: open ? '1fr' : '0fr' }}>
+    <div className="bt-collapse" inert={!open} data-open={open ? '1' : '0'} style={{ display: 'grid', gridTemplateRows: open ? '1fr' : '0fr' }}>
       <div style={{ overflow: 'hidden', minHeight: 0 }}>{children}</div>
     </div>
   );

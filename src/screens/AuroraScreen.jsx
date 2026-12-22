@@ -69,7 +69,7 @@ function History(){
   return <>
     <Card><h2>{g.name}</h2>
       <div>All-time spend <Amount>{fmt(g.spent/100)}</Amount></div>
-      <div>Income <Amount>{fmt(g.received/100)}</Amount> · {g.count} records</div>
+      <div>Income <Amount>{fmt(g.received/100)}</Amount> · {g.count} {g.count===1?'record':'records'}</div>
       <div className="au-actions">
         <button onClick={()=>save({pins:flip(prefs.pins,key)})}>{prefs.pins.includes(key)?'Unpin':'Pin merchant'}</button>
         <button onClick={()=>save({archives:flip(prefs.archives,key)})}>{archived?'Unarchive':'Archive'}</button>

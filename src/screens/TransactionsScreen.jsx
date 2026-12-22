@@ -184,12 +184,13 @@ export default function TransactionsScreen() {
       <PageHeader title="Activity"/>
       <ActivityTools rows={view} draft={draft} setDraft={setDraft}/>
       {data?.error&&<p>Receipt search unavailable</p>}
-      <div style={{ position: 'relative' }}>
+      <div style={{display:'flex',gap:8,alignItems:'center'}}>
+      <div style={{ position: 'relative',flex:1,minWidth:0 }}>
         <input
           ref={searchInputRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Search payments, products or bank"
+          placeholder="Search activity" title="Find a payment, product or bank"
           aria-label="Search transactions"
           style={{ width: '100%', background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: radii.pill, padding: `12px ${draft ? 42 : 18}px 12px 18px`, fontSize: type.callout, color: colors.ink }}
         />
@@ -212,11 +213,20 @@ export default function TransactionsScreen() {
           </button>
         )}
       </div>
-      {/* The filters can't fit a phone's width — "Needs review · 393" alone is
-          most of it — so they scroll in their own strip. The Messages toggle
-          sits outside that strip so it stays reachable without scrolling.
-          minWidth:0 is what lets the strip shrink below its content width;
-          without it the row pushes the whole screen wide. */}
+        <button
+          onClick={() => { haptics.select(); toggleMessages(); }}
+          disabled={state.privacy} aria-pressed={showMessages}
+          title="Show the full bank message under each transaction"
+          style={{ minHeight:44, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, padding: '8px 12px', borderRadius: 100, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: showMessages ? colors.primaryTint : colors.cardSurface, color: showMessages ? colors.primary : colors.textSecondary, border: `1px solid ${showMessages ? colors.primary : colors.cardBorder}` }}
+        >
+          <span style={{ width: 26, height: 15, borderRadius: 100, background: showMessages ? colors.primary : colors.track, position: 'relative', flexShrink: 0 }}>
+            {/* transform, not left — same fix as Settings' ToggleRow (#13):
+                left forces layout on every frame, transform is composite-only. */}
+            <span style={{ position: 'absolute', top: 2, left: 2, width: 11, height: 11, borderRadius: '50%', background: '#FFFFFF', transform: `translateX(${showMessages ? 11 : 0}px)`, transition: 'transform 0.2s cubic-bezier(0.34, 1.4, 0.6, 1)' }} />
+          </span>
+          Messages
+        </button>
+      </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
         <div ref={segWrapRef} className="bt-hscroll" style={{ display: 'flex', gap: 8, flex: 1, minWidth: 0, padding: '2px 0', position: 'relative' }}>
           {/* The shared selection surface. Absolutely positioned and measured
@@ -266,19 +276,7 @@ export default function TransactionsScreen() {
             style={{ flexShrink: 0, position: 'relative' }}
           />
         </div>
-        <button
-          onClick={() => { haptics.select(); toggleMessages(); }}
-          disabled={state.privacy} aria-pressed={showMessages}
-          title="Show the full bank message under each transaction"
-          style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, padding: '8px 12px', borderRadius: 100, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: showMessages ? colors.primaryTint : colors.cardSurface, color: showMessages ? colors.primary : colors.textSecondary, border: `1px solid ${showMessages ? colors.primary : colors.cardBorder}` }}
-        >
-          <span style={{ width: 26, height: 15, borderRadius: 100, background: showMessages ? colors.primary : colors.track, position: 'relative', flexShrink: 0 }}>
-            {/* transform, not left — same fix as Settings' ToggleRow (#13):
-                left forces layout on every frame, transform is composite-only. */}
-            <span style={{ position: 'absolute', top: 2, left: 2, width: 11, height: 11, borderRadius: '50%', background: '#FFFFFF', transform: `translateX(${showMessages ? 11 : 0}px)`, transition: 'transform 0.2s cubic-bezier(0.34, 1.4, 0.6, 1)' }} />
-          </span>
-          Messages
-        </button>
+
       </div>
 
       {state.activityView==='Merchants'?<Card><MerchantList rows={view} map={map}/></Card>:<>
@@ -538,7 +536,7 @@ function TxnRow({
           {hasMsg && <div style={msgBox}>{msgs.join('\n\n— — —\n\n')}</div>}
           {!privateMode && t.note && <div style={{ fontSize: 12.5, color: colors.textSecondary, fontStyle: 'italic' }}>“{t.note}”</div>}
           <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textSecondary }}>Set category</div>
-          <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
+          <div className="bt-hscroll" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
             {pickCats.map((c) => {
               const on = t.cat === c.id;
               return (

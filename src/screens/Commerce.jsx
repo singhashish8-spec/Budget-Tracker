@@ -28,7 +28,6 @@ function Line({row,run}){
     <span>{row.id?(row.linked?'Linked payment':'Ledger payment'):'Evidence only · excluded from spend'}</span>
         {row.cod&&<small>Pay on delivery · {row.linked?'Payment linked':'Confirm an existing payment after delivery. Use order history for split payments.'}</small>}
     {row.match&&<small>Matched by · {row.match}</small>}
-    {row.eventKey&&run&&<button style={button} onClick={()=>run(()=>chooseLink(row.eventKey,''))}>Unlink receipt</button>}
     {row.identity&&<small>Merchant identified by · {row.identity}</small>}
     {row.manual&&run&&<button style={button} onClick={()=>run(()=>assignZepto(row.id,false))}>Undo {row.name} label</button>}
     {row.order&&<small>Order {row.order}</small>}
@@ -41,6 +40,7 @@ function Line({row,run}){
         }}>{categories.map(x=><option key={x}>{x}</option>)}</select>:<small>{p.category}</small>}</p>)}
       {row.products.reduce((n,p)=>n+p.paise,0)!==row.paise&&<small>Partial breakdown. Check fees and discounts against the original.</small>}
     </details>}
+    {row.eventKey&&run&&<button style={button} onClick={()=>run(()=>chooseLink(row.eventKey,''))}>Unlink receipt</button>}
   </div>;
 }
 function Lines({rows,run}){return rows.map((r,i)=><Line key={r.id||r.key||i} row={r} run={run}/>);}
@@ -219,10 +219,13 @@ export default function Commerce(){
           {!!data.extras.length&&<section style={card}><b>One-time purchases</b><Lines run={run} rows={data.extras.filter(matches)}/></section>}
           {!!data.unmatched.length&&<section style={card}><b>Unidentified billing</b><Lines run={run} rows={data.unmatched.filter(matches)}/></section>}
         </>)}
-        <small>Grouped by service. Predictions can be wrong. Check your provider for current access and cancellation.</small>
+        {!shopping&&<small>Check your provider for current access and cancellation. Renewal dates may be estimates.</small>}
+        <details style={card}><summary>Manage imported receipts</summary>
+        <small>Clears shopping and subscription details, links and category rules. Recorded payments stay in your ledger.</small>
         <button style={{...button,color:colors.danger}} disabled={busy} onClick={()=>run(async()=>{
           if(window.confirm('Delete all saved order and subscription receipt details? Category rules and receipt links will also be cleared. Ledger payments and previous backups remain.'))await clearBillEvents();
         })}>Clear imported billing details</button>
+        </details>
       </>}
     </div>
   </div>;

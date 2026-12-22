@@ -29,7 +29,7 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),Silent) as server, sync_pla
                 return r.width>0 && (r.right>innerWidth+2 || r.x < -2 || el.scrollWidth>el.clientWidth+3)
             }).map(el=>el.innerText.slice(0,40))""")
             if clipped:
-                print('Inspect',name,width,clipped)
+                errors.append(('Clipped controls',name,width,clipped))
             if width==384:
                 page.screenshot(path='aurora-view-'+name+'.png')
         page.set_viewport_size({'width':384,'height':810})
@@ -56,6 +56,11 @@ with http.server.ThreadingHTTPServer(('127.0.0.1',0),Silent) as server, sync_pla
         page.reload()
         button(name).click()
         shot(name)
+        if name=='Activity':
+            assert page.locator('.bt-collapse[inert] button').count()>0
+            page.locator('.txn-title').first.click()
+            page.get_by_role('region',name='Payment details').wait_for()
+            shot('Expanded-payment')
     page.reload()
     button('Explore').click()
     button('Settings').click()
