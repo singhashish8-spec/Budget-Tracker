@@ -71,7 +71,7 @@ export default function Commerce(){
     set({commerceQuery:null});
   },[state.commerceQuery,state.screen,state.privacy,data,msg,set]);
   const [term,setTerm]=useState('');
-  const [store,selectStore]=useState('Zepto');
+  const [store,selectStore]=useState('');
   const [selected,pick]=useState('');
   const candidates=(data?.available||[]).filter(p=>[p.merchant,p.ref,p.bank,p.app,p.paise/100,date(p.at)].join(' ').toLowerCase().includes(term.trim().toLowerCase()));
   const [cycle,period]=useState('');
@@ -105,18 +105,19 @@ export default function Commerce(){
         {shopping&&data&&<details style={card}>
           <summary>Missing a purchase?</summary>
           <small>Choose the existing debit from Activity. This labels it with the selected store without adding an expense. Only select a payment you recognise.</small>
-          <select style={input} aria-label="Store for existing payment" value={store} onChange={e=>selectStore(e.target.value)}>
+          <select style={input} aria-label="Store for existing payment" value={store} onChange={e=>{selectStore(e.target.value);pick('');}}>
+            <option value="" disabled>Choose store…</option>
             {supportedStores.map(s=><option key={s}>{s}</option>)}
           </select>
           <input style={input} placeholder="Find payment by name, amount or reference" value={term} onChange={e=>{setTerm(e.target.value);pick('');}}/>
-          <select style={input} aria-label={'Existing '+store+' payment'} value={selected} onChange={e=>pick(e.target.value)}>
+          <select style={input} disabled={!store} aria-label={'Existing '+store+' payment'} value={selected} onChange={e=>pick(e.target.value)}>
             <option value="">Choose payment…</option>
             {candidates.slice(0,100).map(p=><option key={p.id} value={p.id}>{date(p.at)} · {p.merchant} · {money(p.paise)} · {p.ref||p.app||p.source}</option>)}
           </select>
           {candidates.length>100&&<small>Showing the 100 most recent matches. Narrow your search.</small>}
           {!candidates.length&&<small>No unassigned payment found. Check Activity and Review inbox.</small>}
-          <button style={button} disabled={!selected||busy} onClick={()=>run(async()=>{
-            await assignZepto(selected,true,store);pick('');setTerm('');search('');say(store+' label saved. Spending unchanged.');
+          <button style={button} disabled={!store||!selected||busy} onClick={()=>run(async()=>{
+            await assignZepto(selected,true,store);selectStore('');pick('');setTerm('');search('');say(store+' label saved. Spending unchanged.');
           })}>Show in Shopping</button>
         </details>}
         {!!review.length&&<details open style={card}><summary>Review receipt links · {review.length}</summary>

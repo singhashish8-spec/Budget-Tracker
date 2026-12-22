@@ -7,6 +7,6 @@ export function uniquePayment(item,history){
   const candidates=history.filter(t=>t.type===item.type&&t.ref===item.ref&&t.adjustment!=='Duplicate');
   if(candidates.length!==1)return null;
   const t=candidates[0];
-  if(!compatible(t,item)||transactionPaise(t.amount)!==transactionPaise(item.amount))return null;
+  if(t.conflict||!compatible(t,item)||transactionPaise(t.amount)!==transactionPaise(item.amount))return null;
   return t;
 }

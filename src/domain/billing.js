@@ -43,12 +43,13 @@ export function pairBills(bills,payments,choices){
     byAmount.get(p.paise).push(p);
   }
   const counts=new Map();
-  const identifiers=e=>[e.ref&&'ref:'+e.ref,e.order&&'order:'+e.order].filter(Boolean);
-  for(const e of bills)if(e.name==='Zepto'&&!e.pending){
+  const identifiers=e=>[e.ref&&'ref:'+e.ref,e.order&&'order:'+e.name+':'+e.order].filter(Boolean);
+  const eligible=e=>!e.pending&&e.paise&&!['Returned','Notice','Cancelled','Failed','Paused','Expired','Trial'].includes(e.status);
+  for(const e of bills)if(eligible(e)&&e.status!=='Refund'){
     for(const key of identifiers(e))counts.set(key,(counts.get(key)||0)+1);
   }
   for(const e of bills){
-    if(e.pending||['Returned','Notice','Cancelled','Failed','Paused','Expired','Trial'].includes(e.status)||!e.paise)continue;
+    if(!eligible(e))continue;
     const key=e.key;
     const pool=(byAmount.get(e.status==='Refund'?-e.paise:e.paise)||[]).filter(p=>
       !p.conflict&&(!e.bank||!p.bank||e.bank.toLowerCase()===p.bank.toLowerCase())&&
@@ -61,7 +62,7 @@ export function pairBills(bills,payments,choices){
     const auto=e.cod||e.status==='Refund'?[]:candidates.filter(p=>p.name===e.name&&p.name!=='Unidentified billing'&&
       (e.source==='Receipt'&&e.order?new Date(p.at).toDateString()===new Date(e.at).toDateString():Math.abs(p.at-e.at)<900000));
     // Never guess between two purchases with the same reference or order.
-    const conflict=e.name==='Zepto'&&identifiers(e).some(k=>counts.get(k)>1);
+    const conflict=e.status!=='Refund'&&identifiers(e).some(k=>counts.get(k)>1);
     const hits=requested!=null?candidates.filter(p=>p.id===requested):conflict?[]:exact.length?exact:auto;
     const mode=requested!=null?'Your selection':exact.length?'Same UPI reference':'Merchant, amount and time';
     review.push({event:e,candidates,requested,conflict});

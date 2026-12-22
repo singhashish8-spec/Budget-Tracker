@@ -4,12 +4,13 @@ import {serialCapture,retryDelay,permitted,captureJournal,journalKey} from '../d
 import {captureGeneration} from '../services/shell.js';
 import { uniquePayment } from '../domain/paymentMatch.js';
 import { combine, reasonForReview } from '../domain/reconciliation.js';
-import {receipt,service,details} from '../domain/commerce.js';
+import {enrichTransactions} from '../domain/enrichment';
+import {receipt,details} from '../domain/commerce.js';
 import {summary,storeEvent} from '../services/commerce.js';
 import { paired, shellStatus, acknowledge } from '../services/shell.js';
-import { upiNotification, upiPackage, sourceBank, isUpi, upiHistory, upiMatches } from '../domain/upi.js';
+import { upiNotification, upiPackage, sourceBank, paymentApp, isUpi, upiHistory, upiMatches } from '../domain/upi.js';
 import { AppStateContext } from './useApp.js';
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import * as repo from '../db/repo';
 import { resetDatabase } from '../db/sqlite';
@@ -1338,12 +1339,12 @@ export function AppProvider({ children }) {
           // single month. A user rule always outranks it.
           const autoCat = t.bnpl
             ? null
-            : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? (t.type==='expense'&&service(t.rawSms)==='Zepto'?'groceries':t.autoCat) ?? null;
+            : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? t.autoCat ?? null;
           if (reviewed.has('sms-'+key)||reviewed.has(reviewId)) continue;
           reviewed.add(reviewId);
           const ref=isUpi(t.rawSms)?details(t.rawSms).ref:'';
           const meta=details(t.rawSms);
-          const upiInfo=isUpi(t.rawSms)?{app:'',ref,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
+          const upiInfo=isUpi(t.rawSms)?{app:paymentApp(t.rawSms),ref,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
           const matches=isUpi(t.rawSms)?upiMatches({...t,ref,occurredAt:t.date},upiRows):[];
           const row=uniquePayment({...upiInfo,type:t.type,amount:t.amount},matches);
           if (row) {
@@ -1484,21 +1485,26 @@ export function AppProvider({ children }) {
         if(!paired())ignores=new Set(await repo.listSmsIgnores());
         const receipts=items.length&&paired()?await repo.captureReceipts(items.map(it=>it.eventId)):new Set();
         const waiting=new Map(s.captureQueue.filter(c=>c.eventId).map(c=>[c.eventId,c]));
-        const postedRefs=new Set(waiting.size?s.txns.map(t=>t.upiInfo?.ref).filter(Boolean):[]);
-        let labels,refs;
+        // Legacy SMS entries may carry a reference only in the local SMS log.
+        // Build one index per capture batch. Ambiguous references stay in review.
+        let byRef;
         async function linkAlert(parsed,it){
           if(!parsed.ref)return false;
-          if(!labels){
-            labels=await repo.reviewRows('upi.label.');
-            refs=new Set(labels.map(l=>l.ref));
+          if(!byRef){
+            const [rows,texts,labels]=await Promise.all([repo.listTransactions(),repo.listSmsTextByTxn(),repo.reviewRows('upi.label.')]);
+            byRef=new Map();
+            for(const row of upiHistory(rows,texts,labels)){
+              if(!row.ref)continue;
+              if(!byRef.has(row.ref))byRef.set(row.ref,[]);
+              byRef.get(row.ref).push(row);
+            }
           }
-          if(!refs.has(parsed.ref))return false;
-          const history=upiHistory(await repo.listTransactions(),{},labels);
+          const history=byRef.get(parsed.ref)||[];
           const match=uniquePayment(parsed,history);
           if(!match||!allowed())return false;
           await repo.applyUpi({...parsed,source:'notification',eventId:it.eventId,occurredAt:it.postedAt},match.id);
           stats.linked++;
-          labels=null;
+          Object.assign(match,combine(match,parsed));
           return true;
         }
         for (const it of items) {
@@ -1511,7 +1517,7 @@ export function AppProvider({ children }) {
           }
           if(it.eventId&&queued.has(it.eventId)){
             const candidate=waiting.get(it.eventId);
-            if(candidate?.ref&&postedRefs.has(candidate.ref)&&await linkAlert(candidate,it)){
+            if(candidate?.ref&&await linkAlert(candidate,it)){
               resolved.add(it.eventId);
               await acknowledge(it.eventId);
             }
@@ -1542,7 +1548,6 @@ export function AppProvider({ children }) {
               continue;
             }
             if(!allowed())return;
-            if(service(content)==='Zepto'&&parsed.type==='expense')parsed.cat='groceries';
             const signature=it.eventId || JSON.stringify([app,it.postedAt,parsed.ref,parsed.amount,parsed.type,parsed.merchant]);
             if (!queued.has(signature)) {
               queued.add(signature);
@@ -1556,7 +1561,7 @@ export function AppProvider({ children }) {
             const message=parseSms(it.text);
             if(message){
               const meta=details(it.text);
-              const upiInfo=isUpi(it.text)?{app:'',bank:sourceBank(it.title,it.text),ref:meta.ref,masked:meta.account,vpa:meta.vpa}:undefined;
+              const upiInfo=isUpi(it.text)?{app:paymentApp(it.text),bank:sourceBank(it.title,it.text),ref:meta.ref,masked:meta.account,vpa:meta.vpa}:undefined;
               if(upiInfo&&await linkAlert({...message,...upiInfo},it)){
                 resolved.add(it.eventId);
               }else{
@@ -1865,9 +1870,23 @@ export function AppProvider({ children }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.loading, state.onboarded, state.locked]);
 
+  // Keep the stored rows as the source of truth. A late receipt, removal or
+  // rule change rebuilds the presentation without writing inferred values back.
+  const [projection,setProjection]=useState(null);
+  useEffect(()=>{
+    if(state.loading||state.locked||!state.onboarded){setProjection(null);return;}
+    let active=true;
+    const rows=state.txns,revision=state.billRevision;
+    summary(rows).then(data=>{if(active)setProjection({rows,revision,data});})
+      .catch(()=>{if(active)setProjection({rows,revision,data:{error:true}});});
+    return ()=>{active=false;};
+  },[state.txns,state.billRevision,state.loading,state.locked,state.onboarded]);
+  const evidence=!state.locked&&projection?.rows===state.txns&&projection.revision===state.billRevision?projection.data:null;
+  const displayed=useMemo(()=>enrichTransactions(state.txns,evidence,state.merchantRules),[state.txns,evidence,state.merchantRules]);
   const value = useMemo(
     () => ({
-      state,
+      state:displayed===state.txns?state:{...state,txns:displayed},
+      evidence,
       set,
       go,
       goBack,
@@ -1962,7 +1981,7 @@ export function AppProvider({ children }) {
       scanSms,
     }),
     [
-      state,
+      state,displayed,evidence,
       set,
       go,
       goBack,

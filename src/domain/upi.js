@@ -19,6 +19,7 @@ const banks = [
   ['Kotak Mahindra Bank','Kotak(?: Mahindra)? Bank|KOTAKB'],['Punjab National Bank','Punjab National Bank|PNBSMS'],
   ['Bank of India','Bank of India'],['Indian Bank','Indian Bank'],
   ['Federal Bank','Federal Bank'],['Yes Bank','YES BANK'],
+  ['AU Small Finance Bank','AUBANK|AU Bank|AU Small Finance Bank'],
   ['IndusInd Bank','IndusInd Bank'],
   ['Canara Bank','Canara Bank|CANBNK'],['IDFC FIRST Bank','IDFC FIRST Bank|IDFCFB'],
 ];
@@ -29,6 +30,15 @@ export function sourceBank(sender, body='') {
   if(!sender&&!body)return '';
   const candidates=bankMatchers.filter(([,from,text])=>from.test(sender||'')||text.test(body));
   return candidates.length===1?candidates[0][0]:'';
+}
+// Only explicit payment-channel wording, never the payee's VPA suffix.
+export function paymentApp(text){
+  const matches=new Set();
+  for(const m of String(text||'').matchAll(/\b(?:via|using|through|paid with|payment app\s*[:=-])\s+(?:the\s+)?(bhim(?!\s+upi\b)|google\s*pay|gpay|phonepe|paytm|amazon\s*pay)\b(?!@)/gi)){
+    const name=m[1].toLowerCase().replace(/\s/g,'');
+    matches.add(({bhim:'BHIM',googlepay:'Google Pay',gpay:'Google Pay',phonepe:'PhonePe',paytm:'Paytm',amazonpay:'Amazon Pay'})[name]);
+  }
+  return matches.size===1?[...matches][0]:'';
 }
 export function upiNotification(item) {
   const app=apps.get(item.package);
@@ -46,10 +56,13 @@ export function upiHistory(txns,texts,labels) {
   const index=new Map(labels.map(l=>[l.key.slice('upi.label.'.length),l]));
   return txns.flatMap(t=>{
     const label=index.get(t.id);
-    const body=(texts[t.id]||[]).filter(isUpi).join(' ');
+    const parts=(texts[t.id]||[]).filter(isUpi);
+    const body=parts.join(' ');
+    const refs=new Set(parts.map(upiRef).filter(Boolean));
+    if(label?.ref)refs.add(label.ref);
     if (!label && !body && !isUpi(t.method) && !isUpi(t.account) && !(t.source==='csv' && isUpi(t.merchant))) return [];
     const masked=label?.masked||body.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
-    return [{...t,masked,payee:label?.payee||'',sources:label?.sources||[],...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||'',bank:label?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
+    return [{...t,conflict:refs.size>1,masked,payee:label?.payee||'',sources:label?.sources||[],...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||paymentApp(body),bank:label?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
   }).sort((a,b)=>paymentTime(b)-paymentTime(a));
 }
 export function upiCsv(text){

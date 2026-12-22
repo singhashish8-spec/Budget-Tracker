@@ -22,7 +22,7 @@ export default function PaymentDetails({txn,evidence}){
       if(!live)return;
       const order=data.orders.find(row=>row.id===txn.id);
       const pending=data.review.some(r=>isShopping(r.event.name)&&r.candidates.some(p=>p.id===txn.id));
-      setResult({order,pending,id:txn.id,available:data.available.some(t=>t.id===txn.id)});
+      setResult({order,pending,id:txn.id});
     }).catch(()=>{if(live)setResult({error:true,id:txn.id});});
     return ()=>{live=false;};
   },[txn.id,state.txns,state.billRevision,state.privacy,evidence]);
@@ -32,14 +32,16 @@ export default function PaymentDetails({txn,evidence}){
   const bill=loaded?result.order:null;
   const isUpi=txn.upiInfo||txn.method==='upi'||bill?.ref;
   const app=info.app||bill?.app;
-  const bank=info.bank||bill?.bank;
-  const suffix=info.masked||bill?.account;
+  const bank=info.bank||bill?.bank||txn.detectedBank;
+  const suffix=info.masked||bill?.account||txn.accountSuffix;
   const ref=info.ref||bill?.ref;
   const at=new Date(paymentTime(txn));
   const category=state.categories.find(c=>c.id===txn.cat)?.label;
   const fields=[
     ['Recorded',txn.source==='csv'?at.toLocaleDateString('en-IN'):at.toLocaleString('en-IN')],
     ['Category',category||'Uncategorised'],
+    [bill?'Store':'Service',bill?.name||txn.detectedMerchant],
+    ['Original payee',bill&&bill.name!==txn.merchant?txn.merchant:null],
     ['Source',paymentEvidence({...txn,sources:info.sources}).sources],
     ...(isUpi?[
       ['Payment app',app||'Not supplied'],
@@ -47,9 +49,9 @@ export default function PaymentDetails({txn,evidence}){
       ['Account',suffix?'•••• '+suffix:'Not supplied'],
       ['UPI reference',ref||'Not supplied'],
       ['UPI address',info.vpa||bill?.vpa],
-    ]:[['Account',txn.account]]),
+    ]:[['Bank',bank],['Account',suffix?'•••• '+suffix:txn.source==='sms'?null:txn.account]]),
     ['Alert payee',info.payee&&info.payee!==txn.merchant?info.payee:null],
-    ['Order',bill?.order],['Linked by',bill?.match],
+    ['Order',bill?.order],['Linked by',bill?.match||bill?.identity],
     [txn.adjustment,txn.adjustment&&'Net '+fmtInr(txn.netPaise/100)]
   ];
   return <section className="payment-slip" aria-label="Payment details" style={{display:'grid',gap:7,padding:13,borderRadius:16,background:colors.cardSurface,fontSize:14,overflowWrap:'anywhere'}}>
@@ -57,13 +59,13 @@ export default function PaymentDetails({txn,evidence}){
     {fields.filter(([,v])=>v).map(([k,v])=><div key={k} style={{display:'flex',justifyContent:'space-between',gap:10}}>
       <span style={{color:colors.textSecondary}}>{k}</span><span style={{textAlign:'right',maxWidth:'64%'}}>{v}</span>
     </div>)}
-    {loaded&&(result.available||bill?.manual)&&<button disabled={saving} style={{color:colors.primary,padding:12,borderRadius:12,background:colors.primaryTint}} onClick={async()=>{
+    {loaded&&bill?.manual&&<button disabled={saving} style={{color:colors.primary,padding:12,borderRadius:12,background:colors.primaryTint}} onClick={async()=>{
       block(true);
       try{
-        await assignZepto(txn.id,!bill?.manual);
-        showToast(bill?.manual?'Zepto label removed':'Shown in Shopping. Spending unchanged.');
+        await assignZepto(txn.id,false);
+        showToast(bill.name+' label removed');
       }catch{showToast('Check Shopping before retrying.','error');}finally{block(false);}
-    }}>{bill?.manual?'Undo '+bill.name+' label':'This was Zepto · Show in Shopping'}</button>}
+    }}>{'Undo '+bill.name+' label'}</button>}
     {loaded&&result.error&&<small>Could not load receipts. Reopen the payment to retry.</small>}
     {loaded&&result.pending&&!bill?.linked&&<small>Possible receipt match. Check Shopping → Review receipt links.</small>}
     {bill&&(!bill.products.length?<button className="au-btn" onClick={()=>{set({receiptStart:at.getTime()||Date.now()});go('purchases');}}>Items unavailable · Add invoice</button>:

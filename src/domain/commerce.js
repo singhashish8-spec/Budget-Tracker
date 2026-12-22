@@ -1,6 +1,6 @@
 import {transactionPaise} from './money.ts';
 import {pairBills,categories} from './billing.js';
-import {upiRef,sourceBank,paymentTime} from './upi.js';
+import {upiRef,sourceBank,paymentTime,paymentApp,isUpi} from './upi.js';
 
 const brands=['Netflix','JioHotstar','Amazon Prime','DramaBox','QuickTV','Kuku TV','MoboReels','DramaWave','FlickReels','ReelShort','ShortMax','GoodShort','Pocket FM','Kuku FM','YouTube Premium','Spotify','SonyLIV','ZEE5','Audible','Google One','Disney Plus','Prime Video'];
 const days=86400000;
@@ -100,11 +100,14 @@ export function nextBill(at,cycle){
   }else return 0;
   return d.getTime();
 }
-function zeptoIdentity(label){
-  // Only accept a complete merchant identifier. A substring in a personal handle is not enough.
+function storeIdentity(label){
   const local=String(label.vpa||'').split('@')[0];
-  if(/^(?:zepto|kiranakart)(?:[._-]?(?:pay|online|technologies|payments))?$/i.test(local))return true;
-  return /^(?:zepto|kiranakart)(?: technologies)?(?: (?:private|pvt) (?:limited|ltd))?\.?$/i.test(String(label.payee||'').trim());
+  const names=new Set();
+  for(const value of [local,String(label.payee||'').trim()]){
+    const m=value.match(/^(zepto|kiranakart|blinkit|flipkart|big\s*basket|myntra|meesho|instamart)(?:[._ -]?(?:pay|online|technologies|payments|internet|commerce))?(?: (?:private|pvt) (?:ltd|limited))?\.?$/i);
+    if(m)names.add(service(m[1]));
+  }
+  return {store:names.size===1?[...names][0]:'',ambiguous:names.size>1};
 }
 export function project(txns,events,texts={},labels=[],choices=[],rules=[],assignments=[]){
   const assigned=new Map(assignments.filter(a=>isShopping(a.name)).map(a=>[a.key.slice('bill.merchant.'.length),a.name]));
@@ -112,36 +115,44 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
   const map=new Map(labels.map(l=>[l.key.slice(10),l]));
   const payments=txns.filter(t=>!['Duplicate','Own transfer'].includes(t.adjustment)).map(t=>{
     const raw=(texts[t.id]||[]).join(' '),label=map.get(t.id)||t.upiInfo||{};
-    const data=receipt(t.merchant+' '+raw,paymentTime(t),t.source);
+    // A handle like zepto.friend@bank is not a merchant name.
+    const cleanText=(t.merchant+' '+raw).replace(/[\w.-]+@[\w.-]+/g,' ');
+    const data=receipt(cleanText,paymentTime(t),t.source);
     const meta=details(raw);
     const known=data?.name&&data.name!=='Unidentified billing';
     const manual=!known&&assigned.has(t.id);
-    const detected=!known&&zeptoIdentity({...label,vpa:label.vpa||meta.vpa});
-    return {...meta,linkedTo:t.linkedTo,id:t.id,at:paymentTime(t),name:manual?assigned.get(t.id):detected?'Zepto':data?.name||'',merchant:t.merchant,
+    const {store,ambiguous}=storeIdentity({...label,vpa:label.vpa||meta.vpa||details(t.merchant||"").vpa});
+    const detected=!known&&store;
+    const refs=new Set((texts[t.id]||[]).map(s=>details(s).ref).filter(Boolean));
+    const conflict=!!(ambiguous||refs.size>1||(known&&store&&data.name!==store)||
+      (label.ref&&meta.ref&&label.ref!==meta.ref)||(label.masked&&meta.account&&label.masked!==meta.account));
+    const app=label.app||paymentApp(raw);
+    const upi=!!(app||label.ref||label.vpa||meta.vpa||isUpi(raw)||isUpi(t.method)||isUpi(t.account));
+    return {...meta,linkedTo:t.linkedTo,id:t.id,at:paymentTime(t),name:manual?assigned.get(t.id):conflict?'':detected||data?.name||'',merchant:t.merchant,
       manual,identity:manual?'Your selection':detected?'UPI merchant details':'',
-      account:label.masked||meta.account,vpa:label.vpa||meta.vpa,bank:label.bank||meta.bank||sourceBank(t.sms_address,raw),ref:label.ref||meta.ref,app:label.app,
-      conflict:!!((label.ref&&meta.ref&&label.ref!==meta.ref)||(label.masked&&meta.account&&label.masked!==meta.account)),cycle:data?.cycle||'',
+      account:label.masked||meta.account,vpa:label.vpa||meta.vpa,bank:label.bank||meta.bank||sourceBank(t.sms_address||t.account,raw),ref:label.ref||meta.ref,app,upi,
+      conflict,cycle:data?.cycle||'',
       status:data?.status==='One-off'?'One-off':'Payment',source:t.source,
       paise:transactionPaise(t.amount)*(t.type==='income'?-1:1)};
   });
   // A notification may have the UTR but no order number. Only borrow an
   // order ID when every receipt with that UTR points to the same order.
   const orderRefs=new Map(),decided=new Set(choices.filter(c=>c.id!=null).map(c=>c.key.slice('bill.choice.'.length)));
-  const eligible=e=>e.name==='Zepto'&&/^\d{12}$/.test(e.ref)&&!e.pending&&!e.cod&&['Observed','Payment','Delivered'].includes(e.status);
+  const eligible=e=>isShopping(e.name)&&/^\d{12}$/.test(e.ref)&&!e.pending&&!e.cod&&['Observed','Payment','Delivered'].includes(e.status);
   for(const e of events)if(eligible(e)&&e.order){
-    const ids=orderRefs.get(e.ref)||new Set();
+    const ids=orderRefs.get(e.name+"|"+e.ref)||new Set();
     ids.add(e.order);
-    orderRefs.set(e.ref,ids);
+    orderRefs.set(e.name+"|"+e.ref,ids);
   }
   const bills=new Map();
   for(const e of [...events].sort((a,b)=>a.at-b.at)){
     if(!e.name||!Number.isFinite(e.at)||!Array.isArray(e.products))continue;
     const lifecycle=!isShopping(e.name)&&['Cancelled','Paused','Trial','Expired','Failed','Notice'].includes(e.status);
-    const ids=eligible(e)&&orderRefs.get(e.ref);
+    const ids=eligible(e)&&orderRefs.get(e.name+"|"+e.ref);
     const order=e.order||(ids?.size===1?[...ids][0]:'');
     const key=JSON.stringify([e.name,e.alias||'',lifecycle?e.status:''])+'|'+(order||e.ref||e.key)+(e.status==='Refund'?'|refund|'+(e.ref||e.key||''):'');
     const old=bills.get(key);
-    if(old&&((e.name==='Zepto'&&(
+    if(old&&((isShopping(e.name)&&(
         (old.account&&e.account&&old.account!==e.account)||
         (old.bank&&e.bank&&old.bank.toLowerCase()!==e.bank.toLowerCase())||
         (decided.has(old.key)&&decided.has(e.key)&&old.key!==e.key)))||(e.ref&&old.ref&&e.ref!==old.ref)||(e.paise&&old.paise&&e.paise!==old.paise))){
@@ -183,7 +194,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const pair=links.get(p.id),e=pair?.event;
     if(e)linked.add(e);
     const name=e?.name||p.name;
-    const row={...p,name,alias:p.alias||e?.alias,tier:e?.tier,cod:e?.cod,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
+    const row={...p,name,bank:p.bank||e?.bank,account:p.account||e?.account,alias:p.alias||e?.alias,tier:e?.tier,cod:e?.cod,eventKey:e?.key,match:pair?.mode,order:e?.order,products:e?.products||[],cycle:e?.cycle||p.cycle,due:e?.due,
       ref:p.ref||e?.ref||'',
       status:p.paise<0?'Refund':e?.status||p.status,linked:!!e};
     if(isShopping(name))orders.push(row);
@@ -222,7 +233,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
       changed:!!quoted||(paid.length>1&&price!==paid[1].paise)};
   });
   const available=payments.filter(p=>p.paise>0 && !links.has(p.id) && (!p.name||p.name==='Unidentified billing'));
-  return {plans,orders,unmatched,extras,review,available};
+  return {plans,orders,unmatched,extras,review,available,payments};
 }
 
 export function subscriptionAlerts(plans,now=Date.now()){

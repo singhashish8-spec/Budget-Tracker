@@ -83,3 +83,4 @@ history in one screen.
 | 2026-12-22 | Aurora display preferences | Respect explicit Home sizes and block order over mode defaults. Generate text marks locally. Use existing transactions and evidence without new financial storage. | Session 87 |
 | Release Aurora 2.1? | Session 88 · Owner approved signed Air 1.15.0 only for the existing Android app. |
 | Default purchase identification? | Session 89 · Automatically identify payment app, store and category from available evidence. Manual changes are corrections only. |
+| How to apply inferred payment data? | Session 90 · Rebuild a local view from linked evidence. Explicit categories take priority. No additional debit, raw inbox export or new permission. |

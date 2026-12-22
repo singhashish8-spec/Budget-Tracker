@@ -502,9 +502,9 @@ function TxnRow({
             className="txn-title" aria-expanded={isOpen}
             style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 0', cursor: 'pointer', textAlign: 'left', width: '100%', color: colors.ink }}
           >
-            <MerchantMark name={t.merchant}/>
+            <MerchantMark name={t.detectedMerchant||t.merchant}/>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t.merchant}</div>
+              <div style={{ fontSize: 14.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{!privateMode&&t.detectedMerchant&&t.detectedMerchant!==t.merchant?t.detectedMerchant+' · ':''}{t.merchant}</div>
               <div style={{ fontSize: 12.5, color: colors.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {txnWhen(t)}{!privateMode&&t.upiInfo?.app?' · '+t.upiInfo.app:''}{!uncat && cat ? ` · ${cat.label}` : ''}
               </div>
