@@ -1,11 +1,8 @@
 {
-  "version": "1.15.0",
+  "version": "1.16.0",
   "changes": [
-    "Choose Essential, Comfortable or Advanced in Customise Home. Your saved layout stays in place.",
-    "Open recent payments and linked bills directly from Home.",
-    "Search Explore for a payment, product or subscription and follow it to the matching records.",
-    "See upcoming renewals and compare spending across periods.",
-    "Confirm or undo a deletion before it changes your ledger.",
-    "Home now shows paise in the spending total."
+    "Check for new SMS payments every minute while Budget Tracker is open and unlocked.",
+    "Recover SMS scanning when the saved scan time is ahead of your phone clock.",
+    "Identify payment apps, merchants and categories from available transaction and receipt details."
   ]
 }

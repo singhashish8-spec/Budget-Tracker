@@ -1883,7 +1883,7 @@ export function AppProvider({ children }) {
       clearInterval(poll);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [state.loading, state.onboarded, state.locked, state.accounts.sms]);
+  }, [state.loading, state.onboarded, state.locked, state.appLock, state.accounts.sms]);
 
   // Keep the stored rows as the source of truth. A late receipt, removal or
   // rule change rebuilds the presentation without writing inferred values back.

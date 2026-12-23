@@ -28,7 +28,7 @@ jobs:
       - name: Embed the original RC4 web build before testing the candidate over air
         run: |
           set -eu
-          test "$(cat web-version.txt)" = "1.15.0"
+          test "$(cat web-version.txt)" = "1.16.0"
           git worktree add --detach "$RUNNER_TEMP/rc4-native" 9423eae1f40501cdb66aee5e9f664964199e5b27
           git worktree add --detach "$RUNNER_TEMP/rc4" f329368c18d9ffb820c32d80009db5db54469a86
           (cd "$RUNNER_TEMP/rc4" && npm ci --legacy-peer-deps --no-audit --no-fund && npm run build)
@@ -52,7 +52,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/prior-web" e8c26fbb108fd053f46726087066da7c147a5d00
           (cd "$RUNNER_TEMP/prior-web" && npm ci --legacy-peer-deps --no-audit --no-fund && npm run build && python3 scripts/air-preflight.py)
           # Build a newer disposable UI without changing the embedded candidate or signed feed.
-          (trap 'git restore web-version.txt' EXIT; echo 1.15.2 > web-version.txt; npm run build -- --outDir "$RUNNER_TEMP/restart-ui")
+          (trap 'git restore web-version.txt' EXIT; echo 1.16.2 > web-version.txt; npm run build -- --outDir "$RUNNER_TEMP/restart-ui")
           bash scripts/air-check.sh "$debug_store" "$RUNNER_TEMP/rc4-native/android/app/src/androidTest/assets" "$RUNNER_TEMP/restart-ui"
           (cd android && bash gradlew :app:assembleDebugAndroidTest)
           cd "$RUNNER_TEMP/rc4-native/android" && bash gradlew :app:assembleDebugAndroidTest
