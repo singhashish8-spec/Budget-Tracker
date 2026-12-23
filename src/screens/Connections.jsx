@@ -21,10 +21,10 @@ export default function Connections(){
   const [search,find]=useState('');
   const [kind,filter]=useState('All');
   const [expanded,expand]=useState('');
+  const [info,update]=useState(null);
   const visible=(info?.available||[]).filter(n=>(kind==='All'||sourceType(n)===kind)&&n.toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a,b)=>Number(info.installed.includes(b))-Number(info.installed.includes(a))||a.localeCompare(b));
   const [journal,history]=useState([]);
-  const [info,update]=useState(null);
   const [busy,block]=useState(false);
   const [error,warn]=useState('');
   async function refresh(){
