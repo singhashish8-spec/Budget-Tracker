@@ -1271,7 +1271,7 @@ export function AppProvider({ children }) {
   // the app doesn't nag or interrupt. Whole flow is wrapped so a plugin hang
   // (now bounded by a 12s timeout in smsReader) can never freeze the UI.
   const scanSms = useCallback(
-    async ({ silent = false, deep = false } = {}) => {
+    async ({ silent = false, deep = false, recent = false } = {}) => {
       if (!smsAvailable()) {
         if (!silent) showToast('SMS reading works on an Android phone only', 'error');
         return;
@@ -1293,12 +1293,12 @@ export function AppProvider({ children }) {
         }
         // A manual scan gets a visible progress overlay (reading the inbox and
         // filing each message takes real time). Silent auto-syncs stay invisible.
-        if (!silent) set({ processing: true, procTitle: deep ? 'Checking every message' : 'Reading your messages', procSub: 'Scanning bank & UPI texts…', procProgress: null });
+        if (!silent) set({ processing: true, procTitle: recent ? 'Syncing the last 14 days' : deep ? 'Checking every message' : 'Reading your messages', procSub: 'Scanning bank & UPI texts…', procProgress: null });
         const saved = Number(await repo.getSetting('smsLastRead', '0'));
         const sinceMs = Number.isSafeInteger(saved) && saved > 0 && saved <= Date.now() ? saved : 0;
         const ignores = new Set(await repo.listSmsIgnores());
         if (backStateRef.current.locked || (silent && !backStateRef.current.accounts.sms)) return;
-        const { transactions: found, newest, unmatched } = await readNewTransactions(sinceMs, ignores, { deep });
+        const { transactions: found, newest, unmatched, checked } = await readNewTransactions(sinceMs, ignores, { deep, recent });
 
         if (silent && !found.length && !unmatched?.length && newest === sinceMs && saved === sinceMs) return;
         const importedBodies = new Set((await repo.listImportedSmsBodies()).map(b=>(b||'').trim()));
@@ -1402,7 +1402,7 @@ export function AppProvider({ children }) {
           await repo.enqueueReview(pendingSms);
           if (!silent) showToast('Check Settings → Review inbox');
         }
-        await repo.setSetting('smsLastRead', String(Math.min(Number(newest) || 0, Date.now())));
+        if (!recent) await repo.setSetting('smsLastRead', String(Math.min(Number(newest) || 0, Date.now())));
         // Drop anything we've since imported or that the user already has, so
         // the "not recognised" list only ever shows genuinely unhandled texts.
         const stillUnmatched = (unmatched || []).filter((u) => !importedBodies.has((u.rawSms || '').trim()));
@@ -1413,6 +1413,14 @@ export function AppProvider({ children }) {
         // untouchable: now that a toast carries a success haptic, announcing a
         // background result here would vibrate the phone with no user action
         // behind it. The "nothing new" branch below already guarded for this.
+        if (recent) {
+          const result = checked ? `${checked} SMS checked · ${added} added` +
+            (pendingSms.length ? ` · ${pendingSms.length} in Review inbox` : '') +
+            (stillUnmatched.length ? ` · ${stillUnmatched.length} unrecognised` : '')
+            : 'No inbox SMS found in the last 14 days';
+          showToast(result, added ? 'success' : 'none');
+          return result;
+        }
         if (added) showToast(`Added ${added} transaction${added === 1 ? '' : 's'} from SMS`, silent ? 'none' : 'success');
         else if (!silent && !pendingSms.length) showToast(deep ? 'Deep scan finished — nothing new to add' : 'No new transactions in your messages', 'none');
       } catch (err) {

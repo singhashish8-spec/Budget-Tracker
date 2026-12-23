@@ -31,6 +31,32 @@ export function MerchantList({rows,map,limit}){
   </div>;
 }
 
+export function SyncNow({onComplete}) {
+  const {scanSms,state}=useApp();
+  const [busy,setBusy]=useState(false);
+  const [report,setReport]=useState('');
+  async function sync(){
+    if(busy || state.processing)return;
+    setBusy(true);
+    setReport('');
+    try{
+      const result=await scanSms({recent:true});
+      if(result){
+        setReport(result);
+        onComplete?.();
+      }
+    }finally{setBusy(false);}
+  }
+  return <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+    <button type="button" onClick={sync} disabled={busy || state.processing}
+      style={{display:'inline-flex',alignItems:'center',gap:6,minHeight:44,padding:'0 14px',borderRadius:24,background:'rgba(147,121,248,.16)',color:'inherit',fontWeight:600}}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6M4 14a8 8 0 0 0 14 3l3-3m0 6v-6h-6"/></svg>
+      {busy?'Syncing…':'Sync now'}
+    </button>
+    <small role="status" style={{flex:'1 1 130px',fontSize:12,lineHeight:1.4}}>{report || 'Last 14 days of SMS'}</small>
+  </div>;
+}
+
 export function HomeHub({rows,children}){
   const {state,set,go,openMenu}=useApp();
   const {prefs}=useAurora();
@@ -76,6 +102,7 @@ export function HomeHub({rows,children}){
           <b>{history?'Recent merchants':'Recent payments'}</b>
           <button onClick={()=>activity(!history)}>See all</button>
         </div>
+        <SyncNow/>
         {history?<MerchantList rows={rows} map={map} limit={{Small:2,Medium:5,Large:10}[size]}/>:
           <RecentPayments rows={rows} map={map} data={data} prefs={prefs}/>}
         <button className="view-switch" onClick={()=>toggleHistory(!history)}>{history?'Show payments':'Group by merchant'}</button>

@@ -1,7 +1,7 @@
 import {PageHeader} from '../components/TopBar';
 import MerchantMark from '../components/MerchantMark';
 import ActivityTools from '../components/ActivityTools';
-import {MerchantList} from '../components/Merchants';
+import {MerchantList,SyncNow} from '../components/Merchants';
 import {useAurora,useEvidence} from '../state/useAurora';
 import {matchActivity} from '../domain/aurora';
 import PaymentDetails from '../components/PaymentDetails';
@@ -182,6 +182,7 @@ export default function TransactionsScreen() {
       }}
     >
       <PageHeader title="Activity"/>
+      <SyncNow onComplete={()=>refreshMessages(n=>n+1)}/>
       <ActivityTools rows={view} draft={draft} setDraft={setDraft}/>
       {data?.error&&<p>Receipt search unavailable</p>}
       <div style={{display:'flex',gap:8,alignItems:'center'}}>

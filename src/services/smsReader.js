@@ -60,18 +60,18 @@ export async function hasSmsPermission() {
 // `ignoreSet` is a Set of signatures the user chose to never import again.
 // Anything mentioning money that we could NOT interpret comes back in
 // `unmatched` rather than vanishing, so the user can see and correct it.
-export async function readNewTransactions(sinceMs = 0, ignoreSet = new Set(), { deep = false } = {}) {
+export async function readNewTransactions(sinceMs = 0, ignoreSet = new Set(), { deep = false, recent = false } = {}) {
   const { smsList } = await withTimeout(
     SMSInboxReader.getSMSList({
       filter: {
         type: MessageType.INBOX,
-        minDate: deep || !sinceMs ? undefined : sinceMs + 1,
-        maxCount: deep ? DEEP_MAX_COUNT : NORMAL_MAX_COUNT,
+        minDate: recent ? Date.now() - 14 * 86400000 : deep || !sinceMs ? undefined : sinceMs + 1,
+        maxCount: deep || recent ? DEEP_MAX_COUNT : NORMAL_MAX_COUNT,
       },
       projection: { id: true, address: true, date: true, body: true },
     }),
     'Reading messages',
-    deep ? DEEP_TIMEOUT_MS : SMS_TIMEOUT_MS,
+    deep || recent ? DEEP_TIMEOUT_MS : SMS_TIMEOUT_MS,
   );
 
   let newest = sinceMs;
@@ -90,5 +90,5 @@ export async function readNewTransactions(sinceMs = 0, ignoreSet = new Set(), { 
     }
   }
 
-  return { transactions: dedupeParsed(parsed), newest, unmatched };
+  return { transactions: dedupeParsed(parsed), newest, unmatched, checked: smsList?.length || 0 };
 }
