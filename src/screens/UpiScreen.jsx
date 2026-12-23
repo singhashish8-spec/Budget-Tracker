@@ -1,3 +1,4 @@
+import UpiSync from '../components/UpiSync';
 import {PageHeader} from '../components/TopBar';
 import { compatible } from '../domain/reconciliation.js';
 import { paired, acknowledge, shellStatus } from '../services/shell.js';
@@ -5,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../state/useApp';
 import { colors } from '../theme/tokens';
 import { fmtInr } from '../utils/currency';
-import { merchantDisplay, upiCategory, upiBreakdown, paymentEvidence, paymentTime,upiApps,upiCsv,upiHistory,upiMatches } from '../domain/upi.js';
+import { paymentName,merchantDisplay, upiCategory, upiBreakdown, paymentEvidence, paymentTime,upiApps,upiCsv,upiHistory,upiMatches } from '../domain/upi.js';
 import { addMoney } from '../domain/money.ts';
 import * as repo from '../db/repo';
 
@@ -47,6 +48,7 @@ function Review({item,history,txns,save,skip,busy,editing}){
 
 export default function UpiScreen(){
   const {state,set,go,goBack,showToast,reloadData,toggleRcsCapture,checkCaptures}=useApp();
+  const [statementApp,selectApp]=useState('');
   const [history,load]=useState([]);
   const [apps,enable]=useState([]);
   const [rows,stage]=useState([]);
@@ -90,7 +92,8 @@ export default function UpiScreen(){
         <small>Confirmed records on this device. Some apps and banks omit payment details. Unknown labels can be edited.</small>
         {paired()?<>
           <button style={button} onClick={()=>go('connections')}>Manage connected apps</button>
-          {!!apps.length&&<button style={button} onClick={()=>checkCaptures(true)}>Check new alerts</button>}
+          <UpiSync inHistory/>
+          <small>Checks saved app notifications. For older payments, import an exported CSV below.</small>
         </>:<details style={card}><summary>Connect payment alerts</summary>
           <p>Only selected payment apps appear here. Revoke notification access in Android settings to stop background collection.</p>
           {upiApps.map(a=><label key={a}><input type="checkbox" disabled={busy} checked={apps.includes(a)} onChange={()=>run(async()=>{
@@ -105,11 +108,13 @@ export default function UpiScreen(){
         <details style={card}><summary>Import UPI history</summary>
           <p>Choose a CSV of completed payments. Include Date, Merchant and either signed Amount (negative for spending) or separate Debit and Credit columns. App, Bank, Reference and Status are optional. Account last 4 accepts only four digits. Review each row before saving. No notification access needed.</p>
           <code>Date,Merchant,Amount,App,Bank,Reference<br/>2026-12-01,Store,-450,PhonePe,HDFC Bank,123456789012</code>
+          <small>Source app for rows missing an app name</small>
+          <AppChoice value={statementApp} change={selectApp} blank="Use app from file"/>
           <input aria-label="UPI statement" type="file" accept=".csv" disabled={busy||!!rows.length||!!edit} onChange={e=>{
             const file=e.target.files[0];e.target.value='';
             if(file)run(async()=>{
               if(file.size>2000000)throw Error('Choose a CSV under 2 MB');
-              stage(upiCsv(await file.text()));
+              stage(upiCsv(await file.text(),statementApp));
             });
           }}/>
         </details>
@@ -136,9 +141,9 @@ export default function UpiScreen(){
         </details>}
         {!shown.length && <p>No matching UPI records. Import a statement or enable alerts above.</p>}
         {shown.slice(0,limit).map(t=><div key={t.id} style={card}>
-          <b>{t.detectedMerchant||merchantDisplay(t.merchant)} · {amount(t)}</b>
+          <b>{paymentName(t,t.detectedMerchant)} · {amount(t)}</b>
           {(t.detectedMerchant||merchantDisplay(t.merchant))!==t.merchant && <small>Original name · {t.merchant}</small>}
-          <span>{label(t)}</span>
+          <span>{t.type==='income'?'Received':'Sent'} · {label(t)}</span>
           <small>{paymentEvidence(t).sources} · {paymentEvidence(t).coverage}</small>
           {t.adjustment&&<small>{t.adjustment} · Bank movements shown at full value</small>}
           <small>{date(t)} · {t.source} · {new Date(paymentTime(t)).toLocaleTimeString('en-IN')}{t.ref?' · Ref '+t.ref:''}{t.transactionId?' · ID '+t.transactionId:''}{t.masked?' · A/c …'+t.masked:''}{t.vpa?' · '+t.vpa:''}</small>

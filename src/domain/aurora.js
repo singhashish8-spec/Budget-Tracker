@@ -1,4 +1,4 @@
-import {merchantDisplay,paymentTime} from './upi.js';
+import {paymentName,paymentTime} from './upi.js';
 import {net} from './reconciliation.js';
 import {transactionPaise} from './money.ts';
 import {iso} from './planning.js';
@@ -36,7 +36,7 @@ export function evidenceMap(data){
   return map;
 }
 export function merchantOf(t,map){
-  return map.get(t.id)?.name||merchantDisplay(t.merchant)||'Unlabelled';
+  return paymentName(t,map.get(t.id)?.name);
 }
 export function groupMerchants(rows,map,prefs,archived=false){
   const groups=new Map();

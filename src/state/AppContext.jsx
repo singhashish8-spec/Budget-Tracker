@@ -1512,6 +1512,7 @@ export function AppProvider({ children }) {
   const checkCaptures = useMemo(()=>serialCapture(async (notificationsOnly=false) => {
     const epoch=captureGeneration();
     const allowed=()=>!backStateRef.current.locked&&backStateRef.current.rcsCaptureEnabled&&captureGeneration()===epoch;
+    const upiOnly=notificationsOnly==='upi';
     const stats={read:0,review:0,bills:0,linked:0,ignored:0,failed:false};
     const s = backStateRef.current;
     if (s.locked || (!s.rcsCaptureEnabled && !s.clipboardCaptureEnabled)) return;
@@ -1525,7 +1526,11 @@ export function AppProvider({ children }) {
         const status=paired()?await shellStatus():null;
         if(status&&!status.granted)return;
         const enabled=status?status.sources:JSON.parse(await repo.getSetting('local.upiApps','[]'));
-        const items = await getCapturedNotifications(enabled.includes('Amazon Pay'));
+        const captured = await getCapturedNotifications(enabled.includes('Amazon Pay'));
+        const items=upiOnly?captured.filter(it=>{
+          const app=upiPackage(it.package);
+          return app && enabled.includes(app) && sourceName(it)===app;
+        }):captured;
         if(!allowed())return;
         if(!paired())ignores=new Set(await repo.listSmsIgnores());
         const receipts=items.length&&paired()?await repo.captureReceipts(items.map(it=>it.eventId)):new Set();
@@ -1646,6 +1651,7 @@ export function AppProvider({ children }) {
       const fresh=approved.filter(c=>!current.captureQueue.some(old=>old.id===c.id));
       if (fresh.length||resolved.size) set({ captureQueue: [...current.captureQueue.filter(x=>!resolved.has(x.eventId)), ...fresh] });
       if(resolved.size)set({txns:await repo.listTransactions()});
+      if(upiOnly&&allowed())return {...stats,pending:[...current.captureQueue,...fresh].filter(c=>c.app&&!resolved.has(c.eventId)).length};
       return true;
     } catch {
       stats.failed=true;

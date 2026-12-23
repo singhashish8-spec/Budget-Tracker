@@ -8,8 +8,9 @@ export function permitted(item,enabled){
 // Collapse concurrent polling. A foreground clipboard request must still run once.
 export function serialCapture(run){
   let active=null,full=false;
-  return (only=false)=>{
+  function dispatch(only=false){
     if(active){
+      if(only==='upi'||active.upi)return active.then(()=>dispatch(only));
       if(!only)full=true;
       return active;
     }
@@ -20,8 +21,10 @@ export function serialCapture(run){
         return result;
       }finally{active=null;full=false;}
     });
+    active.upi=only==='upi';
     return active;
-  };
+  }
+  return dispatch;
 }
 
 export function retryDelay(failures){

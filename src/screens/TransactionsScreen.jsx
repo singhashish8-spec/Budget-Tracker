@@ -1,6 +1,7 @@
 import {PageHeader} from '../components/TopBar';
 import MerchantMark from '../components/MerchantMark';
 import ActivityTools from '../components/ActivityTools';
+import {paymentName} from '../domain/upi';
 import {MerchantList,SyncNow} from '../components/Merchants';
 import {useAurora,useEvidence} from '../state/useAurora';
 import {matchActivity} from '../domain/aurora';
@@ -156,7 +157,7 @@ export default function TransactionsScreen() {
     <TxnRow
       key={t.id}
       t={t}
-      cat={categoryMap.get(t.cat)} evidence={data} privateMode={state.privacy}
+      cat={categoryMap.get(t.cat)} bill={map.get(t.id)} evidence={data} privateMode={state.privacy}
       isOpen={expandedId === t.id}
       onToggleExpand={() => { haptics.select(); setExpandedId(expandedId === t.id ? null : t.id); }}
       hasMsg={!state.privacy&&Array.isArray(smsMap?.[t.id]) && smsMap[t.id].length > 0}
@@ -357,7 +358,7 @@ const LONG_PRESS_MS = 450;
 // per-row drag position is real component state, and hooks can only live in
 // something React actually renders as a component.
 function TxnRow({
-  t, cat, evidence, privateMode, isOpen, onToggleExpand, hasMsg, msgs, showMessages, pickCats,
+  t, cat, bill, evidence, privateMode, isOpen, onToggleExpand, hasMsg, msgs, showMessages, pickCats,
   onCategorize, onOpenSheet, onSplit, onDelete, swipeOpen, onSwipeOpen, onSwipeClose,
 }) {
   const uncat = !t.cat;
@@ -505,9 +506,9 @@ function TxnRow({
           >
             <MerchantMark name={t.detectedMerchant||t.merchant}/>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{!privateMode&&t.detectedMerchant&&t.detectedMerchant!==t.merchant?t.detectedMerchant+' · ':''}{t.merchant}</div>
+              <div style={{ fontSize: 14.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{privateMode?t.merchant:paymentName(t,t.detectedMerchant||bill?.name)}</div>
               <div style={{ fontSize: 12.5, color: colors.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {txnWhen(t)}{!privateMode&&t.upiInfo?.app?' · '+t.upiInfo.app:''}{!uncat && cat ? ` · ${cat.label}` : ''}
+                {txnWhen(t)}{!privateMode&&(t.upiInfo?.app||bill?.app)?' · '+(t.upiInfo?.app||bill.app):''}{!uncat && cat ? ` · ${cat.label}` : ''}
               </div>
               {t.adjustment && <small>{t.adjustment} · Net <Amount>{fmt(t.netPaise/100)}</Amount></small>}
               {uncat && !t.adjustment && (

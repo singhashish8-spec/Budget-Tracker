@@ -16,7 +16,8 @@ export default function RecentPayments({rows,map,data,prefs}){
   return payments.map(t=>{
     const name=merchantOf(t,map),key=name.toLowerCase(),bill=map.get(t.id);
     const category=state.categories.find(c=>c.id===t.cat)?.label;
-    const detail=!state.privacy&&(t.adjustment || (prefs.mode!=='Essential' && [t.upiInfo?.app||bill?.app,category].filter(Boolean).join(' · ')));
+    const app=t.upiInfo?.app||bill?.app;
+    const detail=!state.privacy&&[app,t.adjustment||(prefs.mode!=='Essential'&&category)].filter(Boolean).join(' · ');
     const expanded=open===t.id&&!state.privacy;
     return <div className="payment-group" key={t.id}>
       <div className="au-row recent-payment">
