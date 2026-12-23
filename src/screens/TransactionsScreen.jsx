@@ -506,7 +506,7 @@ function TxnRow({
           >
             <MerchantMark name={t.detectedMerchant||t.merchant}/>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{privateMode?t.merchant:paymentName(t,t.detectedMerchant||bill?.name)}</div>
+              <div style={{ fontSize: 14.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{!privateMode&&t.detectedMerchant&&t.detectedMerchant!==t.merchant?t.detectedMerchant+' · ':''}{privateMode?t.merchant:paymentName(t)}</div>
               <div style={{ fontSize: 12.5, color: colors.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {txnWhen(t)}{!privateMode&&(t.upiInfo?.app||bill?.app)?' · '+(t.upiInfo?.app||bill.app):''}{!uncat && cat ? ` · ${cat.label}` : ''}
               </div>
