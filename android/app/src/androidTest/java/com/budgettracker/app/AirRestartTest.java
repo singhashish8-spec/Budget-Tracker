@@ -24,7 +24,7 @@ public class AirRestartTest {
         byte[] bytes=AirUpdates.read(runner.getContext().getAssets().open("restart.bt"));
         assertTrue(AirUpdates.stage(context,bytes));
         AtomicReference<String> result=new AtomicReference<>();
-        for(String version:new String[]{"1.16.0","1.16.2"}){
+        for(String version:new String[]{"1.17.0","1.17.2"}){
             JSObject options=new JSObject();
             options.put("version",version);
             runner.runOnMainSync(()->{
@@ -34,7 +34,7 @@ public class AirRestartTest {
                     @Override public void reject(String reason){ result.set("rejected"); }
                 });
             });
-            assertEquals(version.equals("1.16.0")?"rejected":"accepted",result.getAndSet(null));
+            assertEquals(version.equals("1.17.0")?"rejected":"accepted",result.getAndSet(null));
         }
         AtomicReference<MainActivity> next=new AtomicReference<>();
         for(int i=0;i<150;i++){
@@ -46,7 +46,7 @@ public class AirRestartTest {
             Thread.sleep(200);
         }
         assertNotNull(next.get());
-        assertEquals("1.16.2",next.get().airVersion);
+        assertEquals("1.17.2",next.get().airVersion);
         assertFalse(context.getSharedPreferences("air11",0).getBoolean("trial",false));
         assertFalse(context.getSharedPreferences("air11",0).contains("pending"));
     }

@@ -1,8 +1,7 @@
 {
-  "version": "1.16.0",
+  "version": "1.17.0",
   "changes": [
-    "Check for new SMS payments every minute while Budget Tracker is open and unlocked.",
-    "Recover SMS scanning when the saved scan time is ahead of your phone clock.",
-    "Identify payment apps, merchants and categories from available transaction and receipt details."
+    "Tap Sync now under Recent payments or on Activity to recheck up to 5,000 SMS from the last 14 days.",
+    "See how many messages were checked, payments added and items sent for review or left unrecognised."
   ]
 }

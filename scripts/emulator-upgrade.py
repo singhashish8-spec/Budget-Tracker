@@ -110,7 +110,7 @@ for action in ('Open menu','Settings','App updates'):
 wait("document.body.innerText.includes('Embedded version selected.') && document.body.innerText.includes('Web 1.9.0')",'reproduced embedded selection after 1.9.1')
 stop()
 stage('good.bt')
-for expected in ['1.16.0','1.16.0','1.9.0']:
+for expected in ['1.17.0','1.17.0','1.9.0']:
     if expected=='1.9.0':
         stage('bad.bt')
         ws=launch(None)
@@ -120,11 +120,11 @@ for expected in ['1.16.0','1.16.0','1.9.0']:
     wait("document.body.innerText.includes('Fixture Merchant')",'ledger survived')
     for action in ('Open menu','Settings','App updates'):
         click(action)
-    if expected=='1.16.0':
+    if expected=='1.17.0':
         wait("document.body.innerText.includes('Recovery options')",'new recovery controls')
     wait("document.body.innerText.includes('Web "+expected+"')",'verified version '+expected)
     stop()
-    if expected=='1.16.0':
+    if expected=='1.17.0':
         ws=launch(None)
         click('Open menu')
         click('Subscriptions')
@@ -188,7 +188,7 @@ stop()
 ws=launch(None)
 for action in ('Open menu','Settings','App updates'):
     click(action)
-wait("document.body.innerText.includes('Web 1.16.0') && document.body.innerText.includes('2.0.0-rc6')",'RC6 embedded version')
+wait("document.body.innerText.includes('Web 1.17.0') && document.body.innerText.includes('2.0.0-rc6')",'RC6 embedded version')
 stop()
 print('RC6 ledger, restart and opt-in sources passed')
 
@@ -200,6 +200,6 @@ ws=launch(None)
 wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'restart preserved existing expense')
 for action in ('Open menu','Settings','App updates'):
     click(action)
-wait("document.body.innerText.includes('Web 1.16.2')",'restarted into verified candidate')
+wait("document.body.innerText.includes('Web 1.17.2')",'restarted into verified candidate')
 stop()
 print('Guarded restart, web boot confirmation and ledger continuity passed')
