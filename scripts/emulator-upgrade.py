@@ -192,6 +192,32 @@ wait("document.body.innerText.includes('Web 1.17.0') && document.body.innerText.
 stop()
 print('RC6 ledger, restart and opt-in sources passed')
 
+
+# Only synthetic SMS on this isolated offline emulator.
+def check_sms(amount,ref):
+    global ws
+    adb('shell','pm','grant',package,'android.permission.READ_SMS')
+    adb('emu','sms','send','5551234','Rs.'+amount+' debited from A/c XX1234 via UPI to SHOP Ref '+ref)
+    time.sleep(3)
+    ws=launch(None)
+    wait("document.body.innerText.includes('Fixture Merchant')",'fixture before SMS')
+    click('Activity')
+    click('Sync now')
+    for attempt in range(20):
+        time.sleep(1)
+        ws.send(json.dumps(dict(id=7,method='Runtime.evaluate',params=dict(expression='document.body.innerText',returnByValue=True))))
+        while True:
+            reply=json.loads(ws.recv())
+            if reply.get('id')==7:break
+        visible=reply['result']['result']['value']
+        if attempt in (0,3,19):print('Synthetic Activity',visible[:800],flush=True)
+        if amount in visible and 'SMS checked' in visible:break
+    assert amount in visible and 'SMS checked' in visible,visible[:800]
+    click('Sync now')
+    wait("document.body.innerText.includes('0 added')",'rescan does not duplicate SMS')
+    stop()
+check_sms('321.45','512345678901')
+
 assert 'Success' in adb('install','-r','android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk')
 restart=adb('shell','am','instrument','-w','-e','fixture','restart.bt','-e','class',package+'.AirRestartTest',
             package+'.test/androidx.test.runner.AndroidJUnitRunner')
@@ -203,3 +229,5 @@ for action in ('Open menu','Settings','App updates'):
 wait("document.body.innerText.includes('Web 1.17.2')",'restarted into verified candidate')
 stop()
 print('Guarded restart, web boot confirmation and ledger continuity passed')
+
+check_sms('456.78','512345678902')
