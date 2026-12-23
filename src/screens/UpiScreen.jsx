@@ -143,7 +143,7 @@ export default function UpiScreen(){
         {shown.slice(0,limit).map(t=><div key={t.id} style={card}>
           <b>{paymentName(t,t.detectedMerchant)} · {amount(t)}</b>
           {(t.detectedMerchant||merchantDisplay(t.merchant))!==t.merchant && <small>Original name · {t.merchant}</small>}
-          <span>{t.type==='income'?'Received':'Sent'} · {label(t)}</span>
+          <div style={{display:'flex',gap:8,flexWrap:'wrap',justifyContent:'space-between'}}><span>{label(t)}</span><small>{t.type==='income'?'Received':'Sent'}</small></div>
           <small>{paymentEvidence(t).sources} · {paymentEvidence(t).coverage}</small>
           {t.adjustment&&<small>{t.adjustment} · Bank movements shown at full value</small>}
           <small>{date(t)} · {t.source} · {new Date(paymentTime(t)).toLocaleTimeString('en-IN')}{t.ref?' · Ref '+t.ref:''}{t.transactionId?' · ID '+t.transactionId:''}{t.masked?' · A/c …'+t.masked:''}{t.vpa?' · '+t.vpa:''}</small>
