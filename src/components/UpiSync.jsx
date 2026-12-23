@@ -34,7 +34,7 @@ export default function UpiSync({inHistory=false}){
   return <div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
     <button type="button" style={style} onClick={sync} disabled={busy||state.processing}>{busy?'Checking…':'Sync UPI'}</button>
     <small role="status" style={{flex:result?'1 1 100%':'1 1 130px',lineHeight:1.5}}>{result||'Payment app notifications'}</small>
-    {configure&&<button style={style} onClick={()=>go('connections')}>Connected apps →</button>}
+    {settings&&<button style={style} onClick={()=>go('connections')}>Connected apps →</button>}
     {!!result&&!inHistory&&<button style={style} onClick={()=>go('upi')}>UPI activity →</button>}
   </div>;
 }
