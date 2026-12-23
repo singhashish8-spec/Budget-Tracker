@@ -20,6 +20,9 @@ export default function Connections(){
   latest.current=state;
   const [search,find]=useState('');
   const [kind,filter]=useState('All');
+  const [expanded,expand]=useState('');
+  const visible=(info?.available||[]).filter(n=>(kind==='All'||sourceType(n)===kind)&&n.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a,b)=>Number(info.installed.includes(b))-Number(info.installed.includes(a))||a.localeCompare(b));
   const [journal,history]=useState([]);
   const [info,update]=useState(null);
   const [busy,block]=useState(false);
@@ -51,7 +54,6 @@ export default function Connections(){
     try{await task();await refresh();}catch{failure();}finally{block(false);}
   }
   function toggle(name,on){
-    if(!on&&!window.confirm('Allow Budget Tracker to process payment, order or billing notifications from '+name+' on this phone?')) return;
     change(async()=>{
       const current=await shellStatus();
       if(!on&&(!current.granted||!current.installed.includes(name)))throw Error();
@@ -62,19 +64,73 @@ export default function Connections(){
     <div style={stack}>
       <PageHeader back={goBack} title="Connected apps"/>
       {error&&<p role="alert">{error}</p>}
-      <div style={card}>
-        <b>{info?.decided?'Notification access':'Choose your sources · off by default'}</b>
-        <span>Android can send notifications from all apps. Only the sources you allow below are checked for payments, shopping orders or subscriptions. Structured bill details are saved in the ledger and its backups. Clear imported details in Subscriptions. No sign-in or access to private payment history.</span>
-        <span>Eligible titles and text are encrypted on this device for review for up to 7 days, with a 300-alert limit. Disconnecting pauses capture. Reconnecting can show retained alerts.</span>
-        {info&&<b>Android access {info.granted?'on':'off'} · Listener {info.connected?'connected':'disconnected'}</b>}
-        <button style={action} onClick={()=>openNotificationSettings().catch(failure)}>Manage Android access</button>
-        <small>To revoke system access, turn off Budget Tracker there. Granting access alone never selects an app.</small>
+      <section style={{...card,gap:8}}>
+        <button type="button" onClick={()=>openNotificationSettings().catch(failure)}
+          style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,minHeight:48,textAlign:'left',color:'inherit'}}>
+          <b>Notification access</b>
+          <span style={{color:colors.primary,fontWeight:600}}>{info?.granted?'On':'Android settings'} ›</span>
+        </button>
+        <small style={{color:colors.textSecondary}}>{!info?'Checking access…':!info.granted?'Allow access in Android settings to enable apps below.':!info.connected?'Capture paused. Check automation status below.':'Only selected apps are checked for new payment, order and billing alerts.'}</small>
+        <details><summary style={{color:colors.primary}}>Privacy and storage</summary>
+          <p>Android can send notifications from all apps. Only enabled sources are processed. Eligible titles and text are encrypted on this phone for up to 7 days, with a 300-alert limit. Turning off a switch pauses capture. Saved alerts may reappear when you turn it on again.</p>
+          <p>Structured bill details are kept in the ledger and backups. Clear imported details in Subscriptions. SMS inbox access is separate.</p>
+          <p>Amazon orders, Amazon Pay and Amazon Prime share the Amazon India app. Prime Video is separate.</p>
+        </details>
+        {info&&!info.sources.length&&<button style={action} disabled={busy} onClick={()=>change(async()=>{await selectSources([]);goBack();})}>Continue without capture</button>}
+      </section>
+      {info&&<>
+        <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:8}}>
+          <b>{info.decided?'Apps':'Choose your sources'}</b>
+          <small style={{color:colors.textSecondary}}>{info.sources.length} enabled</small>
+        </div>
+        <div style={{display:'flex',gap:8}}>
+          <input type="search" className="tool-search" style={{flex:1,minWidth:0}} aria-label="Find a source" placeholder="Search apps" value={search} onChange={e=>find(e.target.value)}/>
+          <select aria-label="Filter apps" value={kind} onChange={e=>filter(e.target.value)}
+            style={{maxWidth:'48%',borderRadius:20,padding:'0 10px',minHeight:44,background:colors.cardSurface,color:colors.ink,border:'1px solid '+colors.cardBorder}}>
+            {['All','Payments','Shopping','Subscriptions','Messages'].map(k=><option key={k} value={k}>{k==='All'?'All apps':k}</option>)}
+          </select>
+        </div>
+        <section aria-label="Notification sources" style={{...card,gap:0,padding:'0 16px'}}>
+          {!visible.length&&<p>No matching apps</p>}
+          {visible.map((name,index)=>{
+            const on=info.sources.includes(name),installed=info.installed.includes(name),open=expanded===name;
+            const disabled=busy||(!on&&(!info.granted||!installed));
+            return <div key={name} style={{borderTop:index?'1px solid '+colors.cardBorder:'none'}}>
+              <div style={{display:'flex',alignItems:'center',gap:12}}>
+                <button type="button" aria-expanded={open} onClick={()=>expand(open?'':name)}
+                  style={{display:'flex',flex:1,minWidth:0,alignItems:'center',gap:12,textAlign:'left',color:'inherit',padding:'12px 0',minHeight:68}}>
+                  <span aria-hidden="true" style={{display:'grid',placeItems:'center',borderRadius:13,width:36,height:36,flexShrink:0,background:colors.primaryTint,color:colors.primary,fontWeight:700}}>{name[0]}</span>
+                  <span style={{display:'grid',gap:3,overflowWrap:'anywhere'}}>
+                    <b style={{fontSize:16,fontWeight:600}}>{name}</b>
+                    <small style={{color:colors.textSecondary}}>{!installed?'Not installed':on&&!info.granted?'Access paused':sourceType(name)}</small>
+                  </span>
+                </button>
+                <button type="button" role="switch" aria-label={name} aria-checked={on} disabled={disabled} onClick={()=>toggle(name,on)}
+                  style={{width:52,height:48,flexShrink:0,display:'grid',placeItems:'center',opacity:disabled ? 0.45 : 1,padding:0}}>
+                  <span aria-hidden="true" style={{display:'block',width:46,height:26,borderRadius:16,background:on?colors.primary:colors.textTertiary,position:'relative'}}>
+                    <span style={{position:'absolute',top:3,left:on?23:3,width:20,height:20,borderRadius:'50%',background:on?colors.onPrimary:'#fff',transition:'left 150ms ease'}}/>
+                  </span>
+                </button>
+              </div>
+              {open&&<div style={{...stack,paddingBottom:14}}>
+                <small>{sourceType(name)==='Shopping'?'Orders and refunds go to Purchases.':sourceType(name)==='Subscriptions'?'Billing alerts go to Subscriptions.':name.endsWith('Messages')?'Payment messages go to Review inbox. SMS access is separate.':'Payments go to UPI activity.'}</small>
+                <small>Last alert saved · {info.last[name]?time(info.last[name]):'None recorded'}</small>
+                <button style={{...action,color:colors.danger}} disabled={busy} onClick={()=>{
+                  if(window.confirm('Disconnect '+name+' and delete its pending native alerts and last capture time? Review inbox, saved transactions and permission history stay.'))change(()=>forgetSource(name));
+                }}>Disconnect and delete pending alerts</button>
+              </div>}
+            </div>;
+          })}
+        </section>
+        <small>Tap an app name for details. Turning off a switch keeps saved alerts.</small>
+        {allSources.some(n=>!info.available.includes(n))&&<details>
+          <summary>Additional sources need an APK upgrade</summary>
+          <p>{allSources.filter(n=>!info.available.includes(n)).join(', ')}</p>
+        </details>}
+      </>}
+      {info&&<details style={card}>
+        <summary>Automation status</summary>
         <button style={action} disabled={busy} onClick={()=>change(async()=>{})}>Refresh status</button>
-        {info&&<button style={action} disabled={busy} onClick={()=>change(async()=>{await selectSources([]);goBack();})}>
-          {info.sources.length?'Disconnect all':'Continue without capture'}</button>}
-      </div>
-      {info&&<section style={card}>
-        <b>Automation status</b>
         <span>{captureAdvice(info,journal[0]?.failed)}</span>
         <span>{info.pending} queued · {info.dropped} expired or overflowed</span>
         <small>Android collects allowed alerts in the background. The app checks while open and on resume. Repeated errors slow automatic checks to save battery.</small>
@@ -86,40 +142,16 @@ export default function Connections(){
           {journal.map((r,i)=><p key={i}>{time(r.at)} · {r.failed?'Retry needed':'Checked'}<br/>{r.read} read · {r.linked} linked · {r.review} for review · {r.bills} bills · {r.ignored} unrecognised</p>)}
           <button style={action} disabled={busy} onClick={()=>change(()=>removeReviewKey(journalKey))}>Clear processing history</button>
         </details>}
-      </section>}
-      {info&&<div style={card}>
-        <b>Sources · {info.sources.length} enabled</b>
-        <input type="search" className="tool-search" aria-label="Find a source" placeholder="Search apps" value={search} onChange={e=>find(e.target.value)}/>
-        <div className="au-actions">{['All','Payments','Shopping','Subscriptions','Messages'].map(k=>
-          <button key={k} aria-pressed={kind===k} onClick={()=>filter(k)}>{k}</button>)}</div>
-        <small>Amazon Pay, Amazon orders and Amazon Prime use separate switches for the same Amazon India app. Prime Video has its own switch. Only new eligible alerts are captured.</small>
-        {allSources.some(n=>!info.available.includes(n))&&<details>
-          <summary>Additional sources need an APK upgrade</summary>
-          <p>{allSources.filter(n=>!info.available.includes(n)).join(', ')}</p>
-          <small>Use Purchases or Subscriptions to import past receipts.</small>
-        </details>}
-        <div className="au-actions"><button onClick={()=>go('purchases')}>Purchases</button><button onClick={()=>go('subscriptions')}>Subscriptions</button></div>
-      </div>}
-      {info?.available.filter(n=>(kind==='All'||sourceType(n)===kind)&&n.toLowerCase().includes(search.trim().toLowerCase()))
-        .sort((a,b)=>Number(info.installed.includes(b))-Number(info.installed.includes(a))||a.localeCompare(b)).map(name=>{
-        const on=info.sources.includes(name);
-        return <section style={card} key={name}>
-          <b>{name} · {on?'Allowed':'Off'}</b>
-          <small>{info.installed.includes(name)?'Installed':'Not detected on this profile'} · {sourceType(name)==='Shopping'?'Orders and refunds go to Purchases.':sourceType(name)==='Subscriptions'?'Billing alerts go to Subscriptions.':name.endsWith('Messages')?'Payment messages go to Review inbox. SMS inbox access is separate.':'Payment alerts go to UPI activity.'}</small>
-          <span>Last alert saved · {info.last[name]?time(info.last[name]):'None recorded'}</span>
-          <button style={action} disabled={busy||(!on&&(!info.granted||!info.installed.includes(name)))} onClick={()=>toggle(name,on)}>{on?'Disconnect':'Allow'} {name}</button>
-          <button style={{...action,color:colors.danger}} disabled={busy} onClick={()=>{
-            if(window.confirm('Disconnect '+name+' and delete its pending native alerts and last capture time? Review inbox, saved transactions and permission history stay.'))change(()=>forgetSource(name));
-          }}>Disconnect and delete pending alerts</button>
-        </section>;
-      })}
-      <div style={card}>
-        <b>Permission history</b>
+      </details>}
+      <details style={card}>
+        <summary>Permission history</summary>
         <small>Last 100 events on this phone. Android access times show when the app noticed a change. Earlier permission dates are unknown.</small>
         {info?.history.slice().reverse().map((e,i)=><div key={i}>{e.source} · {e.action}<br/><small>{time(e.at)}</small></div>)}
-      </div>
+      </details>
       <details style={card}>
         <summary>Capture settings</summary>
+        {info?.sources.length>0&&<button style={action} disabled={busy} onClick={()=>change(()=>selectSources([]))}>Disconnect all</button>}
+        <div className="au-actions"><button onClick={()=>go('purchases')}>Purchases</button><button onClick={()=>go('subscriptions')}>Subscriptions</button></div>
         <p>Reset notification capture on this device. Saved transactions and the review inbox stay.</p>
         <button disabled={busy} style={{...action,color:colors.danger}} onClick={async()=>{
           if(!window.confirm('Disable capture and erase all queued alerts, older alerts and permission history?'))return;
