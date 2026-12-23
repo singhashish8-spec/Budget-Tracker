@@ -1,8 +1,8 @@
 {
-  "version": "1.18.0",
+  "version": "1.19.0",
   "changes": [
-    "Sync now continues past rejected payments and saves each new payment together with its SMS record.",
-    "Check the latest visible SMS and recognised payment dates, failed saves and pending review items on Activity.",
-    "Open Review inbox or unrecognised messages directly from the sync result."
+    "Open Review inbox to preview and accept eligible pending SMS payments together. Each posting can be undone individually.",
+    "Sync now can recover missing UPI references and provider transaction IDs from matching pending SMS alerts.",
+    "Manage connected apps with individual switches. Tap the app name for details."
   ]
 }

@@ -14,6 +14,7 @@ export function compatible(a,b){
 export function combine(a={},b={}){
   if(!compatible(a,b)) throw Error('Conflicting bank, account, app or reference. Check both records.');
   const info=Object.fromEntries(['app','bank','ref','masked','vpa','payee'].map(k=>[k,a[k]||b[k]||'']));
+  if(a.transactionId||b.transactionId)info.transactionId=a.transactionId||b.transactionId;
   info.sources=[...new Set([...(Array.isArray(a.sources)?a.sources:[]),...(Array.isArray(b.sources)?b.sources:[])])];
   return info;
 }

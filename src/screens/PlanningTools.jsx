@@ -1,3 +1,4 @@
+import {eligibleSms} from '../domain/smsBatch.js';
 import ReceiptQueue from '../components/ReceiptQueue';
 import {renewalHolds} from '../domain/billing.js';
 import {summary} from '../services/commerce.js';
@@ -34,6 +35,8 @@ const describe=t=>[t.id,iso(new Date(t.occurred_at||t.sms_date||t.created_at))+'
 export default function PlanningTools({section,receipts=[]}) {
   const {state,set,showToast,reloadData,go}=useApp();
   const [data,update]=useState(null);
+  const [preview,showBatch]=useState(false);
+  const [report,reportBatch]=useState('');
   const [busy,block]=useState(false);
   async function refresh(){
     const records=await repo.reviewRows('emi.payment.');
@@ -55,8 +58,34 @@ export default function PlanningTools({section,receipts=[]}) {
   if (state.privacy) return <p>Turn off Hide balances to review amounts.</p>;
   if (!data) return <p>Loading records…</p>;
   const props={...data,run,state};
+  const batch=section==='inbox'?eligibleSms(data.rows,state.txns,state.captureQueue):[];
+  async function acceptBatch(){
+    const fresh=eligibleSms(await repo.reviewRows('local.review.'),await repo.listTransactions(),state.captureQueue);
+    const allowed=new Map(fresh.map(r=>[r.id,r]));
+    let count=0;
+    for(const row of batch){
+      const current=allowed.get(row.id);
+      if(!current||JSON.stringify(row)!==JSON.stringify(current))continue;
+      try{await repo.decideReview(current,'post');count++;}
+      catch{ /* One stale or conflicting entry stays pending for individual review. */ }
+    }
+    showBatch(false);
+    reportBatch(`${count} posted · ${batch.length-count} skipped. See Activity for posted payments.`);
+    await reloadData();
+  }
   return <fieldset disabled={busy} style={{...stack,padding:14,background:colors.cardSurface,border:0,borderRadius:16,minWidth:0}}>
     {section==='inbox' && <>
+      <b>Pending SMS payments</b>
+      <small>Turning review off applies to future messages. Accept earlier payments here. Possible duplicates, transfers, pay-later items and app alerts stay separate.</small>
+      {report&&<p role="status">{report}</p>}
+      <Button disabled={!batch.length} onClick={()=>showBatch(!preview)}>{preview?'Cancel':'Accept all eligible ('+batch.length+')'}</Button>
+      {preview&&batch.length>0&&<div style={stack}>
+        <small>Check the original SMS amounts below. Individual edits are excluded. You can undo each posting under Decisions and undo.</small>
+        <div style={{...stack,maxHeight:'35vh',overflowY:'auto'}}>
+          {batch.map(r=><div key={r.id}>{iso(new Date(r.occurredAt))} · {r.merchant}<br/>{r.type==='income'?'+':'−'}{fmtInr(r.amount)} {r.upiInfo?.ref||r.upiInfo?.transactionId}</div>)}
+        </div>
+        <Button onClick={()=>run(acceptBatch)}>Confirm {batch.length} SMS payments</Button>
+      </div>}
       <ReceiptQueue data={data} run={run}/>
       <Corrections {...props}/>
       <label><input type="checkbox" checked={data.sms} onChange={()=>run(()=>repo.setSetting('local.reviewSms',data.sms?'0':'1'))}/> Review future SMS before posting</label>
@@ -92,7 +121,7 @@ function Candidate({row,txns,decide}){
   return <div style={stack}>
     <b>{row.source} · {row.account} · {row.type} · {iso(new Date(row.occurredAt||row.postedAt))}</b>
     <small>{row.reason||'Verify the payment before posting'}</small>
-    {row.upiInfo&&<small>{[row.upiInfo.app,row.upiInfo.bank,row.upiInfo.masked&&'••'+row.upiInfo.masked,row.upiInfo.ref].filter(Boolean).join(' · ')||'UPI details unavailable'}</small>}
+    {row.upiInfo&&<small>{[row.upiInfo.app,row.upiInfo.bank,row.upiInfo.masked&&'••'+row.upiInfo.masked,row.upiInfo.ref&&'Ref '+row.upiInfo.ref,row.upiInfo.transactionId&&'ID '+row.upiInfo.transactionId].filter(Boolean).join(' · ')||'UPI details unavailable'}</small>}
     <Input label="Merchant" value={merchant} change={rename}/>
     <Input label="Amount (₹)" value={amount} change={edit}/>
     {!!matches.length && <><Select label="Possible matches by amount" value={link} change={choose} options={matches.map(describe)}/>

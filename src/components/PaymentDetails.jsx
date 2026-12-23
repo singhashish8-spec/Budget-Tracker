@@ -48,6 +48,7 @@ export default function PaymentDetails({txn,evidence}){
       ['Bank',bank||'Not supplied'],
       ['Account',suffix?'•••• '+suffix:'Not supplied'],
       ['UPI reference',ref||'Not supplied'],
+      ['Transaction ID',info.transactionId||bill?.transactionId],
       ['UPI address',info.vpa||bill?.vpa],
     ]:[['Bank',bank],['Account',suffix?'•••• '+suffix:txn.source==='sms'?null:txn.account]]),
     ['Alert payee',info.payee&&info.payee!==txn.merchant?info.payee:null],

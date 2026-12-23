@@ -1,5 +1,6 @@
 import {transactionPaise} from './money.ts';
 import {pairBills,categories} from './billing.js';
+import {providerId} from './reference.js';
 import {upiRef,sourceBank,paymentTime,paymentApp,isUpi} from './upi.js';
 
 const brands=['Netflix','JioHotstar','Amazon Prime','DramaBox','QuickTV','Kuku TV','MoboReels','DramaWave','FlickReels','ReelShort','ShortMax','GoodShort','Pocket FM','Kuku FM','YouTube Premium','Spotify','SonyLIV','ZEE5','Audible','Google One','Disney Plus','Prime Video'];
@@ -38,7 +39,7 @@ function group(label){
   return 'Other';
 }
 export function details(s){
-  return {ref:upiRef(s)||s.match(/\b(?:UPI|UTR|RRN)[ /:#-]+(\d{12})\b/i)?.[1]||'',
+  return {ref:upiRef(s),...(isUpi(s)&&providerId(s)?{transactionId:providerId(s)}:{}),
     bank:sourceBank('',s),account:s.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1]||'',
     vpa:s.match(/\b[\w.-]{2,64}@(?!gmail|yahoo|outlook)[a-z]{2,25}\b(?!\.[a-z0-9])/i)?.[0]||''};
 }
@@ -132,7 +133,7 @@ export function project(txns,events,texts={},labels=[],choices=[],rules=[],assig
     const upi=!!(app||label.ref||label.vpa||meta.vpa||isUpi(raw)||isUpi(t.method)||isUpi(t.account));
     return {...meta,linkedTo:t.linkedTo,id:t.id,at:paymentTime(t),name:manual?assigned.get(t.id):conflict?'':detected||data?.name||'',merchant:t.merchant,
       manual,identity:manual?'Your selection':detected?'UPI merchant details':'',
-      account:label.masked||meta.account,vpa:label.vpa||meta.vpa,bank:label.bank||meta.bank||sourceBank(t.sms_address||t.account,raw),ref:label.ref||meta.ref,app,upi,
+      transactionId:label.transactionId||meta.transactionId,account:label.masked||meta.account,vpa:label.vpa||meta.vpa,bank:label.bank||meta.bank||sourceBank(t.sms_address||t.account,raw),ref:label.ref||meta.ref,app,upi,
       conflict,cycle:data?.cycle||'',
       status:data?.status==='One-off'?'One-off':'Payment',source:t.source,
       paise:transactionPaise(t.amount)*(t.type==='income'?-1:1)};

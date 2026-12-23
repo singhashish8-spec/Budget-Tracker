@@ -910,6 +910,22 @@ export async function enqueueReview(items) {
   await persist();
 }
 
+// Refresh only missing identifiers on the exact pending SMS. Never reopen a decision.
+export async function fillReviewIds(id,info){
+  const key='local.review.'+id;
+  await atomic(await getDb(),async db=>{
+    const row=(await db.query('SELECT value FROM settings WHERE key=?',[key])).values?.[0];
+    if(!row)return;
+    const entry=JSON.parse(row.value);
+    if(entry.action||entry.source!=='sms'||entry.id!==id)return;
+    const previous=entry.upiInfo||{};
+    if(!compatible(previous,info))return;
+    entry.upiInfo={...info,...previous,ref:previous.ref||info.ref,transactionId:previous.transactionId||info.transactionId};
+    await db.run('UPDATE settings SET value=? WHERE key=?',[JSON.stringify(entry),key]);
+  });
+  await persist();
+}
+
 export async function decideReview(item, action, link) {
   const key = 'local.review.'+item.id;
   await atomic(await getDb(), async db => {
@@ -1011,7 +1027,7 @@ export async function applyUpi(item, link = '') {
     if (!link) await insertTransactionRow(db,{...item,id,method:'upi',account:item.bank||item.app||'UPI',
       date:new Date(item.occurredAt).toLocaleDateString('en-IN'),smsDate:item.source==='sms'?item.occurredAt:null});
     const sources=[...new Set([...(Array.isArray(previous?.sources)?previous.sources:[]),previous?.source,item.editing?'edit':item.source].filter(Boolean))];
-    const info={sources,payee:item.source==='notification'&&!item.editing?item.merchant.slice(0,120):previous?.payee||'',masked:item.masked||previous?.masked||"",vpa:item.vpa||previous?.vpa||"",app:item.app||previous?.app||'',bank:item.bank||previous?.bank||'',ref:item.ref||previous?.ref||''};
+    const info={sources,transactionId:previous?.transactionId||item.transactionId||'',payee:item.source==='notification'&&!item.editing?item.merchant.slice(0,120):previous?.payee||'',masked:item.masked||previous?.masked||"",vpa:item.vpa||previous?.vpa||"",app:item.app||previous?.app||'',bank:item.bank||previous?.bank||'',ref:item.ref||previous?.ref||''};
     await db.run('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)',['upi.label.'+id,JSON.stringify(info)]);
   });
   await persist();

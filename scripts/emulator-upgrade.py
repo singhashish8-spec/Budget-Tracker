@@ -110,7 +110,7 @@ for action in ('Open menu','Settings','App updates'):
 wait("document.body.innerText.includes('Embedded version selected.') && document.body.innerText.includes('Web 1.9.0')",'reproduced embedded selection after 1.9.1')
 stop()
 stage('good.bt')
-for expected in ['1.18.0','1.18.0','1.9.0']:
+for expected in ['1.19.0','1.19.0','1.9.0']:
     if expected=='1.9.0':
         stage('bad.bt')
         ws=launch(None)
@@ -120,11 +120,11 @@ for expected in ['1.18.0','1.18.0','1.9.0']:
     wait("document.body.innerText.includes('Fixture Merchant')",'ledger survived')
     for action in ('Open menu','Settings','App updates'):
         click(action)
-    if expected=='1.18.0':
+    if expected=='1.19.0':
         wait("document.body.innerText.includes('Recovery options')",'new recovery controls')
     wait("document.body.innerText.includes('Web "+expected+"')",'verified version '+expected)
     stop()
-    if expected=='1.18.0':
+    if expected=='1.19.0':
         ws=launch(None)
         click('Open menu')
         click('Subscriptions')
@@ -193,7 +193,7 @@ stop()
 ws=launch(None)
 for action in ('Open menu','Settings','App updates'):
     click(action)
-wait("document.body.innerText.includes('Web 1.18.0') && document.body.innerText.includes('2.0.0-rc6')",'RC6 embedded version')
+wait("document.body.innerText.includes('Web 1.19.0') && document.body.innerText.includes('2.0.0-rc6')",'RC6 embedded version')
 stop()
 print('RC6 ledger, restart and opt-in sources passed')
 
@@ -235,8 +235,38 @@ ws=launch(None)
 wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'restart preserved existing expense')
 for action in ('Open menu','Settings','App updates'):
     click(action)
-wait("document.body.innerText.includes('Web 1.18.2')",'restarted into verified candidate')
+wait("document.body.innerText.includes('Web 1.19.2')",'restarted into verified candidate')
 stop()
 print('Guarded restart, web boot confirmation and ledger continuity passed')
 
 check_sms('456.78','512345678902')
+
+# Recover a payment held by the previous review preference on the activated Air bundle.
+ws=launch(None)
+wait("document.body.innerText.includes('456.78')",'posted SMS survives restart')
+wait("(()=>{let b=document.querySelector('.review-link');if(!b)return false;b.click();return true})()",'open review inbox')
+def review_mode(enabled):
+    checkbox="""[...document.querySelectorAll('label')].find(l=>l.innerText.includes('Review future SMS'))?.querySelector('input')"""
+    wait("(()=>{let b="+checkbox+";if(!b||b.matches(':disabled'))return false;if(b.checked!=="+json.dumps(enabled)+")b.click();return true})()",'update review preference')
+    time.sleep(1)
+    wait("("+checkbox+")?.checked==="+json.dumps(enabled),'review preference saved')
+review_mode(True)
+stop()
+adb('emu','sms','send','5551234','Rs.789.25 debited from A/c XX1234 via UPI to MARKET UPI Txn ID T261223ABC12345 UPI Ref No 512345678903')
+time.sleep(3)
+ws=launch(None)
+click('Activity')
+click('Sync now')
+click('Open Review inbox →')
+review_mode(False)
+wait("document.body.innerText.includes('512345678903') && document.body.innerText.includes('T261223ABC12345')",'both payment identifiers')
+click('Accept all eligible (1)')
+click('Confirm 1 SMS payments')
+wait("document.body.innerText.includes('1 posted')",'pending payment posted')
+stop()
+ws=launch(None)
+wait("document.body.innerText.includes('789.25')",'recovered SMS shown in Recent payments')
+click('Activity')
+click('Sync now')
+wait("document.body.innerText.includes('0 added') && document.body.innerText.includes('789.25')",'recovered payment survives rescan')
+stop()

@@ -65,7 +65,7 @@ export default function UpiScreen(){
   },[state.txns,showToast]);
   const alerts=state.captureQueue.filter(t=>t.app && apps.includes(t.app));
   const item=edit||rows[0]||alerts[0];
-  const shown=history.filter(t=>t.adjustment!=='Duplicate').filter(t=>(!bankFilter||bankFilter===t.bank)&&(!filter||t.app===filter) && [t.merchant,t.detectedMerchant,merchantDisplay(t.merchant),label(t),t.ref,t.masked,t.vpa].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const shown=history.filter(t=>t.adjustment!=='Duplicate').filter(t=>(!bankFilter||bankFilter===t.bank)&&(!filter||t.app===filter) && [t.merchant,t.detectedMerchant,merchantDisplay(t.merchant),label(t),t.ref,t.transactionId,t.masked,t.vpa].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const sum=type=>fmtInr(shown.reduce((s,t)=>t.type===type?addMoney(s,t.amount):s,0));
   async function run(fn){
     if(busy)return;
@@ -141,7 +141,7 @@ export default function UpiScreen(){
           <span>{label(t)}</span>
           <small>{paymentEvidence(t).sources} · {paymentEvidence(t).coverage}</small>
           {t.adjustment&&<small>{t.adjustment} · Bank movements shown at full value</small>}
-          <small>{date(t)} · {t.source} · {new Date(paymentTime(t)).toLocaleTimeString('en-IN')}{t.ref?' · Ref '+t.ref:''}{t.masked?' · A/c …'+t.masked:''}{t.vpa?' · '+t.vpa:''}</small>
+          <small>{date(t)} · {t.source} · {new Date(paymentTime(t)).toLocaleTimeString('en-IN')}{t.ref?' · Ref '+t.ref:''}{t.transactionId?' · ID '+t.transactionId:''}{t.masked?' · A/c …'+t.masked:''}{t.vpa?' · '+t.vpa:''}</small>
           {!item && <button style={button} onClick={e=>{select(t);e.currentTarget.closest('[data-upi-scroll]').scrollTop=0;}}>Edit labels</button>}
         </div>)}
         {shown.length>limit && <button style={button} onClick={()=>more(limit+50)}>Show more</button>}

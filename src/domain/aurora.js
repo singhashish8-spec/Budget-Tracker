@@ -83,7 +83,7 @@ export function matchActivity(rows,map,prefs,query='',scope='All',now=new Date()
     if(weekday&&d.getDay()!==['sun','mon','tue','wed','thu','fri','sat'].indexOf(weekday[1].slice(0,3)))return false;
     if(month&&d.getMonth()!==['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'].indexOf(month[1].slice(0,3)))return false;
     if(!terms.length)return true;
-    const hay=[t.merchant,t.account,t.note,t.amount,t.method,t.cat,labels.get(t.cat),iso(d),info.app,info.bank,info.ref,info.payee,info.vpa,evidence?.name,evidence?.order,...(evidence?.products||[]).map(p=>p.label)].join(' ').toLowerCase();
+    const hay=[t.merchant,t.account,t.note,t.amount,t.method,t.cat,labels.get(t.cat),iso(d),info.app,info.bank,info.ref,info.transactionId,evidence?.transactionId,evidence?.ref,info.payee,info.vpa,evidence?.name,evidence?.order,...(evidence?.products||[]).map(p=>p.label)].join(' ').toLowerCase();
     return terms.every(word=>hay.includes(word));
   });
 }

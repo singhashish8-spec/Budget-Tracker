@@ -1,5 +1,5 @@
 import { addMoney } from './money.ts';
-import { upiRef } from './reference.js';
+import { upiRef,providerId } from './reference.js';
 export { upiRef };
 import { parseCsv, detectDelimiter, parseDateFlexible, parseAmount } from '../services/csvImport.js';
 import { parseSms } from '../services/smsParse.js';
@@ -23,7 +23,7 @@ const banks = [
   ['IndusInd Bank','IndusInd Bank'],
   ['Canara Bank','Canara Bank|CANBNK'],['IDFC FIRST Bank','IDFC FIRST Bank|IDFCFB'],
 ];
-export const isUpi = text => /\bUPI\b/i.test(text || '');
+export const isUpi = text => /\bUPI(?:\b|ref|txn|rrn|transaction)/i.test(text || '');
 const bankMatchers=banks.map(([name,pattern])=>[name,new RegExp('^(?:[A-Z]{2}-)?(?:'+pattern+')(?:-[A-Z])?$','i'),
     new RegExp('(?:^|\\bfrom |\\byour |\\bin |\\bvia )(?:'+pattern+')(?:\\s+(?:bank\\s+)?(?:a/c|ac\\b|account|acct)|\\s*[:\\-])','i')]);
 export function sourceBank(sender, body='') {
@@ -50,7 +50,7 @@ export function upiNotification(item) {
   if (!parsed) return null;
   const account=text.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
   const vpa=text.match(/\b[\w.-]{2,64}@(?!gmail|yahoo|outlook)[a-z]{2,25}\b(?!\.[a-z0-9])/i)?.[0];
-  return {...(account?{masked:account}:{}),...(vpa?{vpa}:{}),app,bank:sourceBank('',text),ref:upiRef(text),amount:parsed.amount,type:parsed.type,merchant:parsed.merchant};
+  return {...(account?{masked:account}:{}),...(vpa?{vpa}:{}),app,bank:sourceBank('',text),...(providerId(text)?{transactionId:providerId(text)}:{}),ref:upiRef(text),amount:parsed.amount,type:parsed.type,merchant:parsed.merchant};
 }
 export const paymentTime=t=>t.occurredAt??t.occurred_at??t.sms_date??t.created_at??t.postedAt;
 export function upiHistory(txns,texts,labels) {
@@ -63,7 +63,7 @@ export function upiHistory(txns,texts,labels) {
     if(label?.ref)refs.add(label.ref);
     if (!label && !body && !isUpi(t.method) && !isUpi(t.account) && !(t.source==='csv' && isUpi(t.merchant))) return [];
     const masked=label?.masked||body.match(/(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
-    return [{...t,conflict:refs.size>1,masked,payee:label?.payee||'',sources:label?.sources||[],...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||t.upiInfo?.app||paymentApp(body),bank:label?.bank||t.upiInfo?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
+    return [{...t,transactionId:label?.transactionId||providerId(body),conflict:refs.size>1,masked,payee:label?.payee||'',sources:label?.sources||[],...(label?.vpa?{vpa:label.vpa}:{}),app:label?.app||t.upiInfo?.app||paymentApp(body),bank:label?.bank||t.upiInfo?.bank||sourceBank(t.sms_address||t.account,body),ref:label?.ref||upiRef(body||t.merchant)}];
   }).sort((a,b)=>paymentTime(b)-paymentTime(a));
 }
 export function upiCsv(text){

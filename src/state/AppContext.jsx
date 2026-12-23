@@ -1351,15 +1351,20 @@ export function AppProvider({ children }) {
             const autoCat = t.bnpl
               ? null
               : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? t.autoCat ?? null;
+            const meta=details(t.rawSms);
+            const ref=isUpi(t.rawSms)?meta.ref:'';
+            const upiInfo=isUpi(t.rawSms)?{app:paymentApp(t.rawSms),ref,transactionId:meta.transactionId,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
             const existing=reviewed.get('sms-'+key)||reviewed.get(reviewId);
             if(existing){
-              if(!existing.action)waiting++;
+              if(!existing.action){
+                waiting++;
+                if(existing.id===reviewId&&((ref&&!existing.upiInfo?.ref)||(meta.transactionId&&!existing.upiInfo?.transactionId))){
+                  await repo.fillReviewIds(existing.id,upiInfo);
+                }
+              }
               continue;
             }
             reviewed.set(reviewId,{action:'seen'});
-            const ref=isUpi(t.rawSms)?details(t.rawSms).ref:'';
-            const meta=details(t.rawSms);
-            const upiInfo=isUpi(t.rawSms)?{app:paymentApp(t.rawSms),ref,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
             const matches=isUpi(t.rawSms)?upiMatches({...t,ref,occurredAt:t.date},upiRows):[];
             const row=uniquePayment({...upiInfo,type:t.type,amount:t.amount},matches);
             if (row) {
@@ -1601,7 +1606,7 @@ export function AppProvider({ children }) {
             const message=parseSms(it.text);
             if(message){
               const meta=details(it.text);
-              const upiInfo=isUpi(it.text)?{app:paymentApp(it.text),bank:sourceBank(it.title,it.text),ref:meta.ref,masked:meta.account,vpa:meta.vpa}:undefined;
+              const upiInfo=isUpi(it.text)?{app:paymentApp(it.text),bank:sourceBank(it.title,it.text),ref:meta.ref,transactionId:meta.transactionId,masked:meta.account,vpa:meta.vpa}:undefined;
               if(upiInfo&&await linkAlert({...message,...upiInfo},it)){
                 resolved.add(it.eventId);
               }else{
