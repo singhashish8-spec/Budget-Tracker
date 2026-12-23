@@ -1289,6 +1289,7 @@ export function AppProvider({ children }) {
         const granted = silent ? await hasSmsPermission() : await ensureSmsPermission();
         if (!granted) {
           if (!silent) showToast('SMS permission is needed to auto-track from messages', 'error');
+          if(recent)return 'Allow SMS in Android app permissions, then retry.';
           return;
         }
         // A manual scan gets a visible progress overlay (reading the inbox and
@@ -1298,7 +1299,7 @@ export function AppProvider({ children }) {
         const sinceMs = Number.isSafeInteger(saved) && saved > 0 && saved <= Date.now() ? saved : 0;
         const ignores = new Set(await repo.listSmsIgnores());
         if (backStateRef.current.locked || (silent && !backStateRef.current.accounts.sms)) return;
-        const { transactions: found, newest, unmatched, checked } = await readNewTransactions(sinceMs, ignores, { deep, recent });
+        const { transactions: found, newest, unmatched, checked, latestSms, muted } = await readNewTransactions(sinceMs, ignores, { deep, recent });
 
         if (silent && !found.length && !unmatched?.length && newest === sinceMs && saved === sinceMs) return;
         const importedBodies = new Set((await repo.listImportedSmsBodies()).map(b=>(b||'').trim()));
@@ -1319,8 +1320,10 @@ export function AppProvider({ children }) {
         const pendingSms = [];
         const upiRows=found.some(t=>isUpi(t.rawSms))
           ? upiHistory(stored,await repo.listSmsTextByTxn(),await repo.reviewRows('upi.label.')) : [];
-        const reviewed = new Set((await repo.reviewRows('local.review.sms-')).map(x=>x.id));
-        let added = 0;
+        const reviews = await repo.reviewRows('local.review.sms-');
+        const reviewed = new Map(reviews.map(x=>[x.id,x]));
+        let added = 0, failed = 0, waiting = 0, linked = 0;
+        let problem = '';
         let processed = 0;
         for (const t of found) {
           // Drive the progress bar (throttled so a big inbox doesn't thrash
@@ -1329,102 +1332,125 @@ export function AppProvider({ children }) {
           if (!silent && (processed % 10 === 0 || processed === found.length)) {
             set({ procProgress: { done: processed, total: found.length } });
           }
-          const bodyKey = (t.rawSms || '').trim();
-          const key = txnKey(t.date,t.amount,t.type);
-          const oldScan=priorKeys.has(key)||priorKeys.has(txnKey(t.date,Math.round(t.amount),t.type));
-          if (oldScan && importedBodies.has(bodyKey)) continue;
-          const reviewId='sms-'+key+'|'+(t.ref||'')+'|'+(t.address||'')+'|'+(t.messageId||'');
-          const repeatedBody=importedBodies.has(bodyKey);
-          importedBodies.add(bodyKey);
-          const dayLabel = new Date(t.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-          // Auto-file if the user has taught us this merchant; BNPL still needs
-          // confirming, so never auto-categorise those. Failing a user rule, the
-          // parser's own recurring classification (EMI / SIP / subscription
-          // auto-debits — see smsParse.detectRecurring) files it, so a monthly
-          // instalment lands in EMI & Loans instead of "needs review" every
-          // single month. A user rule always outranks it.
-          const autoCat = t.bnpl
-            ? null
-            : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? t.autoCat ?? null;
-          if (reviewed.has('sms-'+key)||reviewed.has(reviewId)) continue;
-          reviewed.add(reviewId);
-          const ref=isUpi(t.rawSms)?details(t.rawSms).ref:'';
-          const meta=details(t.rawSms);
-          const upiInfo=isUpi(t.rawSms)?{app:paymentApp(t.rawSms),ref,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
-          const matches=isUpi(t.rawSms)?upiMatches({...t,ref,occurredAt:t.date},upiRows):[];
-          const row=uniquePayment({...upiInfo,type:t.type,amount:t.amount},matches);
-          if (row) {
-            await repo.applyUpi({...row,...combine(row,upiInfo),source:'sms',occurredAt:t.date},row.id);
-            continue;
+          let stage = 'matching';
+          try {
+            const bodyKey = (t.rawSms || '').trim();
+            const key = txnKey(t.date,t.amount,t.type);
+            const oldScan=priorKeys.has(key)||priorKeys.has(txnKey(t.date,Math.round(t.amount),t.type));
+            if (oldScan && importedBodies.has(bodyKey)) continue;
+            const reviewId='sms-'+key+'|'+(t.ref||'')+'|'+(t.address||'')+'|'+(t.messageId||'');
+            const repeatedBody=importedBodies.has(bodyKey);
+            importedBodies.add(bodyKey);
+            const dayLabel = new Date(t.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+            // Auto-file if the user has taught us this merchant; BNPL still needs
+            // confirming, so never auto-categorise those. Failing a user rule, the
+            // parser's own recurring classification (EMI / SIP / subscription
+            // auto-debits — see smsParse.detectRecurring) files it, so a monthly
+            // instalment lands in EMI & Loans instead of "needs review" every
+            // single month. A user rule always outranks it.
+            const autoCat = t.bnpl
+              ? null
+              : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? t.autoCat ?? null;
+            const existing=reviewed.get('sms-'+key)||reviewed.get(reviewId);
+            if(existing){
+              if(!existing.action)waiting++;
+              continue;
+            }
+            reviewed.set(reviewId,{action:'seen'});
+            const ref=isUpi(t.rawSms)?details(t.rawSms).ref:'';
+            const meta=details(t.rawSms);
+            const upiInfo=isUpi(t.rawSms)?{app:paymentApp(t.rawSms),ref,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
+            const matches=isUpi(t.rawSms)?upiMatches({...t,ref,occurredAt:t.date},upiRows):[];
+            const row=uniquePayment({...upiInfo,type:t.type,amount:t.amount},matches);
+            if (row) {
+              stage = "linking";
+              await repo.applyUpi({...row,...combine(row,upiInfo),source:'sms',occurredAt:t.date},row.id);
+              linked++;
+              continue;
+            }
+            const possible=(candidates.get(t.type+'|'+t.amount)||[]).some(x=>{
+              const ts=x.occurred_at??x.sms_date??x.created_at;
+              if(ref&&x.upiInfo?.ref&&ref!==x.upiInfo.ref)return false;
+              return x.source==='csv'?new Date(ts).toDateString()===new Date(t.date).toDateString():Math.abs(ts-t.date)<=300000;
+            });
+            const reason=reasonForReview(t.rawSms)||(oldScan||repeatedBody||possible||matches.length?'Possible overlap':t.bnpl?'Pay later':'');
+            remember({type:t.type,amount:t.amount,sms_date:t.date,upiInfo});
+            if (reviewSms || reason) {
+              pendingSms.push({upiInfo,id:reviewId,source:'sms',merchant:t.merchant,account:t.address||'SMS',
+                amount:t.amount,type:t.type,smsDate:t.date,cat:autoCat,reason:reason||'Verify payment'});
+              continue;
+            }
+            stage = 'saving';
+            const bodies=[t.rawSms];
+            for(const m of t.mergedFrom||[]){
+              const dupKey=(m.rawSms||'').trim();
+              if(importedBodies.has(dupKey))continue;
+              importedBodies.add(dupKey);
+              bodies.push(m.rawSms);
+            }
+            const id = await repo.addSmsPayment({
+              merchant: t.merchant,
+              upiInfo,
+              account: t.address || 'SMS · auto-tracked',
+              date: dayLabel,
+              amount: t.amount,
+              cat: autoCat,
+              type: t.type,
+              source: 'sms',
+              note: t.bnpl
+                ? `Pay-later (${t.bnpl}) — confirm what this was`
+                : RECURRING_NOTE[t.kind] ?? null,
+              smsAddress: t.address || null,
+              smsDate: t.date || null,
+            },bodies);
+            if (upiInfo) upiRows.push({id,...upiInfo,amount:t.amount,type:t.type,merchant:t.merchant,occurredAt:t.date});
+            added += 1;
+          } catch {
+            // A rejected payment must not starve later SMS. Keep the cursor
+            // unchanged for retry. Never send SMS bodies to diagnostics.
+            problem ||= stage;
+            failed++;
           }
-          const possible=(candidates.get(t.type+'|'+t.amount)||[]).some(x=>{
-            const ts=x.occurred_at??x.sms_date??x.created_at;
-            if(ref&&x.upiInfo?.ref&&ref!==x.upiInfo.ref)return false;
-            return x.source==='csv'?new Date(ts).toDateString()===new Date(t.date).toDateString():Math.abs(ts-t.date)<=300000;
-          });
-          const reason=reasonForReview(t.rawSms)||(oldScan||repeatedBody||possible||matches.length?'Possible overlap':t.bnpl?'Pay later':'');
-          remember({type:t.type,amount:t.amount,sms_date:t.date,upiInfo});
-          if (reviewSms || reason) {
-            pendingSms.push({upiInfo,id:reviewId,source:'sms',merchant:t.merchant,account:t.address||'SMS',
-              amount:t.amount,type:t.type,smsDate:t.date,cat:autoCat,reason:reason||'Verify payment'});
-            continue;
-          }
-          const id = await repo.addTransaction({
-            merchant: t.merchant,
-            upiInfo,
-            account: t.address || 'SMS · auto-tracked',
-            date: dayLabel,
-            amount: t.amount,
-            cat: autoCat,
-            type: t.type,
-            source: 'sms',
-            note: t.bnpl
-              ? `Pay-later (${t.bnpl}) — confirm what this was`
-              : RECURRING_NOTE[t.kind] ?? null,
-            smsAddress: t.address || null,
-            smsDate: t.date || null,
-          });
-          if (upiInfo) upiRows.push({id,...upiInfo,amount:t.amount,type:t.type,merchant:t.merchant,occurredAt:t.date});
-          await repo.addSmsLog({ rawSms: t.rawSms, txnId: id });
-          // Messages folded in as duplicates are logged against the same
-          // transaction, so the detail sheet can show them and offer to split
-          // one back out if the merge was wrong.
-          for (const m of t.mergedFrom || []) {
-            const dupKey = (m.rawSms || '').trim();
-            if (importedBodies.has(dupKey)) continue;
-            importedBodies.add(dupKey);
-            await repo.addSmsLog({ rawSms: m.rawSms, txnId: id });
-          }
-          added += 1;
         }
 
         if (pendingSms.length) {
           await repo.enqueueReview(pendingSms);
           if (!silent) showToast('Check Settings → Review inbox');
         }
-        if (!recent) await repo.setSetting('smsLastRead', String(Math.min(Number(newest) || 0, Date.now())));
+        if (!recent && !failed) await repo.setSetting('smsLastRead', String(Math.min(Number(newest) || 0, Date.now())));
         // Drop anything we've since imported or that the user already has, so
         // the "not recognised" list only ever shows genuinely unhandled texts.
         const stillUnmatched = (unmatched || []).filter((u) => !importedBodies.has((u.rawSms || '').trim()));
         const [txns, smsLog] = await Promise.all([repo.listTransactions(), repo.listSmsLog()]);
-        set({ txns, smsLog, ...(deep || stillUnmatched.length ? { smsUnmatched: stillUnmatched } : {}) });
+        set({ txns, smsLog, ...(recent || deep || stillUnmatched.length ? { smsUnmatched: stillUnmatched } : {}) });
         // A silent scan is the automatic one — it runs 800ms after launch and
         // again on every resume from background. It must stay invisible AND
         // untouchable: now that a toast carries a success haptic, announcing a
         // background result here would vibrate the phone with no user action
         // behind it. The "nothing new" branch below already guarded for this.
-        if (recent) {
+        if (recent || (failed && !silent)) {
+          const dateLabel=ms=>new Date(ms).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+          const lastPayment=found.reduce((last,t)=>Math.max(last,t.date),0);
           const result = checked ? `${checked} SMS checked · ${added} added` +
-            (pendingSms.length ? ` · ${pendingSms.length} in Review inbox` : '') +
+            ` · Latest SMS ${dateLabel(latestSms)} · ${found.length} payments recognised` +
+            (lastPayment ? ' through '+dateLabel(lastPayment) : '') +
+            (muted ? ` · ${muted} muted` : '') +
+            (linked ? ` · ${linked} linked` : '') +
+            (failed ? ` · ${failed} failed during ${problem}, retry sync` : '') +
+            (pendingSms.length+waiting ? ` · ${pendingSms.length+waiting} in Review inbox` : '') +
             (stillUnmatched.length ? ` · ${stillUnmatched.length} unrecognised` : '')
             : 'No inbox SMS found in the last 14 days';
-          showToast(result, added ? 'success' : 'none');
+          showToast(failed ? 'Some messages need another sync' : `${added} added`, failed ? 'error' : added ? 'success' : 'none');
           return result;
         }
         if (added) showToast(`Added ${added} transaction${added === 1 ? '' : 's'} from SMS`, silent ? 'none' : 'success');
         else if (!silent && !pendingSms.length) showToast(deep ? 'Deep scan finished — nothing new to add' : 'No new transactions in your messages', 'none');
       } catch (err) {
-        if (!silent) showToast(err?.message || 'Couldn’t read your messages', 'error');
+        if (!silent) {
+          const message=err?.message || 'Couldn’t read your messages';
+          showToast(message, 'error');
+          if(recent)return 'Sync stopped. '+message;
+        }
       } finally {
         if (!silent) set({ processing: false, procProgress: null });
         scanInFlightRef.current = false;

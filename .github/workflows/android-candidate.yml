@@ -24,8 +24,6 @@ jobs:
       - run: echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
       - run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
       - run: npm ci --legacy-peer-deps --no-audit --no-fund
-      - name: Check installed SMS bridge query contract
-        run: grep -rnE 'minDate|maxCount|[Ss]ortOrder|[Ss]msList|[Pp]rojection|[Dd]ate"|[Pp]ermission' node_modules/capacitor-sms-inbox/android/src/main
       - run: npm run verify
       - name: Embed the original RC4 web build before testing the candidate over air
         run: |

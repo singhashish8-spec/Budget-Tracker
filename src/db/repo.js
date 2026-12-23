@@ -126,6 +126,20 @@ async function insertTransactionRow(db, txn) {
   return id;
 }
 
+// Write SMS evidence with the payment. A failed insert must not leave a
+// payment without its duplicate protection on the next scan.
+export async function addSmsPayment(txn,bodies) {
+  const id=await atomic(await getDb(),async db=>{
+    if(txn.upiInfo)await checkReference(db,txn);
+    const key=await insertTransactionRow(db,txn.upiInfo?{...txn,method:'upi'}:txn);
+    if(txn.upiInfo)await db.run('INSERT INTO settings(key,value) VALUES (?,?)',['upi.label.'+key,JSON.stringify(txn.upiInfo)]);
+    for(const body of bodies)await db.run('INSERT INTO sms_log (id,raw_sms,txn_id,created_at) VALUES (?,?,?,?)',[newId('sms'),body,key,Date.now()]);
+    return key;
+  });
+  await persist();
+  return id;
+}
+
 export async function addTransaction(txn) {
   const db = await getDb();
   const id = txn.upiInfo ? await atomic(db,async conn=>{

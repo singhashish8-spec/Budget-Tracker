@@ -197,6 +197,9 @@ print('RC6 ledger, restart and opt-in sources passed')
 def check_sms(amount,ref):
     global ws
     adb('shell','pm','grant',package,'android.permission.READ_SMS')
+    if amount=='321.45':
+        adb('emu','sms','send','5551234','Rs.1234567890123456 debited from A/c XX1234 towards TEST')
+        time.sleep(2)
     adb('emu','sms','send','5551234','Rs.'+amount+' debited from A/c XX1234 via UPI to SHOP Ref '+ref)
     time.sleep(3)
     ws=launch(None)
@@ -213,6 +216,7 @@ def check_sms(amount,ref):
         if attempt in (0,3,19):print('Synthetic Activity',visible[:800],flush=True)
         if amount in visible and 'SMS checked' in visible:break
     assert amount in visible and 'SMS checked' in visible,visible[:800]
+    assert '1 failed during saving' in visible and '1 added' in visible,visible[:800]
     click('Sync now')
     wait("document.body.innerText.includes('0 added')",'rescan does not duplicate SMS')
     stop()

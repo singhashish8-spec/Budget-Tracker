@@ -61,12 +61,13 @@ export async function hasSmsPermission() {
 // Anything mentioning money that we could NOT interpret comes back in
 // `unmatched` rather than vanishing, so the user can see and correct it.
 export async function readNewTransactions(sinceMs = 0, ignoreSet = new Set(), { deep = false, recent = false } = {}) {
-  const { smsList } = await withTimeout(
+  const cutoff = recent ? Date.now() - 14 * 86400000 : deep || !sinceMs ? undefined : sinceMs + 1;
+  const read = limit => withTimeout(
     SMSInboxReader.getSMSList({
       filter: {
         type: MessageType.INBOX,
-        minDate: recent ? Date.now() - 14 * 86400000 : deep || !sinceMs ? undefined : sinceMs + 1,
-        maxCount: deep || recent ? DEEP_MAX_COUNT : NORMAL_MAX_COUNT,
+        minDate: cutoff,
+        maxCount: limit,
       },
       projection: { id: true, address: true, date: true, body: true },
     }),
@@ -74,12 +75,26 @@ export async function readNewTransactions(sinceMs = 0, ignoreSet = new Set(), { 
     deep || recent ? DEEP_TIMEOUT_MS : SMS_TIMEOUT_MS,
   );
 
+  const limit = deep || recent ? DEEP_MAX_COUNT : NORMAL_MAX_COUNT;
+  let response;
+  try {
+    response = await read(limit);
+  } catch (error) {
+    // Retry without SQL LIMIT only for a bounded date range.
+    if(!recent || !/limit|syntax|sort order|order by/i.test(error?.message||''))throw error;
+    response = await read(undefined);
+  }
+  if(!Array.isArray(response?.smsList))throw Error('Android did not return an SMS list');
+  const smsList=response.smsList.filter(s=>s && Number(s.date)>0 && (!cutoff || Number(s.date)>=cutoff))
+    .sort((a,b)=>Number(b.date)-Number(a.date)).slice(0,limit);
   let newest = sinceMs;
+  let muted = 0;
   const parsed = [];
   const unmatched = [];
-  for (const sms of smsList || []) {
+  for (const entry of smsList) {
+    const sms={...entry,date:Number(entry.date),body:String(entry.body||'')};
     if (sms.date > newest) newest = sms.date;
-    if (ignoreSet.has(smsSignature(sms.body))) continue; // user muted this template
+    if (ignoreSet.has(smsSignature(sms.body))) {muted++;continue;} // user muted this template
     const txn = parseSms(sms.body);
     // Keep the sender address (bank/UPI sender id) and full timestamp for
     // richer transaction detail.
@@ -90,5 +105,5 @@ export async function readNewTransactions(sinceMs = 0, ignoreSet = new Set(), { 
     }
   }
 
-  return { transactions: dedupeParsed(parsed), newest, unmatched, checked: smsList?.length || 0 };
+  return { transactions: dedupeParsed(parsed), newest, unmatched, checked: smsList.length, latestSms: Number(smsList[0]?.date)||0, muted };
 }

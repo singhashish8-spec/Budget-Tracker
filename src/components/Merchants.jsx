@@ -32,7 +32,7 @@ export function MerchantList({rows,map,limit}){
 }
 
 export function SyncNow({onComplete}) {
-  const {scanSms,state}=useApp();
+  const {scanSms,state,go}=useApp();
   const [busy,setBusy]=useState(false);
   const [report,setReport]=useState('');
   async function sync(){
@@ -53,7 +53,9 @@ export function SyncNow({onComplete}) {
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6M4 14a8 8 0 0 0 14 3l3-3m0 6v-6h-6"/></svg>
       {busy?'Syncing…':'Sync now'}
     </button>
-    <small role="status" style={{flex:'1 1 130px',fontSize:12,lineHeight:1.4}}>{report || 'Last 14 days of SMS'}</small>
+    <small role="status" style={{flex:report?'1 1 100%':'1 1 130px',fontSize:13,lineHeight:1.5}}>{report || 'Last 14 days of SMS'}</small>
+    {report.includes('in Review inbox')&&<button type="button" style={{color:'inherit',minHeight:44}} onClick={()=>go('inbox')}>Open Review inbox →</button>}
+    {report.includes('unrecognised')&&<button type="button" style={{color:'inherit',minHeight:44}} onClick={()=>go('sms')}>Check unrecognised SMS →</button>}
   </div>;
 }
 
