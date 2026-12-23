@@ -1279,7 +1279,11 @@ export function AppProvider({ children }) {
       // Concurrency guard: auto-sync (on open/resume) and a manual tap could
       // otherwise run at the same time, both see the same messages as new, and
       // both insert them — the duplicate rows the user hit. Only one at a time.
-      if (scanInFlightRef.current || backStateRef.current.locked) return;
+      if (backStateRef.current.locked) return;
+      if (scanInFlightRef.current) {
+        if (!silent) showToast('Already checking messages', 'none');
+        return;
+      }
       scanInFlightRef.current = true;
       try {
         const granted = silent ? await hasSmsPermission() : await ensureSmsPermission();
@@ -1290,11 +1294,13 @@ export function AppProvider({ children }) {
         // A manual scan gets a visible progress overlay (reading the inbox and
         // filing each message takes real time). Silent auto-syncs stay invisible.
         if (!silent) set({ processing: true, procTitle: deep ? 'Checking every message' : 'Reading your messages', procSub: 'Scanning bank & UPI texts…', procProgress: null });
-        const sinceMs = Number(await repo.getSetting('smsLastRead', '0')) || 0;
+        const saved = Number(await repo.getSetting('smsLastRead', '0'));
+        const sinceMs = Number.isSafeInteger(saved) && saved > 0 && saved <= Date.now() ? saved : 0;
         const ignores = new Set(await repo.listSmsIgnores());
         if (backStateRef.current.locked || (silent && !backStateRef.current.accounts.sms)) return;
         const { transactions: found, newest, unmatched } = await readNewTransactions(sinceMs, ignores, { deep });
 
+        if (silent && !found.length && !unmatched?.length && newest === sinceMs && saved === sinceMs) return;
         const importedBodies = new Set((await repo.listImportedSmsBodies()).map(b=>(b||'').trim()));
         const stored=await repo.listTransactions();
         const txnKey=(ms,amt,type)=>[ms,amt,type].join('|');
@@ -1396,7 +1402,7 @@ export function AppProvider({ children }) {
           await repo.enqueueReview(pendingSms);
           if (!silent) showToast('Check Settings → Review inbox');
         }
-        await repo.setSetting('smsLastRead', String(newest));
+        await repo.setSetting('smsLastRead', String(Math.min(Number(newest) || 0, Date.now())));
         // Drop anything we've since imported or that the user already has, so
         // the "not recognised" list only ever shows genuinely unhandled texts.
         const stillUnmatched = (unmatched || []).filter((u) => !importedBodies.has((u.rawSms || '').trim()));
@@ -1863,12 +1869,21 @@ export function AppProvider({ children }) {
   useEffect(() => {
     if (state.loading || !state.onboarded || state.locked) return;
     if (state.appLock) checkCapturesRef.current?.();
-    if (state.accounts.sms) {
-      const t = setTimeout(() => scanSms({ silent: true }), 800);
-      return () => clearTimeout(t);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.loading, state.onboarded, state.locked]);
+    if (!state.accounts.sms || !smsAvailable()) return;
+    const refresh = () => {
+      if (!document.hidden && !backStateRef.current.locked && smsOnRef.current) {
+        autoScanRef.current?.({ silent: true });
+      }
+    };
+    const start = setTimeout(refresh, 800);
+    const poll = setInterval(refresh, 60000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearTimeout(start);
+      clearInterval(poll);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [state.loading, state.onboarded, state.locked, state.accounts.sms]);
 
   // Keep the stored rows as the source of truth. A late receipt, removal or
   // rule change rebuilds the presentation without writing inferred values back.
