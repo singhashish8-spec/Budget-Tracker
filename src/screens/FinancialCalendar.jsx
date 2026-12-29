@@ -28,12 +28,12 @@ const tiny=p=>{
   return +(n/factor).toFixed(n/factor<10?1:0)+suffix;
 };
 const key='local.calendar.v1';
-const defaults={unit:'Month',mode:'Calendar',cycle:false,hidden:[],scope:'All',entries:[],salary:0,buffer:0,account:null,dayLimit:0};
+const defaults={unit:'Month',mode:'Calendar',cycle:false,hidden:[],scope:'All',entries:[],snapshots:{},salary:0,buffer:0,account:null,dayLimit:0};
 const types=['Expense','Income','Schedule payment','Reminder','Note','Planned purchase','Card due','Investment','Subscription','Expected income'];
 const kinds={'Schedule payment':'Bills',Reminder:'Notes',Note:'Notes','Planned purchase':'Purchases','Card due':'Card dues',Investment:'Investments',Subscription:'Subscriptions','Expected income':'Income'};
 function schedule(state,plans,proof,prefs,today,start,end){
   const events=[...prefs.entries],first=month(start<today?start:today);
-  const last=end>today?end:month(today,1);
+  const last=end>month(today,1)?end:month(today,1);
   const todayKey=dayKey(today);
   for(let d=first;d<last;d=month(d,1)){
     const ym=dayKey(d).slice(0,7);
@@ -164,11 +164,13 @@ export default function FinancialCalendar(){
   const mtd=aggregate(payments.filter(e=>e.date>=first&&e.date<=until));
   const previousDay=period(shift(day(first),-1),'Month',pay);
   const count=dates(day(first),shift(day(until),1)).length;
+  const recorded=prefs.snapshots[until];
   const priorSpend=summarise(dates(previousDay.start,previousDay.end).slice(0,count).map(info)).total;
   const insights=useMemo(()=>{
     try{return outlook(state);}catch{return null;}
   },[state]);
-  const healthy=!!planned&&!!data&&!data.error&&!pending&&!state.captureQueue.length;
+  const healthy=!!planned&&!!data&&!data.error;
+  const unresolved=pending||state.captureQueue.length>0;
   const base=prefs.account?.date===current&&prefs.account.count===original.length&&prefs.account.cash===aggregate(original).cash?prefs.account.value:null;
   function balance(id){
     if(base===null||!healthy||day(id)>shift(today,365)||all.some(e=>!e.t&&e.cash===null&&e.date>=current&&e.date<=id))return null;
@@ -176,7 +178,7 @@ export default function FinancialCalendar(){
   }
   const horizon=dayKey(shift(end,-1)),ending=balance(horizon);
   const ahead=days.filter(d=>d.id>=current);
-  const daily=ahead.length&&ahead[0].id===current&&ending!==null?Math.max(0,Math.floor((base-prefs.buffer-aggregate(all.filter(e=>!e.t&&e.date>=current&&e.date<=horizon)).due)/ahead.length)):null;
+  const daily=!unresolved&&ahead.length&&ahead[0].id===current&&ending!==null?Math.max(0,Math.floor((base-prefs.buffer-aggregate(all.filter(e=>!e.t&&e.date>=current&&e.date<=horizon)).due)/ahead.length)):null;
   const low=base!==null&&healthy?ahead.find(d=>{const n=balance(d.id);return n!==null&&n<prefs.buffer;}):null;
   const budgets=state.budgets.filter(b=>b.period===(pay?'cycle':'month')||(!pay&&!b.period));
   const limit=budgets.reduce((n,b)=>n+transactionPaise(b.limit||0),0);
@@ -219,7 +221,11 @@ export default function FinancialCalendar(){
     try{
       const inputs=new FormData(e.currentTarget);
       const read=name=>{const p=transactionPaise(String(inputs.get(name)||0));if(p<0)throw Error();return p;};
-      save({salary:read('salary'),buffer:read('buffer'),dayLimit:read('dayLimit'),account:inputs.get('cash')?{date:current,value:read('cash'),count:original.length,cash:aggregate(original).cash}:null});
+      const snapshots={...prefs.snapshots};
+      if(inputs.get('cash')){
+        snapshots[current]={value:read('cash'),at:Date.now(),due:aggregate(all.filter(e=>!e.t&&e.date>=current&&e.date<dayKey(month(today,1)))).due};
+      }else delete snapshots[current];
+      save({snapshots,salary:read('salary'),buffer:read('buffer'),dayLimit:read('dayLimit'),account:inputs.get('cash')?{date:current,value:read('cash'),count:original.length,cash:aggregate(original).cash}:null});
       warn('');showToast('Calendar estimates updated');
     }catch{warn('Enter non-negative amounts with up to two decimal places.');}
   }
@@ -373,7 +379,8 @@ export default function FinancialCalendar(){
     <section className="fc-panel">
       <b>Cash outlook</b>
       {ending!==null&&current>=from&&current<to&&<small>Estimated net change by period end · {money(aggregate(all.filter(e=>e.t&&e.date>=from&&e.date<=current)).cash+ending-base)}</small>}
-      {!healthy&&<small>Estimates paused. Check pending payments, scheduled items and renewal data.</small>}
+      {!healthy&&<small>Estimates paused. Check scheduled items and renewal data.</small>}
+      {unresolved&&<small>Pending reviews are excluded. Daily allowance is paused until they are resolved.</small>}
       {base===null&&<small>Enter today’s cleared balance to estimate other dates.</small>}
       {ending!==null&&<div className="fc-between">Estimated close · {short(shift(end,-1))}<b>{money(ending)}</b></div>}
       {daily!==null&&<div className="fc-between">Daily allowance through {short(shift(end,-1))}<b>{money(daily)}</b></div>}
@@ -388,16 +395,21 @@ export default function FinancialCalendar(){
           <button className="fc-main">Save estimates</button>
         </form>
       </details>
+      <small>Saving a balance keeps a local snapshot for that day. Clear the field and save to remove today’s snapshot.</small>
       <small>All accounts and layers combined. Reconfirm cash after payments and each new day. Closing estimates include remaining plans and expected pay for up to 365 days. Allowance excludes future income and reserves unpaid commitments through period end. Unplanned purchases and overdue items are excluded.</small>
       <small>Personal plans, notes and calendar settings stay on this phone and are excluded from backups.</small>
       <button onClick={()=>go('payday')}>Check funds until payday →</button>
     </section>
     {old&&<Sheet title={full(old.date)} close={close}>
       <Totals sums={old}/>
+      {recorded&&<div className="fc-stats">
+        <span>Balance entered at {new Date(recorded.at).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit'})}<b>{money(recorded.value)}</b></span>
+        <span>Due by month end at that time<b>{money(recorded.due)}</b></span>
+      </div>}
       {balance(old.id)!==null&&<div className="fc-between">Estimated {old.id<current?'past balance':'closing funds'}<b>{money(balance(old.id))}</b></div>}
       {old.id<=current&&<>
         <small>{pay?'Cycle':'Month'} through this day · {money(mtd.spend)} spent vs {money(priorSpend)} in the previous period.</small>
-        {old.id<current&&<small>Past balances reverse recorded cash movements from today’s figure. Historical plans show their current status. Previous unpaid amounts are not archived.</small>}
+        {old.id<current&&<small>Past balances reverse recorded cash movements from today’s figure. Historical plans show their current status. Saved balance snapshots preserve the remaining scheduled total as entered.</small>}
       </>}
       {error&&<p role="alert">{error}</p>}
       <button className="fc-main" onClick={()=>editing(!form)}>{form?'Cancel':'＋ Add payment, plan or note'}</button>

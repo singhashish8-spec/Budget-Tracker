@@ -3,7 +3,7 @@ import http.server
 import os
 from pathlib import Path
 import threading
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 os.chdir(Path(__file__).resolve().parents[1] / 'dist')
 
@@ -212,7 +212,6 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
     page.get_by_text('No pending items from SMS or notifications').wait_for()
     page.get_by_text('pending decisions',exact=False).first.wait_for()
     page.get_by_label('Review future SMS').click()
-    from playwright.sync_api import expect
     expect(page.get_by_label('Review future SMS')).to_be_checked()
     page.reload()
     open_tool('EMI history')

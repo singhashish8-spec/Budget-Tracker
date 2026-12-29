@@ -9,9 +9,8 @@ import PlanningTools from './PlanningTools';
 import {useApp} from '../state/useApp';
 import {useAurora,useEvidence} from '../state/useAurora';
 import {defaults,shortcuts,flip,groupMerchants,merchantOf,matchActivity} from '../domain/aurora';
-import {billRow,homeTotals,warrantyList,inWindow} from '../state/selectors';
+import {homeTotals,inWindow} from '../state/selectors';
 import {paymentTime} from '../domain/upi';
-import {forecast} from '../domain/billing';
 import {iso} from '../domain/planning';
 import {fmt} from '../utils/currency';
 
@@ -95,9 +94,9 @@ function History(){
   </>;
 }
 
-function Month({recap}){
-  const {state,go,openCategorySheet}=useApp();
-  const {map,data}=useEvidence();
+function MonthlyRecap(){
+  const {state,openCategorySheet}=useApp();
+  const {map}=useEvidence();
   const [start,select]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
   const date=(offset,day=1)=>new Date(start.getFullYear(),start.getMonth()+offset,day);
   const end=date(1),rows=inWindow(state.txns,{start,end});
@@ -105,16 +104,6 @@ function Month({recap}){
   const prior=homeTotals(state.txns,{start:date(-1),end:start}).spend;
   const top=groupMerchants(rows,map,defaults).filter(g=>g.spent).sort((a,b)=>b.spent-a.spent).slice(0,5);
   const events=rows.map(t=>({at:new Date(paymentTime(t)),label:merchantOf(t,map),t}));
-  function add(at,label,route){
-    if(at>=start&&at<end)events.push({at,label,route});
-  }
-  if(!recap){
-    if(state.salaryDay)add(date(0,Math.min(date(1,0).getDate(),state.salaryDay)),'Payday · planned','payday');
-    for(const r of state.reminders)if(!billRow(r,start).periodStatus)add(date(0,Math.min(date(1,0).getDate(),r.due_day||1)),r.label+' · scheduled bill','reminders');
-    for(const w of warrantyList(state.warranties,state.txns))add(w.expireDate,w.product+' · warranty ends','warranty');
-    const today=new Date().setHours(0,0,0,0);
-    if(end>today)for(const r of forecast(data?.plans||[],today,Math.ceil((end-today)/86400000)))add(new Date(r.at),r.name+' · expected renewal','subscriptions');
-  }
   events.sort((a,b)=>a.at-b.at);
   return <>
     <div className="au-actions"><button aria-label="Previous month" onClick={()=>select(date(-1))}>‹</button>
@@ -122,18 +111,17 @@ function Month({recap}){
       <button aria-label="Next month" onClick={()=>select(date(1))}>›</button></div>
     <Card>Recorded spending <Amount>{fmt(spend)}</Amount>
       <small>Scheduled items are excluded.</small>
-      {recap&&<>
+      <>
         <div>Income <Amount>{fmt(income)}</Amount></div>
         <div>Previous month’s spending <Amount>{fmt(prior)}</Amount></div>
         <b>Top merchants by spend</b>
         {top.map(g=><div key={g.key}>{g.name} · <Amount>{fmt(g.spent/100)}</Amount></div>)}
-      </>}
+      </>
     </Card>
-    {!recap&&data?.error&&<p>Renewal dates unavailable</p>}
     {!events.length&&<p>No entries this month</p>}
-    {events.map(({at,label,t,route},i)=><div key={t?.id||i}>
+    {events.map(({at,label,t},i)=><div key={t?.id||i}>
       {(!i||iso(at)!==iso(events[i-1].at))&&<h4>{at.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}</h4>}
-      <button className="au-btn au-actions" style={{width:'100%'}} onClick={()=>t?openCategorySheet(t.id):go(route)}>
+      <button className="au-btn au-actions" style={{width:'100%'}} onClick={()=>openCategorySheet(t.id)}>
         {label}{t&&<Amount>{t.type==='income'?'+':'−'}{fmt(t.amount)}</Amount>}
       </button>
     </div>)}
@@ -144,6 +132,6 @@ export default function AuroraScreen(){
   const route=state.screen;
   return <Screen className={route==='calendar'?'fc-scroll':undefined}>
     <PageHeader back={goBack} title={{merchant:'Merchant history',customise:'Customise Home',stories:'Monthly recap',calendar:'Calendar',payday:'Until payday',emi:'Loans'}[route]}/>
-    {route==='customise'?<Customise/>:route==='merchant'?<History/>:route==='calendar'?<FinancialCalendar/>:route==='stories'?<Month recap/>:<PlanningTools section={route}/>}
+    {route==='customise'?<Customise/>:route==='merchant'?<History/>:route==='calendar'?<FinancialCalendar/>:route==='stories'?<MonthlyRecap/>:<PlanningTools section={route}/>}
   </Screen>;
 }
