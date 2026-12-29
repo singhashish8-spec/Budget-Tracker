@@ -321,7 +321,7 @@ export default function TransactionsScreen() {
           </Card>
         )}
       </div>
-      <div style={{ fontSize: type.footnote, color: colors.textTertiary, textAlign: 'center', padding: '4px 20px' }}>Tap a day to collapse it · tap a transaction to expand it · swipe left to categorise or delete</div>
+      <div style={{ fontSize: type.footnote, color: colors.textTertiary, textAlign: 'center', padding: '4px 20px' }}>Tap a day to collapse it · tap a transaction to expand it · swipe left to categorise or edit</div>
       </>}
     </Screen>
   );
@@ -527,7 +527,7 @@ function TxnRow({
         </div>
       </div>
 
-      {details==='Smart details'&&smart&&!isOpen&&!privateMode&&<div className="bank-meta">{smart}</div> 
+      {details==='Smart details'&&smart&&!isOpen&&!privateMode&&<div className="bank-meta">{smart}</div>}
 
       <Collapse open={isOpen}>
         {isOpen&&details==='Original SMS'&&!privateMode&&<div className="original-message">
