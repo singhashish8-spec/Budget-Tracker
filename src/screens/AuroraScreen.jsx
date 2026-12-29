@@ -1,3 +1,4 @@
+import FinancialCalendar from './FinancialCalendar';
 import {modes} from '../domain/presentation';
 import {PageHeader} from '../components/TopBar';
 import {useState} from 'react';
@@ -141,8 +142,8 @@ function Month({recap}){
 export default function AuroraScreen(){
   const {state,goBack}=useApp();
   const route=state.screen;
-  return <Screen>
+  return <Screen className={route==='calendar'?'fc-scroll':undefined}>
     <PageHeader back={goBack} title={{merchant:'Merchant history',customise:'Customise Home',stories:'Monthly recap',calendar:'Calendar',payday:'Until payday',emi:'Loans'}[route]}/>
-    {route==='customise'?<Customise/>:route==='merchant'?<History/>:['stories','calendar'].includes(route)?<Month recap={route==='stories'}/>:<PlanningTools section={route}/>}
+    {route==='customise'?<Customise/>:route==='merchant'?<History/>:route==='calendar'?<FinancialCalendar/>:route==='stories'?<Month recap/>:<PlanningTools section={route}/>}
   </Screen>;
 }

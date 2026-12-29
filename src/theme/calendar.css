@@ -1,0 +1,74 @@
+.app-shell .fc-scroll{margin-top:env(safe-area-inset-top,0px);padding:10px 14px calc(116px + env(safe-area-inset-bottom,0px))!important}
+.fc{--mint:#087553;--coral:#ae3f45;--gold:#945611;--pad:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;color:var(--c-ink);min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.4}
+[data-theme=dark] .fc{--mint:#76e1b2;--coral:#ffa8a1;--gold:#ffd184}
+.fc[data-density=Relaxed]{--pad:16px;gap:16px;font-size:16px}
+.fc button,.fc summary,.fc select{cursor:pointer;color:inherit;min-height:44px;font:inherit;touch-action:manipulation}
+.fc summary{padding-block:12px;color:var(--c-primary);font-weight:600}
+.fc button{background:transparent;text-align:left;padding:0}
+.fc button:focus-visible,.fc :focus-visible{outline:2px solid var(--c-primary);outline-offset:-2px}
+.fc small,.fc-stats span{color:var(--c-textSecondary);font-size:12px;line-height:1.5}
+.fc .fc-in{color:var(--mint)}.fc .fc-out{color:var(--coral)}.fc .fc-gold{color:var(--gold)}
+.fc-rail,.fc-nav,.fc-inline,.fc-between,.fc-sheet header,.fc-key,.fc-scale{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.fc-rail{gap:2px;padding:3px;border-radius:16px;background:var(--c-cardSurface)}
+.fc-rail button{flex:1;padding:0 3px;text-align:center;font-size:13px;font-weight:600;border-radius:13px;color:var(--c-textSecondary)}
+.fc-rail [aria-pressed=true],.fc button.fc-main{color:var(--c-onPrimary);background:var(--c-primary)}
+.fc-nav{font-size:18px;text-align:center;letter-spacing:-.02em}
+.fc-nav button,.fc-sheet header button{width:44px;flex:none;text-align:center;color:var(--c-primary);font-size:24px}
+.fc-summary,.fc-panel,.fc-layers[open]>div,.fc-form{background:var(--c-cardSurface);padding:var(--pad);border-radius:18px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.fc-summary{background:linear-gradient(120deg,var(--c-primaryTint),var(--c-cardSurface))}
+.fc-summary>small{font-size:11px}
+.fc-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-variant-numeric:tabular-nums}
+.fc-totals strong,.fc-stats b,.fc-record small{display:block}
+.fc-totals strong{font-size:clamp(12px,3.45vw,17px);letter-spacing:-.025em}
+.fc-inline{flex-wrap:wrap;font-size:13px}
+.fc-inline button,.fc-panel button,.fc-today{color:var(--c-primary);font-weight:600}
+.fc-inline select,.fc-form input:not([type=checkbox]),.fc-form select{border:1px solid var(--c-divider);border-radius:12px;color:var(--c-ink);background:var(--c-bgApp);padding:10px;min-width:0}
+.fc-layers[open]{flex:1 0 100%;order:3}
+.fc-checks,.fc-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fc-checks label{display:flex;align-items:center;gap:6px;min-height:38px}
+.fc-checks input,.fc-form input[type=checkbox]{accent-color:var(--c-primary);width:18px;height:18px}
+.fc-swipe{touch-action:pan-y;min-width:0}
+.fc-grid,.fc-mini{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.fc-grid>small{text-align:center;padding:4px 0}
+.fc .fc-cell{display:grid;justify-items:center;align-content:start;gap:2px;min-width:0;padding:7px 0 5px;min-height:57px;border-radius:12px;background:var(--c-cardSurface);text-align:center;user-select:none;-webkit-user-select:none;touch-action:pan-y;font-variant-numeric:tabular-nums}
+.fc[data-density=Relaxed] .fc-cell{min-height:70px;gap:5px;padding-top:9px}
+.fc-cell b{font-weight:600;font-size:14px}
+.fc-cell span,.fc-cell small{font-size:clamp(9px,2.85vw,13px);letter-spacing:-.02em;min-height:14px}
+.fc-cell i{display:flex;gap:3px}
+.fc-cell em,.fc-dot{height:5px;width:5px;border-radius:50%;background:currentColor}
+.fc .fc-cell[aria-current=date]{box-shadow:inset 0 0 0 2px var(--c-primary)}
+.fc .fc-cell[data-over=true]{border-bottom:3px solid var(--coral)}
+.fc [data-level="1"]{background:color-mix(in srgb,var(--c-primary) 16%,var(--c-bgApp))}
+.fc [data-level="2"]{background:color-mix(in srgb,var(--c-primary) 30%,var(--c-bgApp))}
+.fc [data-level="3"]{background:#7353bf;color:white}
+.fc [data-level="4"]{background:#50318e;color:white}
+.fc :is([data-level="3"],[data-level="4"]){--mint:#77ffcf;--gold:#ffda80;--coral:#ffadad}
+.fc-key,.fc-scale{margin:10px 0;justify-content:center;flex-wrap:wrap;font-size:11px;color:var(--c-textSecondary)}
+.fc-scale i{width:18px;height:12px;border-radius:4px}
+.fc-scale [data-level="0"],.fc-mini [data-level="0"]{background:var(--c-divider)}
+.fc-year{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.fc-year button{padding:8px;border-radius:12px;background:var(--c-cardSurface);display:grid;align-content:start;font-size:12px;gap:4px}
+.fc-mini{gap:2px}.fc-mini i{aspect-ratio:1;border-radius:2px}
+.fc button.fc-main{font-weight:650;text-align:center;padding:10px 14px;border-radius:16px}
+.fc-panel>b,.fc-stats b{font-size:16px;color:var(--c-ink)}
+.fc-between{width:100%;flex-wrap:wrap}
+.fc .fc-date,.fc-row{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.fc .fc-date{color:var(--c-primary);padding:6px 0}
+.fc-record{border-top:1px solid var(--c-divider)}
+.fc .fc-row{padding:var(--pad) 0}
+.fc-row>span:nth-child(2){flex:1;min-width:0}
+.fc-row strong{max-width:40%}
+.fc-row .merchant-mark{width:32px;height:32px;font-size:14px}
+.fc[data-density=Relaxed] .merchant-mark{width:44px;height:44px}
+.fc-dot{background:var(--gold);margin:0 13px}
+.fc-form input:not([type=checkbox]),.fc-form select{width:100%;margin-top:6px;font-size:16px}
+.fc.fc-sheet:not([open]){display:none}
+.fc.fc-sheet{width:min(100%,560px);margin:auto auto 0;max-width:100%;max-height:88dvh;padding:0;border:0;border-radius:24px 24px 0 0;background:var(--c-bgApp);overscroll-behavior:contain;font-family:inherit}
+.fc-sheet::backdrop{background:#08071ba8}
+.fc-sheet>div{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:0 18px calc(22px + env(safe-area-inset-bottom,0px))}
+.fc-sheet header{position:sticky;top:0;background:var(--c-bgApp);z-index:1;font-size:18px;padding:6px 0}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-motion=off]):not([data-motion=reduced]) .fc-swipe,:root:not([data-motion=off]):not([data-motion=reduced]) .fc-sheet[open]{animation:fc-enter .2s ease-out}
+}
+@keyframes fc-enter{from{transform:translateY(8px);opacity:.4}}
+@media(max-width:355px){.app-shell .fc-scroll{padding-inline:9px!important}.fc-grid{gap:2px}.fc-rail button{font-size:12px}.fc-year{grid-template-columns:repeat(2,minmax(0,1fr))}.fc-totals{grid-template-columns:1fr}.fc-totals div{display:flex;justify-content:space-between}.fc-totals strong{font-size:15px}}
