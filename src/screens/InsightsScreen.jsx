@@ -61,7 +61,7 @@ export default function InsightsScreen() {
   };
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div className="insights-list" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <PageHeader title="Insights"/>
 
       <SpendingComparison/>

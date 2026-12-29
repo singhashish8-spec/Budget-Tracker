@@ -48,16 +48,16 @@ export function SyncNow({onComplete}) {
       }
     }finally{setBusy(false);}
   }
-  return <><div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+  return <details className="payment-sync"><summary><span aria-hidden="true">↻</span> Sync</summary><div className="sync-actions"><div style={{display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
     <button type="button" onClick={sync} disabled={busy || state.processing}
       style={{display:'inline-flex',alignItems:'center',gap:6,minHeight:44,padding:'0 14px',borderRadius:24,background:'rgba(147,121,248,.16)',color:'inherit',fontWeight:600}}>
       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6M4 14a8 8 0 0 0 14 3l3-3m0 6v-6h-6"/></svg>
-      {busy?'Syncing…':'Sync now'}
+      {busy?'Syncing…':'Sync SMS'}
     </button>
     <small role="status" style={{flex:report?'1 1 100%':'1 1 130px',fontSize:13,lineHeight:1.5}}>{report || 'Last 14 days of SMS'}</small>
     {report.includes('in Review inbox')&&<button type="button" style={{color:'inherit',minHeight:44}} onClick={()=>go('inbox')}>Open Review inbox →</button>}
     {report.includes('unrecognised')&&<button type="button" style={{color:'inherit',minHeight:44}} onClick={()=>go('sms')}>Check unrecognised SMS →</button>}
-  </div><UpiSync/></>;
+  </div><UpiSync/></div></details>;
 }
 
 export function HomeHub({rows,children}){
@@ -100,7 +100,7 @@ export function HomeHub({rows,children}){
         {size!=='Small'&&counted&&summaryText&&<small>{summaryText}</small>}
         {size==='Large'&&!state.privacy&&review.open.slice(0,3).map(({event:e})=><p key={e.key}>{e.name} · {e.order||'Check receipt'}</p>)}
       </div>;
-      return <Card key={k} style={{gap:4}}>
+      return <Card className="recent-list" key={k} style={{gap:4}}>
         <div className="recent-heading">
           <b>{history?'Recent merchants':'Recent payments'}</b>
           <button onClick={()=>activity(!history)}>See all</button>

@@ -110,7 +110,7 @@ for action in ('Open menu','Settings','App updates'):
 wait("document.body.innerText.includes('Embedded version selected.') && document.body.innerText.includes('Web 1.9.0')",'reproduced embedded selection after 1.9.1')
 stop()
 stage('good.bt')
-for expected in ['1.19.0','1.19.0','1.9.0']:
+for expected in ['1.20.0','1.20.0','1.9.0']:
     if expected=='1.9.0':
         stage('bad.bt')
         ws=launch(None)
@@ -120,11 +120,11 @@ for expected in ['1.19.0','1.19.0','1.9.0']:
     wait("document.body.innerText.includes('Fixture Merchant')",'ledger survived')
     for action in ('Open menu','Settings','App updates'):
         click(action)
-    if expected=='1.19.0':
+    if expected=='1.20.0':
         wait("document.body.innerText.includes('Recovery options')",'new recovery controls')
     wait("document.body.innerText.includes('Web "+expected+"')",'verified version '+expected)
     stop()
-    if expected=='1.19.0':
+    if expected=='1.20.0':
         ws=launch(None)
         click('Open menu')
         click('Subscriptions')
@@ -193,12 +193,16 @@ stop()
 ws=launch(None)
 for action in ('Open menu','Settings','App updates'):
     click(action)
-wait("document.body.innerText.includes('Web 1.19.0') && document.body.innerText.includes('2.0.0-rc6')",'RC6 embedded version')
+wait("document.body.innerText.includes('Web 1.20.0') && document.body.innerText.includes('2.0.0-rc6')",'RC6 embedded version')
 stop()
 print('RC6 ledger, restart and opt-in sources passed')
 
 
 # Only synthetic SMS on this isolated offline emulator.
+def sync_source(label):
+    wait("""(()=>{const d=document.querySelector('.activity-scroll .payment-sync');if(!d)return false;if(!d.open)d.querySelector('summary').click();return d.open})()""",'open unified sync')
+    click(label)
+
 def check_sms(amount,ref):
     global ws
     adb('shell','pm','grant',package,'android.permission.READ_SMS')
@@ -210,7 +214,7 @@ def check_sms(amount,ref):
     ws=launch(None)
     wait("document.body.innerText.includes('Fixture Merchant')",'fixture before SMS')
     click('Activity')
-    click('Sync now')
+    sync_source('Sync SMS')
     for attempt in range(20):
         time.sleep(1)
         ws.send(json.dumps(dict(id=7,method='Runtime.evaluate',params=dict(expression='document.body.innerText',returnByValue=True))))
@@ -222,7 +226,7 @@ def check_sms(amount,ref):
         if amount in visible and 'SMS checked' in visible:break
     assert amount in visible and 'SMS checked' in visible,visible[:800]
     assert '1 failed during saving' in visible and '1 added' in visible,visible[:800]
-    click('Sync now')
+    sync_source('Sync SMS')
     wait("document.body.innerText.includes('0 added')",'rescan does not duplicate SMS')
     stop()
 check_sms('321.45','512345678901')
@@ -235,7 +239,7 @@ ws=launch(None)
 wait("document.body.innerText.includes('Fixture Merchant') && document.body.innerText.includes('123.45')",'restart preserved existing expense')
 for action in ('Open menu','Settings','App updates'):
     click(action)
-wait("document.body.innerText.includes('Web 1.19.2')",'restarted into verified candidate')
+wait("document.body.innerText.includes('Web 1.20.2')",'restarted into verified candidate')
 stop()
 print('Guarded restart, web boot confirmation and ledger continuity passed')
 
@@ -256,7 +260,7 @@ adb('emu','sms','send','5551234','Rs.789.25 debited from A/c XX1234 via UPI to M
 time.sleep(3)
 ws=launch(None)
 click('Activity')
-click('Sync now')
+sync_source('Sync SMS')
 click('Open Review inbox →')
 review_mode(False)
 wait("document.body.innerText.includes('512345678903') && document.body.innerText.includes('T261223ABC12345')",'both payment identifiers')
@@ -267,13 +271,13 @@ stop()
 ws=launch(None)
 wait("document.body.innerText.includes('789.25')",'recovered SMS shown in Recent payments')
 click('Activity')
-click('Sync now')
+sync_source('Sync SMS')
 wait("document.body.innerText.includes('0 added') && document.body.innerText.includes('789.25')",'recovered payment survives rescan')
 stop()
 
 ws=launch(None)
 click('Activity')
-click('Sync UPI')
+sync_source('Sync UPI')
 wait("document.body.innerText.includes('Allow notification access first.') || document.body.innerText.includes('Enable your payment apps')",'UPI sync respects denied notification access')
 wait("!document.body.innerText.includes('SMS checked')",'UPI check never starts inbox scan')
 stop()

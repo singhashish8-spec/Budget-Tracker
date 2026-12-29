@@ -1,8 +1,9 @@
 {
-  "version": "1.19.0",
+  "version": "1.20.0",
   "changes": [
-    "Open Review inbox to preview and accept eligible pending SMS payments together. Each posting can be undone individually.",
-    "Sync now can recover missing UPI references and provider transaction IDs from matching pending SMS alerts.",
-    "Manage connected apps with individual switches. Tap the app name for details."
+    "Choose Compact or Relaxed in Activity. Sticky day headings show incoming and outgoing totals for the current filters.",
+    "Use Messages to choose Transactions only, Smart details or Original SMS. Open a payment to read its message.",
+    "Use Sync for SMS or connected UPI app alerts. Import CSV history with a source app in UPI activity.",
+    "Updated merchant names, category labels and payment lists across Home, Activity, UPI, Review and Insights."
   ]
 }

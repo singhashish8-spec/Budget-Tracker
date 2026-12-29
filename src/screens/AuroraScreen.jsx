@@ -44,7 +44,7 @@ function Customise(){
       </div>)}
     </Card>
     <Card><b>Display on this device</b>
-      {[['start','Open on',['home','transactions','insights']],['density','Merchant rows',['Comfortable','Compact']],['size','Merchant text',['Standard','Large']]].map(([key,label,options])=>
+      {[['start','Open on',['home','transactions','insights']],['density','List density',['Compact','Relaxed']],['size','Merchant text',['Standard','Large']]].map(([key,label,options])=>
         <label className="au-actions" key={key}>{label}<select value={p[key]} onChange={e=>save({[key]:e.target.value})}>{options.map(v=><option key={v} value={v}>{v==='transactions'?'Activity':v}</option>)}</select></label>)}
       <label><input type="checkbox" checked={p.amoled} onChange={e=>{if(e.target.checked)setThemeMode('dark');save({amoled:e.target.checked});}}/> Black background in dark mode</label>
       <div className="au-actions">

@@ -1,3 +1,4 @@
+import {displayName,isRefund} from '../domain/listDisplay.js';
 import {useMemo,useState} from 'react';
 import {useApp} from '../state/useApp';
 import {merchantOf} from '../domain/aurora';
@@ -25,8 +26,8 @@ export default function RecentPayments({rows,map,data,prefs}){
           <MerchantMark name={name} pinned={prefs.pins.includes(key)}/>
         </button>
         <button aria-expanded={expanded} onClick={()=>state.privacy?go('transactions'):expand(expanded?null:t.id)}>
-          <span><b>{name}</b><small>{txnWhen(t)}{detail?' · '+detail:''}</small></span>
-          <span className={t.type==='income'?'money-in':''}>
+          <span><b>{displayName(name)}</b><small>{txnWhen(t)}{detail?' · '+detail:''}</small></span>
+          <span className={isRefund(t,category)?'flow-refund':t.type==='income'?'flow-in':''}>
             <Amount>{t.type==='income'?'+':'−'}{fmt(t.amount)}</Amount>
             {!state.privacy&&bill?.products?.length>0&&<small>View bill</small>}
           </span>

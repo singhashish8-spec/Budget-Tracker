@@ -9,10 +9,11 @@ import PaymentDetails from '../components/PaymentDetails';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { colors, radii, tint, type } from '../theme/tokens';
 import { fmt } from '../utils/currency';
-import { txnWhen } from '../utils/date';
+import {displayName,movement,isRefund} from '../domain/listDisplay.js';
+import {Icon} from '../components/ui';
 import { useApp } from '../state/useApp';
 import { alertCount, filterTransactions } from '../state/selectors';
-import { listSmsTextByTxn,listSmsForTxn } from '../db/repo';
+import { listSmsForTxn } from '../db/repo';
 import * as haptics from '../services/haptics';
 import Amount from '../components/Amount';
 import Collapse from '../components/Collapse';
@@ -76,7 +77,7 @@ export default function TransactionsScreen() {
     if (segWrapRef.current) ro.observe(segWrapRef.current);
     return () => ro.disconnect();
   }, [filter, alerts]);
-  const {prefs}=useAurora();
+  const {prefs,save}=useAurora();
   const {map,data}=useEvidence();
   useEffect(()=>{
     if(state.focusSearch){searchInputRef.current?.focus();set({focusSearch:false});}
@@ -86,19 +87,16 @@ export default function TransactionsScreen() {
     [txns, search, filter, categories,map,prefs,state.scope],
   );
 
-  // "Show full message" is a view preference (default off), kept in localStorage
-  // so it holds across launches without touching the data layer.
-  const [messagesEnabled, setShowMessages] = useState(() => {
-    try { return localStorage.getItem('bt-txn-messages') === '1'; } catch { return false; }
+  const [options,showOptions]=useState(false);
+  const [mode,selectMode]=useState(()=>{
+    try{return localStorage.getItem('bt-activity-details')||'Transactions only';}
+    catch{return 'Transactions only';}
   });
-  const showMessages=messagesEnabled&&!state.privacy;
-  const toggleMessages = () => {
-    setShowMessages((v) => {
-      const n = !v;
-      try { localStorage.setItem('bt-txn-messages', n ? '1' : '0'); } catch { /* ignore */ }
-      return n;
-    });
-  };
+  const details=state.privacy?'Transactions only':mode;
+  function chooseMode(next){
+    selectMode(next);showOptions(false);
+    try{localStorage.setItem('bt-activity-details',next);}catch{ /* session only */ }
+  }
 
   const [expandedId, setExpandedId] = useState(null);
   useEffect(()=>{
@@ -113,18 +111,18 @@ export default function TransactionsScreen() {
   // the same rule Mail/Messages use.
   const [openSwipeId, setOpenSwipeId] = useState(null);
   const [collapsedDays, setCollapsedDays] = useState({});
-  // Fetch only the inspected message unless all previews are enabled.
+  // Load private bank text only when explicitly requested for one open row.
   const [smsMap,setSmsMap]=useState({});
   const [refresh,refreshMessages]=useState(0);
-  const inspected=showMessages?null:expandedId;
+  const inspected=details==='Original SMS'?expandedId:null;
   useEffect(()=>{
     let active=true;
     setSmsMap({});
-    if(state.privacy||(!showMessages&&!inspected))return;
-    const request=showMessages?listSmsTextByTxn():listSmsForTxn(inspected).then(rows=>({[inspected]:rows.map(r=>r.raw_sms)}));
+    if(state.privacy||!inspected)return;
+    const request=listSmsForTxn(inspected).then(rows=>({[inspected]:rows.map(r=>r.raw_sms)}));
     request.then(rows=>{if(active)setSmsMap(rows);}).catch(()=>{});
     return ()=>{active=false;};
-  },[showMessages,inspected,state.privacy,refresh,state.txns]);
+  },[inspected,state.privacy,refresh,state.txns]);
 
   const [pageSize,resize]=useState(100);
   useEffect(()=>{resize(100);},[search,filter,state.scope]);
@@ -139,19 +137,23 @@ export default function TransactionsScreen() {
     const now = new Date();
     const out = [];
     const gmap = {};
-    for (const t of view.slice(0,pageSize)) {
-      const b = dayBucket(t, now);
-      if (!gmap[b.key]) { gmap[b.key] = { key: b.key, label: b.label, items: [] }; out.push(gmap[b.key]); }
-      gmap[b.key].items.push(t);
+    let count=0;
+    for (const t of view) {
+      const b=dayBucket(t,now);
+      if(!gmap[b.key]){
+        if(count>=pageSize)break;
+        gmap[b.key]={...b,items:[]};out.push(gmap[b.key]);
+      }
+      gmap[b.key].items.push(t);count++;
     }
-    return out;
+    return out.map(g=>({...g,...movement(g.items)}));
   }, [view,pageSize]);
 
   // Swipe is an ADDITIONAL fast path onto the existing tap-to-expand panel
   // below, not a replacement for it — the panel has more in it (the full
   // category grid, split, edit details) than two swipe actions could hold, so
   // it stays exactly as it was. Swipe just gets you to the two most repeated
-  // single actions — open the categorize sheet, or delete — in one gesture
+  // single actions — open the categorize sheet, or edit — in one gesture
   // instead of three taps.
   const renderRow = (t) => (
     <TxnRow
@@ -162,7 +164,7 @@ export default function TransactionsScreen() {
       onToggleExpand={() => { haptics.select(); setExpandedId(expandedId === t.id ? null : t.id); }}
       hasMsg={!state.privacy&&Array.isArray(smsMap?.[t.id]) && smsMap[t.id].length > 0}
       msgs={smsMap?.[t.id]}
-      showMessages={showMessages}
+      details={details} relaxed={prefs.density==='Relaxed'}
       pickCats={pickCats}
       onCategorize={(catId) => { haptics.success(); categorizeTxn(t.id, catId); setExpandedId(null); }}
       onOpenSheet={() => { haptics.select(); openCategorySheet(t.id); }}
@@ -176,14 +178,19 @@ export default function TransactionsScreen() {
 
   return (
     <Screen restoreKey={state.activityView||'Timeline'} restoreReady={!!data}
-      gap={12}
+      className="activity-scroll" gap={8}
       onRefresh={async () => {
         await scanSms({ silent: false });
         refreshMessages(n=>n+1);
       }}
     >
       <PageHeader title="Activity"/>
-      <SyncNow onComplete={()=>refreshMessages(n=>n+1)}/>
+      <div className="activity-controls">
+        <div className="density-choice" role="group" aria-label="List density">
+          {['Compact','Relaxed'].map(d=><button type="button" key={d} aria-pressed={prefs.density===d} onClick={()=>save({density:d})}>{d}</button>)}
+        </div>
+        <SyncNow onComplete={()=>refreshMessages(n=>n+1)}/>
+      </div>
       <ActivityTools rows={view} draft={draft} setDraft={setDraft}/>
       {data?.error&&<p>Receipt search unavailable</p>}
       <div style={{display:'flex',gap:8,alignItems:'center'}}>
@@ -215,20 +222,15 @@ export default function TransactionsScreen() {
           </button>
         )}
       </div>
-        <button
-          onClick={() => { haptics.select(); toggleMessages(); }}
-          disabled={state.privacy} aria-pressed={showMessages}
-          title="Show the full bank message under each transaction"
-          style={{ minHeight:44, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 7, padding: '8px 12px', borderRadius: 100, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', background: showMessages ? colors.primaryTint : colors.cardSurface, color: showMessages ? colors.primary : colors.textSecondary, border: `1px solid ${showMessages ? colors.primary : colors.cardBorder}` }}
-        >
-          <span style={{ width: 26, height: 15, borderRadius: 100, background: showMessages ? colors.primary : colors.track, position: 'relative', flexShrink: 0 }}>
-            {/* transform, not left — same fix as Settings' ToggleRow (#13):
-                left forces layout on every frame, transform is composite-only. */}
-            <span style={{ position: 'absolute', top: 2, left: 2, width: 11, height: 11, borderRadius: '50%', background: '#FFFFFF', transform: `translateX(${showMessages ? 11 : 0}px)`, transition: 'transform 0.2s cubic-bezier(0.34, 1.4, 0.6, 1)' }} />
-          </span>
-          Messages
+        <button className="message-mode" aria-label="Messages" aria-expanded={options&&!state.privacy} disabled={state.privacy} onClick={()=>showOptions(!options)}>
+          <Icon name="doc" size={17}/>{details==='Transactions only'?'Messages':details}
         </button>
       </div>
+      {options&&!state.privacy&&<div className="mode-picker">
+        {['Transactions only','Smart details','Original SMS'].map(m=><button key={m} aria-pressed={mode===m} onClick={()=>chooseMode(m)}>
+          <b>{m}</b><small>{m==='Original SMS'?'Open a payment to read its bank message':m==='Smart details'?'Show bank, account and UPI reference':'Show only the payment summary'}</small>
+        </button>)}
+      </div>}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', minWidth: 0 }}>
         <div ref={segWrapRef} className="bt-hscroll" style={{ display: 'flex', gap: 8, flex: 1, minWidth: 0, padding: '2px 0', position: 'relative' }}>
           {/* The shared selection surface. Absolutely positioned and measured
@@ -282,45 +284,33 @@ export default function TransactionsScreen() {
       </div>
 
       {state.activityView==='Merchants'?<Card><MerchantList rows={view} map={map}/></Card>:<>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div className="timeline-list">
         {groups.map((g) => {
           const collapsed = !!collapsedDays[g.key];
           return (
-            // content-visibility lets the browser skip style, layout and paint
-            // for any day group scrolled out of view — on a long history that
-            // is most of the screen's work, done for rows nobody is looking at.
-            // contain-intrinsic-size gives it a height to reserve while a group
-            // is skipped, so the scrollbar stays stable and scrolling doesn't
-            // jump as groups come into range. The estimate is the header plus
-            // ~64px per row; being approximate is fine, being absent is not.
-            <Card
-              key={g.key}
-              tight
-              padded={false}
-              style={{
-                padding: '2px 16px',
-                contentVisibility: 'auto',
-                containIntrinsicSize: `auto ${40 + (collapsed ? 0 : g.items.length * 64)}px`,
-              }}
-            >
+              <section className="timeline-day" key={g.key}>
               <button
                 onClick={() => { haptics.select(); setCollapsedDays((s) => ({ ...s, [g.key]: !s[g.key] })); }}
                 aria-expanded={!collapsed}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left', cursor: 'pointer', padding: '10px 0' }}
+                  className="day-heading"
               >
                 <span style={{ fontSize: type.footnote, fontWeight: 700, color: colors.textSecondary }}>{g.label}</span>
-                <span style={{ fontSize: type.footnote, color: colors.textTertiary }}>· {g.items.length}</span>
-                <svg className="bt-chev" data-open={collapsed ? '0' : '1'} width="11" height="7" viewBox="0 0 11 7" style={{ marginLeft: 'auto', color: colors.textTertiary }}>
+                  <span className="day-count">· {g.items.length}</span>
+                  {!state.privacy&&<span className="day-totals">
+                    {g.received>0&&<span className="flow-in" aria-label={'Received '+fmt(g.received)}>+{fmt(g.received)}</span>}
+                    {g.sent>0&&<span aria-label={'Spent '+fmt(g.sent)}>−{fmt(g.sent)}</span>}
+                  </span>}
+                <svg className="bt-chev" data-open={collapsed ? '0' : '1'} width="11" height="7" viewBox="0 0 11 7" style={{ color: colors.textTertiary }}>
                   <path d="M1 1l4.5 4L10 1" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
               <Collapse open={!collapsed}>
                 <div>{g.items.map(renderRow)}</div>
               </Collapse>
-            </Card>
+              </section>
           );
         })}
-        {view.length>pageSize&&<button className="au-btn" onClick={()=>resize(n=>n+100)}>Show more · {view.length-pageSize} remaining</button>}
+          {view.length>groups.reduce((n,g)=>n+g.items.length,0)&&<button className="au-btn" onClick={()=>resize(groups.reduce((n,g)=>n+g.items.length,0)+100)}>Show more</button>}
         {view.length === 0 && (
           <Card style={{ alignItems: 'center', padding: '28px 16px' }}>
             <EmptyState
@@ -352,17 +342,28 @@ const SWIPE_INTENT_PX = 8;
 // rather than the start of a tap or swipe — iOS's own context-menu threshold.
 const LONG_PRESS_MS = 450;
 
-// A transaction row that can be swiped left to reveal Categorize/Delete, on
+// A transaction row that can be swiped left to reveal Categorize/Edit, on
 // top of its existing tap-to-expand behaviour (untouched below). Split out as
 // its own component — not a plain helper called inside .map() — because
 // per-row drag position is real component state, and hooks can only live in
 // something React actually renders as a component.
 function TxnRow({
-  t, cat, bill, evidence, privateMode, isOpen, onToggleExpand, hasMsg, msgs, showMessages, pickCats,
+  t, cat, bill, evidence, privateMode, isOpen, onToggleExpand, hasMsg, msgs, details, relaxed, pickCats,
   onCategorize, onOpenSheet, onSplit, onDelete, swipeOpen, onSwipeOpen, onSwipeClose,
 }) {
   const uncat = !t.cat;
   const income = t.type === 'income';
+  const app=privateMode?'':t.upiInfo?.app||bill?.app;
+  const bank=t.upiInfo?.bank||bill?.bank;
+  const masked=t.upiInfo?.masked||bill?.account;
+  const ref=t.upiInfo?.ref||bill?.ref;
+  const when=t.occurred_at||t.sms_date||t.created_at;
+  const time=when?new Date(when).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}):'';
+  const title=displayName(privateMode?t.merchant:paymentName(t));
+  const store=!privateMode&&t.detectedMerchant&&t.detectedMerchant.toLowerCase()!==title.toLowerCase()?t.detectedMerchant:'';
+  const category=uncat?'Add category':cat?.label;
+  const flow=isRefund(t,cat?.label)?'flow-refund':income?'flow-in':'';
+  const smart=[bank,masked&&'••'+String(masked).slice(-4),ref&&'Ref '+ref].filter(Boolean).join(' · ');
 
   const contentRef = useRef(null);
   const drag = useRef({ active: false, startX: 0, startY: 0, startTX: 0, moved: false, longPress: false });
@@ -474,10 +475,9 @@ function TxnRow({
             Categorize
           </button>
           <button
-            onClick={() => { setDragX(0); onSwipeClose(); askDelete(true); }}
-            style={{ width: SWIPE_ACTION_W, background: colors.danger, color: '#FFFFFF', border: 'none', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}
-          >
-            Delete
+            onClick={() => {setDragX(0);onSwipeClose();if(!isOpen)onToggleExpand();}}
+            style={{width:SWIPE_ACTION_W,background:colors.primaryTint,color:colors.primary,fontWeight:600}}>
+            Edit
           </button>
         </div>
 
@@ -502,24 +502,23 @@ function TxnRow({
               onToggleExpand();
             }}
             className="txn-title" aria-expanded={isOpen}
-            style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 0', cursor: 'pointer', textAlign: 'left', width: '100%', color: colors.ink }}
+          
           >
-            <MerchantMark name={t.detectedMerchant||t.merchant}/>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 14.5, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{!privateMode&&t.detectedMerchant&&t.detectedMerchant!==t.merchant?t.detectedMerchant+' · ':''}{privateMode?t.merchant:paymentName(t)}</div>
-              <div style={{ fontSize: 12.5, color: colors.textSecondary, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {txnWhen(t)}{!privateMode&&(t.upiInfo?.app||bill?.app)?' · '+(t.upiInfo?.app||bill.app):''}{!uncat && cat ? ` · ${cat.label}` : ''}
-              </div>
-              {t.adjustment && <small>{t.adjustment} · Net <Amount>{fmt(t.netPaise/100)}</Amount></small>}
-              {uncat && !t.adjustment && (
-                <div style={{ fontSize: 12, color: colors.danger, fontWeight: 600 }}>Choose a category</div>
-              )}
-              {!privateMode && t.note && !isOpen && (
-                <div style={{ fontSize: 12, color: colors.textTertiary, fontStyle: 'italic', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>“{t.note}”</div>
-              )}
-            </div>
-            <Amount style={{ fontSize: 14.5, fontWeight: 600, color: income ? colors.primary : colors.ink }}>
-              {income ? '+' : '−'}{fmt(t.amount)}
+            <MerchantMark name={store||title}/>
+            <span className="payment-text">
+              <b>{store?store+' · ':''}{title}</b>
+              <span className="payment-meta">
+                {time&&<time>{time}</time>}
+                {app&&<span className="app-attribution" title={app} aria-label={app}>
+                  {relaxed?app:<MerchantMark name={app}/>}
+                </span>}
+                {!relaxed&&category&&<span className={uncat?'category-empty':'category-label'}>{category}</span>}
+              </span>
+              {relaxed&&category&&<span className={uncat?'category-empty':'category-label'}><Icon name={uncat?'grid':'receipt'} size={13}/>{category}</span>}
+              {t.adjustment&&<small>{t.adjustment} · Net <Amount>{fmt(t.netPaise/100)}</Amount></small>}
+            </span>
+            <Amount style={{fontWeight:650,color:flow?'var(--'+flow+')':colors.ink}}>
+              {income?'+':'−'}{fmt(t.amount)}
             </Amount>
             <svg className="bt-chev" data-open={isOpen ? '1' : '0'} width="11" height="7" viewBox="0 0 11 7" style={{ flexShrink: 0, color: colors.textTertiary }}>
               <path d="M1 1l4.5 4L10 1" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -528,14 +527,16 @@ function TxnRow({
         </div>
       </div>
 
-      {showMessages && hasMsg && !isOpen && (
-        <div style={msgBox}>{msgs.join('\n\n— — —\n\n')}</div>
-      )}
+      {details==='Smart details'&&smart&&!isOpen&&!privateMode&&<div className="bank-meta">{smart}</div> 
 
       <Collapse open={isOpen}>
-        {isOpen && <PaymentDetails key={t.id} txn={t} evidence={evidence}/>}
+        {isOpen&&details==='Original SMS'&&!privateMode&&<div className="original-message">
+          <b>Original SMS</b>
+          <div>{hasMsg?msgs.join('\n\n'):'No saved SMS for this payment.'}</div>
+        </div>}
+        {isOpen && <PaymentDetails key={t.id} txn={t} evidence={evidence}/>} 
         <div style={{ padding: '2px 0 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {hasMsg && <div style={msgBox}>{msgs.join('\n\n— — —\n\n')}</div>}
+
           {!privateMode && t.note && <div style={{ fontSize: 12.5, color: colors.textSecondary, fontStyle: 'italic' }}>“{t.note}”</div>}
           <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textSecondary }}>Set category</div>
           <div className="bt-hscroll" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
@@ -643,14 +644,4 @@ function dayBucket(t, now) {
   return { key: `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`, label };
 }
 
-const msgBox = {
-  fontSize: 12,
-  lineHeight: 1.5,
-  color: colors.textSecondary,
-  background: colors.bgApp,
-  border: `1px solid ${colors.divider}`,
-  borderRadius: 12,
-  padding: '9px 11px',
-  whiteSpace: 'pre-wrap',
-  wordBreak: 'break-word',
-};
+

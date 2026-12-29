@@ -1,4 +1,5 @@
 import UpiSync from '../components/UpiSync';
+import {displayName} from '../domain/listDisplay.js';
 import {PageHeader} from '../components/TopBar';
 import { compatible } from '../domain/reconciliation.js';
 import { paired, acknowledge, shellStatus } from '../services/shell.js';
@@ -140,8 +141,8 @@ export default function UpiScreen(){
           </section>)}
         </details>}
         {!shown.length && <p>No matching UPI records. Import a statement or enable alerts above.</p>}
-        {shown.slice(0,limit).map(t=><div key={t.id} style={card}>
-          <b>{paymentName(t,t.detectedMerchant)} · {amount(t)}</b>
+        {shown.slice(0,limit).map(t=><div key={t.id} className="upi-record">
+          <div className="upi-line"><b>{displayName(paymentName(t,t.detectedMerchant))}</b><strong className={t.type==='income'?'flow-in':''}>{amount(t)}</strong></div>
           {(t.detectedMerchant||merchantDisplay(t.merchant))!==t.merchant && <small>Original name · {t.merchant}</small>}
           <div style={{display:'flex',gap:8,flexWrap:'wrap',justifyContent:'space-between'}}><span>{label(t)}</span><small>{t.type==='income'?'Received':'Sent'}</small></div>
           <small>{paymentEvidence(t).sources} · {paymentEvidence(t).coverage}</small>

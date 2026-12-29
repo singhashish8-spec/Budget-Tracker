@@ -118,7 +118,7 @@ function Candidate({row,txns,decide}){
   const item={...row,merchant,amount:Number(amount)};
   let valid=false;
   try { valid=transactionPaise(amount)>0 && !!merchant.trim(); } catch { /* incomplete */ }
-  return <div style={stack}>
+  return <div className="review-record" style={stack}>
     <b>{row.source} · {row.account} · {row.type} · {iso(new Date(row.occurredAt||row.postedAt))}</b>
     <small>{row.reason||'Verify the payment before posting'}</small>
     {row.upiInfo&&<small>{[row.upiInfo.app,row.upiInfo.bank,row.upiInfo.masked&&'••'+row.upiInfo.masked,row.upiInfo.ref&&'Ref '+row.upiInfo.ref,row.upiInfo.transactionId&&'ID '+row.upiInfo.transactionId].filter(Boolean).join(' · ')||'UPI details unavailable'}</small>}

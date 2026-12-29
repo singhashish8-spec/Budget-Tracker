@@ -298,6 +298,23 @@ with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Silent) as server, sync_p
         page.screenshot(path='aurora-zepto.png')
     page.reload()
     page.get_by_role('button',name='Activity',exact=True).click()
+    page.locator('.txn-title').first.wait_for()
+    page.get_by_role('button',name='Relaxed',exact=True).click()
+    expect(page.locator('.app-shell')).to_have_attribute('data-density','Relaxed')
+    assert page.locator('.txn-title').first.bounding_box()['height']>=84
+    page.reload()
+    page.get_by_role('button',name='Activity',exact=True).click()
+    expect(page.locator('.app-shell')).to_have_attribute('data-density','Relaxed')
+    page.get_by_role('button',name='Compact',exact=True).click()
+    for mode in ['Smart details','Original SMS','Transactions only']:
+        page.get_by_role('button',name='Messages',exact=True).click()
+        page.locator('.mode-picker button').filter(has_text=mode).click()
+        if mode=='Original SMS':
+            page.locator('.txn-title').first.click()
+            page.locator('.original-message').wait_for()
+            page.locator('.txn-title').first.click()
+    assert page.locator('.day-heading').first.evaluate("b=>getComputedStyle(b).position==='sticky'")
+    assert page.locator('.timeline-list').evaluate("b=>b.scrollWidth<=b.clientWidth+1")
     page.get_by_label('Search transactions').fill('Milk purchases')
     page.get_by_role('button',name='Merchants',exact=True).click()
     page.get_by_role('button',name='Open history for Zepto').wait_for()

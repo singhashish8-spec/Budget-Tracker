@@ -4,6 +4,7 @@ const marks=new Map(Object.entries({
   blinkit:['bl','#f9d54c','#173521'],netflix:['N','#19191d','#ff525d'],
   'prime video':['pv','#006789'],jiohotstar:['J','#3927a2'],dramabox:['D','#ae2345'],
   swiggy:['S','#b54a03'],zomato:['Z','#c22940'],uber:['U','#15161a'],
+  'google pay':['G','#2264b4'],paytm:['Pay','#035887'],'amazon pay':['a','#232f3e','#ffd17b'],
   'google play':['G','#126254'],bhim:['B','#175d43'],phonepe:['P','#5521ad']
 }));
 export default function MerchantMark({name='',pinned=false}){
