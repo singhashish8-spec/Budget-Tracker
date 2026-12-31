@@ -2,6 +2,7 @@ import {listFiles,saveFile,readFile,removeFiles} from './attachments.js';
 import { prefix, reconcileRows, relationship, combine, compatible } from '../domain/reconciliation.js';
 import { upiApps, upiHistory, upiRef } from '../domain/upi.js';
 import { stageStatement } from '../services/csvImport.js';
+import {memoryKey} from '../domain/learned.js';
 import { atomic } from './atomic.js';
 import { transactionPaise, exactRupees } from '../domain/money.ts';
 import { restoreBackup } from './restore.js';
@@ -98,6 +99,8 @@ async function checkReference(db,item,link){
 }
 
 async function insertTransactionRow(db, txn) {
+  const signature=!txn.cat&&memoryKey(txn);
+  const learned=signature?(await db.query('SELECT category_id FROM merchant_rules WHERE signature = ?',[signature])).values?.[0]?.category_id:null;
   const id = txn.id || newId('txn');
   await db.run(
     `INSERT INTO transactions (id, merchant, account, date, amount, amount_paise, category_id, type, source, created_at, note, sms_address, sms_date, method, occurred_at, warranty_months, business, gst_rate)
@@ -109,7 +112,7 @@ async function insertTransactionRow(db, txn) {
       txn.date,
       Math.abs(txn.amount),
       transactionPaise(Math.abs(txn.amount)),
-      txn.cat ?? null,
+      txn.cat ?? learned ?? null,
       txn.type === 'income' ? 'income' : 'expense',
       txn.source ?? 'manual',
       Date.now(),
@@ -282,6 +285,14 @@ export async function splitPostedTransaction(id, expectedPaise) {
       occurredAt: original.occurred_at ?? original.sms_date ?? original.created_at,
     });
     await db.run('UPDATE transactions SET amount = ?, amount_paise = ? WHERE id = ?', [rest / 100, rest, id]);
+  });
+  await persist();
+}
+
+export async function assignCategory(ids,category,signature){
+  await atomic(await getDb(),async db=>{
+    for(const id of ids)await db.run('UPDATE transactions SET category_id = ? WHERE id = ?',[category,id]);
+    if(signature)await db.run('INSERT INTO merchant_rules (signature, category_id) VALUES (?,?) ON CONFLICT(signature) DO UPDATE SET category_id = excluded.category_id',[signature,category]);
   });
   await persist();
 }

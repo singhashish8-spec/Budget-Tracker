@@ -4,6 +4,7 @@ import {serialCapture,retryDelay,permitted,captureJournal,journalKey} from '../d
 import {captureGeneration} from '../services/shell.js';
 import { uniquePayment } from '../domain/paymentMatch.js';
 import { combine, reasonForReview } from '../domain/reconciliation.js';
+import {memoryKey} from '../domain/learned.js';
 import {enrichTransactions} from '../domain/enrichment';
 import {receipt,details} from '../domain/commerce.js';
 import {summary,storeEvent} from '../services/commerce.js';
@@ -908,26 +909,22 @@ export function AppProvider({ children }) {
   const openCategorySheet = useCallback((txnId) => set({ sheetFor: { id: txnId } }), [set]);
   const closeCategorySheet = useCallback(() => set({ sheetFor: null }), [set]);
 
-  const setTxnCategory = useCallback(
-    async (catId) => {
-      const sf = state.sheetFor;
-      if (!sf) return;
-      await repo.setTransactionCategory(sf.id, catId);
-      const txns = await repo.listTransactions();
-      set({ txns, sheetFor: null });
-    },
-    [state.sheetFor, set],
-  );
-
-  // Categorise a specific transaction by id (used by the inline row expander on
-  // the Transactions screen — no sheet needed).
-  const categorizeTxn = useCallback(
-    async (txnId, catId) => {
-      await repo.setTransactionCategory(txnId, catId);
-      set({ txns: await repo.listTransactions() });
-    },
-    [set],
-  );
+  const categorizeTxn = useCallback(async (txnId, catId, scope='once')=>{
+    const row=state.txns.find(t=>t.id===txnId);
+    if(!row)return;
+    const key=scope==='once'||!catId?'':memoryKey(row);
+    const ids=key&&scope==='all'?state.txns.filter(t=>memoryKey(t)===key).map(t=>t.id):[txnId];
+    try{
+      await repo.assignCategory(ids,catId,key);
+      const [txns,rules]=await Promise.all([repo.listTransactions(),repo.listMerchantRules()]);
+      set({txns,merchantRules:Object.fromEntries(rules.map(r=>[r.signature,r.category_id]))});
+      if(key)showToast('Category remembered for future payments');
+      return true;
+    }catch{showToast('Could not confirm category. Check before retrying.','error');return false;}
+  },[state.txns,set,showToast]);
+  const setTxnCategory = useCallback(async(catId,scope)=>{
+    if(state.sheetFor&&await categorizeTxn(state.sheetFor.id,catId,scope))set({sheetFor:null});
+  },[state.sheetFor,categorizeTxn,set]);
 
   // A single hand-entered transaction (the "+" button). Cash leaves no SMS
   // trail, so this is the only way it can ever be recorded.
@@ -1348,12 +1345,10 @@ export function AppProvider({ children }) {
             // auto-debits — see smsParse.detectRecurring) files it, so a monthly
             // instalment lands in EMI & Loans instead of "needs review" every
             // single month. A user rule always outranks it.
-            const autoCat = t.bnpl
-              ? null
-              : ruleMap[(t.merchant || '').trim().toLowerCase()] ?? t.autoCat ?? null;
             const meta=details(t.rawSms);
             const ref=isUpi(t.rawSms)?meta.ref:'';
             const upiInfo=isUpi(t.rawSms)?{app:paymentApp(t.rawSms),ref,transactionId:meta.transactionId,masked:meta.account,vpa:meta.vpa,bank:sourceBank(t.address,t.rawSms)}:undefined;
+            const autoCat=t.bnpl?null:ruleMap[memoryKey({...t,upiInfo})]??(t.type==='income'?null:ruleMap[(t.merchant||'').trim().toLowerCase()])??t.autoCat??null;
             const existing=reviewed.get('sms-'+key)||reviewed.get(reviewId);
             if(existing){
               if(!existing.action){

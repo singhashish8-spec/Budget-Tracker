@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { colors } from '../theme/tokens';
 import { CURRENCIES } from '../utils/currency';
 import { salaryDayLabel } from '../utils/date';
+import {useAurora} from '../state/useAurora';
 import { useApp } from '../state/useApp';
 import { backupToDrive, previewBackup, mergePreview } from '../services/backup';
 import { shareTrainingReport } from '../services/trainingExport';
@@ -42,7 +43,8 @@ const SECTIONS = [
 ];
 
 export default function SettingsScreen() {
-  const { state, go, goBack, showToast, setCurrency, setSalaryDay, setImpulseThreshold, setZeroBased, setHapticPref, askNotificationPermission, factoryReset, toggleAccount, togglePrivacy, toggleAppLock, reloadData, setThemeMode, setThemeAccent, setThemeSurface, setMotionPref, setDepth, setFrameRate, toggleRcsCapture, toggleClipboardCapture, confirmCapture, dismissCapture } = useApp();
+  const {prefs:look,save:saveLook}=useAurora();
+  const { setMerchantCategory, state, go, goBack, showToast, setCurrency, setSalaryDay, setImpulseThreshold, setZeroBased, setHapticPref, askNotificationPermission, factoryReset, toggleAccount, togglePrivacy, toggleAppLock, reloadData, setThemeMode, setThemeAccent, setThemeSurface, setMotionPref, setDepth, setFrameRate, toggleRcsCapture, toggleClipboardCapture, confirmCapture, dismissCapture } = useApp();
   const [section, setSection] = useState(null);
   const [health,report]=useState(null);
   useEffect(()=>{
@@ -216,6 +218,17 @@ export default function SettingsScreen() {
         })}</div>
       </section>)}
 
+      {section==='appearance'&&<div style={card}>
+          <p>Activity scrolling</p>
+          <div style={segWrap}>{['Classic','Frosted','Liquid Glass'].map(name=><button key={name} style={segBtn((look.finish||'Frosted')===name)} onClick={()=>saveLook({finish:name})}>{name}</button>)}</div>
+          <details style={{marginTop:16}}><summary>Remembered categories</summary>
+            <p>Forget a rule to stop applying it to new payments.</p>
+            {Object.entries(state.merchantRules).filter(([key])=>key.startsWith('learn:')).map(([key,id])=><div key={key} style={{overflowWrap:'anywhere',paddingBlock:8}}>
+              {state.privacy?'Hidden':key.split(':').slice(3).join(':')} · {key.split(':')[1]} · {state.categories.find(c=>c.id===id)?.label}
+              <button className="au-btn" onClick={()=>setMerchantCategory(key,null)}>Forget</button>
+            </div>)}
+          </details>
+        </div>}
       {/* Appearance */}
       {section === 'appearance' && (
         <div style={card}>

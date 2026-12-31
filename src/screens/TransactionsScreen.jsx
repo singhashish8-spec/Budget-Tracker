@@ -1,3 +1,4 @@
+import MemoryScope from '../components/MemoryScope';
 import {PageHeader} from '../components/TopBar';
 import MerchantMark from '../components/MerchantMark';
 import ActivityTools from '../components/ActivityTools';
@@ -166,7 +167,7 @@ export default function TransactionsScreen() {
       msgs={smsMap?.[t.id]}
       details={details} relaxed={prefs.density==='Relaxed'}
       pickCats={pickCats}
-      onCategorize={(catId) => { haptics.success(); categorizeTxn(t.id, catId); setExpandedId(null); }}
+      onCategorize={async(catId,scope) => { if(await categorizeTxn(t.id,catId,scope)){haptics.success();setExpandedId(null);} }}
       onOpenSheet={() => { haptics.select(); openCategorySheet(t.id); }}
       onSplit={() => { splitTransaction(t.id); setExpandedId(null); }}
       onDelete={() => { haptics.error(); deleteTransaction(t.id); setExpandedId(null); }}
@@ -178,7 +179,7 @@ export default function TransactionsScreen() {
 
   return (
     <Screen restoreKey={state.activityView||'Timeline'} restoreReady={!!data}
-      className="activity-scroll" gap={8}
+      className="activity-scroll" data-finish={prefs.finish||"Frosted"} gap={8}
       onRefresh={async () => {
         await scanSms({ silent: false });
         refreshMessages(n=>n+1);
@@ -351,6 +352,7 @@ function TxnRow({
   t, cat, bill, evidence, privateMode, isOpen, onToggleExpand, hasMsg, msgs, details, relaxed, pickCats,
   onCategorize, onOpenSheet, onSplit, onDelete, swipeOpen, onSwipeOpen, onSwipeClose,
 }) {
+  const memory=useRef(null);
   const uncat = !t.cat;
   const income = t.type === 'income';
   const app=privateMode?'':t.upiInfo?.app||bill?.app;
@@ -455,7 +457,7 @@ function TxnRow({
     <button onClick={()=>{askDelete(false);onDelete();}}>Confirm delete</button>
   </div>;
   return (
-    <div style={{ borderBottom: `1px solid ${colors.divider}`, position: 'relative', overflow: 'hidden' }}>
+    <div className="flow-payment" style={{ borderBottom: `1px solid ${colors.divider}`, position: 'relative', overflow: 'hidden' }}>
       {/* Own positioning context for the actions layer below, scoped to just
           the header's own height. Sharing the outer row's position:relative
           box directly used to make the actions layer's top:0/bottom:0 span
@@ -488,7 +490,7 @@ function TxnRow({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           style={{
-            position: 'relative', background: colors.bgApp,
+            position: 'relative', background: dragX?colors.bgApp:'transparent',
             transform: `translateX(${dragX}px)`,
             transition: drag.current.active ? 'none' : 'transform 0.3s var(--ease-ios)',
             touchAction: 'pan-y',
@@ -538,14 +540,14 @@ function TxnRow({
         <div style={{ padding: '2px 0 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
 
           {!privateMode && t.note && <div style={{ fontSize: 12.5, color: colors.textSecondary, fontStyle: 'italic' }}>“{t.note}”</div>}
-          <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textSecondary }}>Set category</div>
+          <div style={{ fontSize: 11.5, fontWeight: 600, letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textSecondary }}>Set category</div><MemoryScope txn={t} control={memory}/>
           <div className="bt-hscroll" style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 4 }}>
             {pickCats.map((c) => {
               const on = t.cat === c.id;
               return (
                 <button
                   key={c.id}
-                  onClick={() => onCategorize(c.id)}
+                  onClick={() => onCategorize(c.id,memory.current?.value)}
                   style={{ display: 'flex', alignItems: 'center', gap: 7, flexShrink: 0, padding: '7px 12px', borderRadius: 100, cursor: 'pointer', background: on ? colors.primaryTint : colors.bgApp, border: `1.5px solid ${on ? colors.primary : colors.cardBorder}`, color: on ? colors.primary : colors.ink, fontSize: 13, fontWeight: 600 }}
                 >
                   <span style={{ width: 18, height: 18, borderRadius: 6, background: tint(c.color), color: c.color, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 8.5 }}>{c.mono}</span>

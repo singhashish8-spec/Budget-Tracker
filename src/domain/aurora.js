@@ -23,6 +23,7 @@ export function preferences(value){
   if(value.tags&&typeof value.tags==='object')out.tags=Object.fromEntries(Object.entries(value.tags).filter(([,v])=>profiles.includes(v)));
   if(['transactions','home','insights'].includes(value.start))out.start=value.start;
   if(['Essential','Advanced'].includes(value.mode))out.mode=value.mode;
+  if(['Classic','Frosted','Liquid Glass'].includes(value.finish))out.finish=value.finish;
   if(value.density==='Relaxed')out.density='Relaxed';
   if(value.size==='Large')out.size=value.size;
   out.amoled=value.amoled===true;

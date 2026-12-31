@@ -1,6 +1,7 @@
 import PaymentDetails from './PaymentDetails';
 import { enteredRupees } from '../domain/money.ts';
-import { useEffect, useState } from 'react';
+import MemoryScope from './MemoryScope';
+import { useEffect, useRef, useState } from 'react';
 import { colors, tint, CATEGORIES } from '../theme/tokens';
 import { fmt } from '../utils/currency';
 import { useApp } from '../state/useApp';
@@ -36,6 +37,7 @@ function dateInputValue(ms) {
 
 export default function CategorySheet() {
   const { state,togglePrivacy, closeCategorySheet, setTxnCategory, addCategory, setTransactionNote, ignoreSmsTransaction, deleteTransaction, splitMergedSms, editTransaction } = useApp();
+  const memory=useRef(null);
   const [newCat, setNewCat] = useState('');
   const [newCatColor, setNewCatColor] = useState(DEFAULT_CUSTOM_COLOR);
   const [note, setNote] = useState('');
@@ -246,14 +248,14 @@ export default function CategorySheet() {
         style={{ width: '100%', background: colors.cardSurface, border: `1px solid ${colors.cardBorder}`, borderRadius: 100, padding: '11px 16px', fontSize: 14, color: colors.ink, marginBottom: 14 }}
       />
 
-      <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.textSecondary, marginBottom: 8 }}>Category</div>
+      <div style={{ fontSize: 12, fontWeight: 600, letterSpacing: 1.2, textTransform: 'uppercase', color: colors.textSecondary, marginBottom: 8 }}>Category</div><MemoryScope txn={txn} control={memory}/>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
         {state.categories
           .filter((c) => c.id !== 'income' && !state.disabledCats.includes(c.id))
           .map((c) => (
             <button
               key={c.id}
-              onClick={() => { haptics.success(); saveNote(); setTxnCategory(c.id); }}
+              onClick={() => { haptics.success(); saveNote(); setTxnCategory(c.id,memory.current?.value); }}
               style={{ display: 'flex', alignItems: 'center', gap: 9, background: colors.cardSurface, border: `1px solid ${txn.cat === c.id ? colors.primary : colors.cardBorder}`, borderRadius: 14, padding: '10px 11px', cursor: 'pointer', textAlign: 'left' }}
             >
               <div style={{ width: 28, height: 28, borderRadius: 9, background: tint(c.color), color: c.color, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: 11, flexShrink: 0 }}>

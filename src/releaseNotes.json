@@ -1,8 +1,8 @@
 {
-  "version": "1.21.0",
+  "version": "1.22.0",
   "changes": [
-    "Explore daily spending in Calendar, Heatmap and Timeline with month, salary cycle, week and year views.",
-    "Tap a day for transactions or hold to add a payment, plan or personal note. Calendar plans stay on this device.",
-    "Compare spending patterns and preview cash estimates using a balance you confirm."
+    "Activity now fades at the edges. Choose Classic, Frosted or Liquid Glass in Appearance.",
+    "Choose a category once and remember it for matching future payments. Incoming and outgoing payments have separate rules.",
+    "Use This payment only for exceptions or choose to update matching history. Forget saved rules in Appearance."
   ]
 }
