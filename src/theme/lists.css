@@ -66,8 +66,9 @@
 .activity-scroll .category-empty{background:none;padding:0;color:var(--c-textSecondary)}
 .app-shell[data-density=Relaxed] .activity-scroll .txn-title{--mark:38px;min-height:88px}
 .app-shell .activity-scroll{padding-inline:16px!important}
+.activity-scroll .timeline-list{margin-inline:-16px;padding-inline:16px}
 .activity-scroll .day-heading{
-  margin-inline:-16px;width:calc(100% + 32px);padding-inline:16px;
+  margin-inline:-16px;width:calc(100% + 32px);padding-inline:16px;box-sizing:border-box;
 }
 .activity-scroll:is([data-finish="Frosted"],[data-finish="Liquid Glass"]){
   --frost:12px;--veil:78%;
