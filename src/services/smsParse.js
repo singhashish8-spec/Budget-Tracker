@@ -23,13 +23,13 @@
 // ── Amounts ─────────────────────────────────────────────────────────────────
 // Both orders occur in the wild: "Rs.1,234.00" / "INR 1,234" (prefix) and
 // "1,234.00 INR" (suffix, common in card-network and some NBFC templates).
-const AMOUNT_RE = /(?:rs|inr|₹)\.?\s*([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s*(?:rs\b|inr\b|₹)/i;
+const AMOUNT_RE = /(?:rs|inr|₹)\.?\s*([\d,]+(?:\.\d{1,2})?)|(?<![\w.,*])([\d,]+(?:\.\d{1,2})?)\s*(?:rs\b|inr\b|₹)(?!\.?\s*\d)/i;
 const AMOUNT_G = new RegExp(AMOUNT_RE.source, 'gi');
 
 // Words that mark the number after them as a BALANCE, not the transaction
 // amount. "Avl Bal Rs.12,345" must never be imported as a ₹12,345 spend — a
 // real and very visible failure, since balances are large.
-const BALANCE_CTX = /\b(bal|bals|balance|avl|avbl|available|limit|outstanding|o\/s|remaining|as\s+on)\b[^.;]*$/i;
+const BALANCE_CTX = /\b(?:bal(?:s|ance)?|avl|avbl|available|avail|limit|outstanding|o\/s|remaining|as\s+on|(?:avl|avbl|avail|available|acct|a\/c)bal(?:ance)?)\b[^;!?]{0,90}$/i;
 
 // ── Completed vs. intended money movement ───────────────────────────────────
 // Past/complete verbs only. "spend" and "pay" (imperative, in ads and
@@ -140,26 +140,34 @@ function findAmounts(body) {
   const s = String(body || '');
   const out = [];
   AMOUNT_G.lastIndex = 0;
+  let previousEnd = 0;
   let m;
   while ((m = AMOUNT_G.exec(s)) !== null) {
     const raw = m[1] || m[2];
     if (!raw) continue;
     const value = parseFloat(String(raw).replace(/,/g, ''));
     if (!Number.isFinite(value) || value <= 0) continue;
-    const before = s.slice(Math.max(0, m.index - 30), m.index);
+    const before = s.slice(Math.max(previousEnd, m.index - 100), m.index)
+      .split(/\b(?:debited|credited|transferred|paid|sent|spent|received|debit of|credit of)\b/i).pop();
+    previousEnd = AMOUNT_G.lastIndex;
     out.push({ value, index: m.index, isBalance: BALANCE_CTX.test(before) });
   }
   return out;
 }
 
-// The amount that actually moved: the first one that isn't a balance. Falling
-// back to the first of any kind keeps a message that only quotes a balance-ish
-// number from returning nothing at all.
+// Never fall back to the account balance when no payment amount is labelled.
 function pickAmount(body) {
   const all = findAmounts(body);
+  const moved = all.find(a => !a.isBalance);
+  if (moved) return moved;
   if (!all.length) return null;
-  const moved = all.find((a) => !a.isBalance);
-  return moved || all[0];
+  const plain = /\b(?:debited|credited|transferred|paid|sent|received|spent)\s+(?:(?:by|for|with|of)\s+)?(\d+(?:,\d{2,3})*(?:\.\d{1,2})?)(?![\w,/:-]|\.\d|\s*(?:rs\b|inr\b|₹))/gi;
+  const matches = [...String(body).matchAll(plain)];
+  if (matches.length !== 1) return null;
+  const [match] = matches;
+  const value = Number(match[1].replace(/,/g,''));
+  if (!Number.isFinite(value) || value <= 0 || value >= 10000000) return null;
+  return {value,index:match.index};
 }
 
 // Positions of completed (not future, not negated) money verbs. Returns [] when

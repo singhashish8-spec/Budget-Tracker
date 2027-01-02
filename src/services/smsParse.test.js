@@ -234,3 +234,13 @@ test('empty and junk input never throws', () => {
     assert.equal(parseSms(v), null);
   }
 });
+
+test('balances cannot substitute for missing or unlabelled transfer amounts',()=>{
+  assert.equal(parseSms('A/c XX1234 debited by 500.00. Avl Bal INR 19,850.25')?.amount,500);
+  assert.equal(parseSms('Avl. Bal. INR 19850.25 after debit of INR 500')?.amount,500);
+  assert.equal(parseSms('A/c XX1234 INR 500 debited. Bal INR 19850')?.amount,500);
+  assert.equal(parseSms('Credited by 1,250.75 to account XX2345. AvlBal Rs.30,200')?.amount,1250.75);
+  assert.equal(parseSms('A/c debited via UPI. Avl Bal INR 19,850.25'),null);
+  assert.equal(extractAmount('Avbl. Bal. INR 19,850.25'),0);
+  assert.equal(parseSms('Dr INR 100.00 - AU A/c X1234 UPI/DR/123456789012/Store Bal INR 262.37')?.amount,100);
+});
