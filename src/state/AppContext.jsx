@@ -1335,6 +1335,9 @@ export function AppProvider({ children }) {
           }
           let stage = 'matching';
           try {
+            // Preserve the retry cursor and failure count for values that
+            // cannot be stored, even when review mode is enabled.
+            if(reading.unsupported){stage='saving';throw Error('Unsupported transaction amount');}
             const bodyKey = (t.rawSms || '').trim();
             const key = txnKey(t.date,t.amount,t.type);
             const oldScan=priorKeys.has(key)||priorKeys.has(txnKey(t.date,Math.round(t.amount),t.type));

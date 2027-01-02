@@ -55,7 +55,8 @@ export function route(score){
 export function understand(body,sender='',rules=[]){
   const parsed=parseSms(body);
   if(!parsed)return {score:0,status:'Review',reason:'No completed payment amount'};
-  if(!Number.isSafeInteger(Math.round(parsed.amount*100)))return {score:0,status:'Review',reason:'Amount outside supported range'};
+  try{transactionPaise(parsed.amount);}
+  catch{return {unsupported:true,score:0,status:'Review',reason:'Amount outside supported range'};}
   const amounts=findAmounts(body,true);
   const values=amounts.filter(a=>!a.isBalance&&a.value>0).map(a=>a.value);
   const template=sender&&values.length>1?clean(sender)+' · '+parsed.type+' · '+clean(body).replace(/\d[\d,.]*/g,'#'):'';

@@ -179,3 +179,7 @@ test('offline workflows operate with network access disabled',async t=>{
   for(const [i,flow] of flows.entries())await t.test('device-only path '+(i+1),()=>assert.ok(flow()));
   assert.equal(attempts,0);
 });
+test('unrepresentable alerts never enter the posting queue',()=>{
+  assert.equal(understand('Rs.1234567890123456 debited from A/c XX1234 towards TEST').unsupported,true);
+  assert.equal(understand('Rs.321.45 debited from A/c XX1234 via UPI to SHOP Ref 512345678901').status,'Automatic');
+});
