@@ -1081,6 +1081,7 @@ export async function repairPayment(row,patch){
       transactionPaise(fresh.amount)!==transactionPaise(row.amount))throw Error('Payment changed or linked. Reopen Health.');
     const messages=(await db.query('SELECT raw_sms FROM sms_log WHERE txn_id=?',[row.id])).values??[];
     if(messages.length!==1||messages[0].raw_sms!==row.bodies[0])throw Error('Message changed. Reopen Health.');
+    if(fresh.type!==patch.type&&fresh.upiInfo)await checkReference(db,{type:patch.type,upiInfo:fresh.upiInfo},row.id);
     await db.run('UPDATE transactions SET amount=?,amount_paise=?,type=? WHERE id=?',
       [amount,transactionPaise(amount),patch.type,row.id]);
   });

@@ -133,3 +133,20 @@ cases('learning centre',[
  assert.equal(recall(settings(JSON.stringify(after)),mode,'a'),v.trim());
  assert.equal(recall(after,mode,'b'),undefined);assert.deepEqual(learn(after,mode,'a',''),[]);
 });
+test('zero balance and bank balance are distinguished',()=>{
+ assert.equal(understand('Debited Rs 100. Bal Rs 0.00').balance,0);
+ assert.equal(understand(debit).balance,1985025);
+ assert.doesNotMatch(understand(debit).merchant,/Rs\.100/);
+});
+test('different account suffix blocks an amount repair',()=>{
+ const result=audit({...base,amount:5,upiInfo:{masked:'9999'}},[debit]);
+ assert.equal(result.warning,'Different account endings');assert.ok(!result.patch);
+});
+test('itemised order and payment conflict blocks automatic repair',()=>{
+ const r=health([{...base,amount:1}],{a:[debit]},[],[{id:'a',paise:5000,products:[{label:'Milk',paise:5000}]}],[]);
+ assert.equal(r.rows[0].check.warning,'Receipt and payment amounts differ');
+ assert.equal(r.rows[0].check.patch,null);assert.equal(ask(r.rows,'milk').spent,100);
+});
+test('same reference with conflicting provider IDs is not a match',()=>{
+ assert.equal(compare({...a,upiInfo:{transactionId:'OLD'}},{...next,...ref,upiInfo:{transactionId:'NEW'}}),'Conflict');
+});

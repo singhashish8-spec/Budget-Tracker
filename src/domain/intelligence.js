@@ -55,8 +55,8 @@ export function route(score){
 export function understand(body,sender='',rules=[]){
   const parsed=parseSms(body);
   if(!parsed)return {score:0,status:'Review',reason:'No completed payment amount'};
-  const amounts=findAmounts(body);
-  const values=amounts.filter(a=>!a.isBalance).map(a=>a.value);
+  const amounts=findAmounts(body,true);
+  const values=amounts.filter(a=>!a.isBalance&&a.value>0).map(a=>a.value);
   const template=sender&&values.length>1?clean(sender)+' · '+parsed.type+' · '+clean(body).replace(/\d[\d,.]*/g,'#'):'';
   const slot=Number(recall(rules,'slot',template));
   const learned=Number.isInteger(slot)&&values[slot]>0;
@@ -67,7 +67,7 @@ export function understand(body,sender='',rules=[]){
     !values.length?'Amount without currency':learned?'Confirmed message pattern':parsed.ref?'Payment with reference':'Single payment amount';
   const account=body.match(/\b(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
   const balances=amounts.filter(a=>a.isBalance&&/\b(?:bal(?:ance)?|avlbal|avblbal|availbal)\b/i.test(body.slice(Math.max(0,a.index-34),a.index)));
-  const balance=balances.length===1?transactionPaise(balances[0].value):null;
+  const balance=balances.length===1&&Number.isSafeInteger(Math.round(balances[0].value*100))?Math.round(balances[0].value*100):null;
   return {...parsed,amount:learned?values[slot]:parsed.amount,values,template,learned,account,balance,score,status:route(score),reason};
 }
 export function compare(a,b){
@@ -75,6 +75,7 @@ export function compare(a,b){
   const same=ref(a)&&ref(a)===ref(b);
   if(ref(a)&&ref(b)&&!same)return 'Unrelated';
   if(a.type!==b.type||gross(a)!==gross(b)||!compatible(a.upiInfo,b.upiInfo))return same?'Conflict':'Unrelated';
+  if(same&&a.upiInfo?.transactionId&&b.upiInfo?.transactionId&&a.upiInfo.transactionId!==b.upiInfo.transactionId)return 'Conflict';
   if(same)return 'Reference match';
   return time(a)&&time(b)&&Math.abs(time(a)-time(b))<=300000&&clean(a.merchant)&&clean(a.merchant)===clean(b.merchant)?'Possible duplicate':'Unrelated';
 }
@@ -84,6 +85,8 @@ export function audit(t,bodies,rules=[]){
   const blocked=t.hasLinks||t.adjustment||t.source!=='sms'||facts.length!==1;
   const kept=recall(rules,'keep',t.id)===String(gross(t))+' '+t.type;
   if(!fact||kept)return {facts};
+  if(fact.ref&&ref(t)&&clean(fact.ref)!==ref(t))return {facts,warning:'Reference differs from message'};
+  if(fact.account&&t.upiInfo?.masked&&String(t.upiInfo.masked).slice(-4)!==fact.account)return {facts,warning:'Different account endings'};
   if(blocked||!fact.amount)return {facts,warning:facts.length>1?'Multiple messages linked':!fact.amount?'Unreadable source':''};
   const mismatch=gross(t)!==transactionPaise(fact.amount)||t.type!==fact.type;
   const warning=mismatch?(fact.balance===gross(t)?'Recorded balance':'Amount or direction differs'):fact.score<95?fact.reason:'';
@@ -175,7 +178,11 @@ export function health(txns,texts,rules,orders,categories){
     const bodies=texts[t.id]||[],check=audit(t,bodies,rules);
     const fact=check.facts[0],order=receipts.get(t.id);
     const bank=t.sms_address||t.upiInfo?.bank;
-    const row={...t,check,bodies,name:merchant(t,rules),kind:movement(t,bodies[0],rules),
+    if(order&&Number.isSafeInteger(order.paise)&&gross(t)!==order.paise){
+      check.warning='Receipt and payment amounts differ';
+      check.patch=null;
+    }
+    const row={...t,ref:t.ref||fact?.ref,check,bodies,name:merchant(t,rules),kind:movement(t,bodies[0],rules),
       category:categories.find(c=>c.id===t.cat)?.label,items:order?.products?.map(p=>p.label).join(' '),
       accountKey:bank&&fact?.account?bank+' · '+fact.account:'',balance:fact?.balance};
     const key=clean(row.name)+'|'+row.type;

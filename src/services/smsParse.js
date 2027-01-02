@@ -136,7 +136,7 @@ export function extractRef(body) {
 // Every currency amount in the message, with the position it was found at and
 // whether the words just before it mark it as a balance rather than an amount
 // that moved.
-export function findAmounts(body) {
+export function findAmounts(body, includeZero=false) {
   const s = String(body || '');
   const out = [];
   AMOUNT_G.lastIndex = 0;
@@ -146,7 +146,7 @@ export function findAmounts(body) {
     const raw = m[1] || m[2];
     if (!raw) continue;
     const value = parseFloat(String(raw).replace(/,/g, ''));
-    if (!Number.isFinite(value) || value <= 0) continue;
+    if (!Number.isFinite(value) || (!includeZero && value <= 0)) continue;
     const before = s.slice(Math.max(previousEnd, m.index - 100), m.index)
       .split(/\b(?:debited|credited|transferred|paid|sent|spent|received|debit of|credit of)\b/i).pop();
     previousEnd = AMOUNT_G.lastIndex;
@@ -251,6 +251,7 @@ export function extractMerchant(body) {
       let name = m[1].replace(/[.,\s]+$/, '').trim();
       // Skip account-number fragments like "a/c" matches
       if (/^a\/?c$/i.test(name) || /^\*+\d+$/.test(name)) continue;
+      if (/^(?:(?:rs|inr)\.?\s*\d|(?:acct|account|avl|bal|your)\b|[x*]+\d|\d+(?:[.,]\d+)*(?:\s|$))/i.test(name)) continue;
       if (name.length >= 2) return name.slice(0, 48);
     }
   }
