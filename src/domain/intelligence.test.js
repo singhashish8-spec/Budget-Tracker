@@ -150,3 +150,32 @@ test('itemised order and payment conflict blocks automatic repair',()=>{
 test('same reference with conflicting provider IDs is not a match',()=>{
  assert.equal(compare({...a,upiInfo:{transactionId:'OLD'}},{...next,...ref,upiInfo:{transactionId:'NEW'}}),'Conflict');
 });
+test('balance labels after the amount do not override a payment',()=>{
+  const r=understand('INR 19,850 available balance. Debited INR 500');
+  assert.equal(r.amount,500);assert.equal(r.balance,1985000);
+  assert.equal(understand('INR 500 debited Bal INR 19,850').amount,500);
+});
+test('offline workflows operate with network access disabled',async t=>{
+  let attempts=0;
+  t.mock.method(globalThis,'fetch',()=>{attempts++;throw Error('offline');});
+  const flows=[
+    ()=>understand(debit).amount===100,
+    ()=>compare(a,{...next,...ref})==='Reference match',
+    ()=>understand(multi,'BANK').status==='Review',
+    ()=>understand(multi,'BANK',rules).learned,
+    ()=>audit({...base,amount:3},[debit]).patch.amount===100,
+    ()=>settings(JSON.stringify(rules)).length===2,
+    ()=>movement(base,'self transfer')==='Own transfer',
+    ()=>reconcile([bal,{...next,accountKey:'B',balance:90000}])[0].gap===0,
+    ()=>merchant(base,rules)==='Cafe',
+    ()=>receipt({products:[{paise:5}]}).total===5,
+    ()=>wallet(cashEntries('20 tea',at))===-2000,
+    ()=>!!anomaly({...next,amount:500},[base,base,base]),
+    ()=>forecast([base],new Date(at)).spent===10000,
+    ()=>ask([base],'paid to Corner Shop').spent===10000,
+    ()=>health([base],{a:[debit]},rules,[],[]).rows.length===1,
+    ()=>learn(rules,'alias',key,'').length===1
+  ];
+  for(const [i,flow] of flows.entries())await t.test('device-only path '+(i+1),()=>assert.ok(flow()));
+  assert.equal(attempts,0);
+});

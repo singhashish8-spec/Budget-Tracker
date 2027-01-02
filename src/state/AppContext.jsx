@@ -1339,7 +1339,7 @@ export function AppProvider({ children }) {
             const key = txnKey(t.date,t.amount,t.type);
             const oldScan=priorKeys.has(key)||priorKeys.has(txnKey(t.date,Math.round(t.amount),t.type));
             if (oldScan && importedBodies.has(bodyKey)) continue;
-            const reviewId='sms-'+key+'|'+(t.ref||'')+'|'+(t.address||'')+'|'+(t.messageId||'');
+            const reviewId='sms-'+txnKey(original.date,original.amount,original.type)+'|'+(t.ref||'')+'|'+(t.address||'')+'|'+(t.messageId||'');
             const repeatedBody=importedBodies.has(bodyKey);
             importedBodies.add(bodyKey);
             const dayLabel = new Date(t.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -1380,7 +1380,9 @@ export function AppProvider({ children }) {
             const reason=reasonForReview(t.rawSms)||(reading.score<95?reading.status+' · '+reading.reason:'')||(oldScan||repeatedBody||possible||matches.length?'Possible overlap':t.bnpl?'Pay later':'');
             remember({type:t.type,amount:t.amount,sms_date:t.date,upiInfo});
             if (reviewSms || reason) {
-              pendingSms.push({upiInfo,id:reviewId,source:'sms',merchant:t.merchant,account:t.address||'SMS',
+              const choices=reading.template&&reading.reason==='Several possible amounts'?
+                {template:reading.template,values:reading.values}:undefined;
+              pendingSms.push({choices,upiInfo,id:reviewId,source:'sms',merchant:t.merchant,account:t.address||'SMS',
                 amount:t.amount,type:t.type,smsDate:t.date,cat:autoCat,reason:reason||'Verify payment'});
               continue;
             }

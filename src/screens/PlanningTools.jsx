@@ -115,7 +115,8 @@ function Candidate({row,txns,decide}){
   const [amount,edit]=useState(String(row.amount));
   const [link,choose]=useState('');
   const matches=txns.filter(t=>t.type===row.type && t.amount===Number(amount)&&compatible(row.upiInfo,t.upiInfo));
-  const item={...row,merchant,amount:Number(amount)};
+  const [rememberPosition,remember]=useState(null);
+  const item={...row,merchant,amount:Number(amount),rememberPosition};
   let valid=false;
   try { valid=transactionPaise(amount)>0 && !!merchant.trim(); } catch { /* incomplete */ }
   return <div className="review-record" style={stack}>
@@ -123,7 +124,15 @@ function Candidate({row,txns,decide}){
     <small>{row.reason||'Verify the payment before posting'}</small>
     {row.upiInfo&&<small>{[row.upiInfo.app,row.upiInfo.bank,row.upiInfo.masked&&'••'+row.upiInfo.masked,row.upiInfo.ref&&'Ref '+row.upiInfo.ref,row.upiInfo.transactionId&&'ID '+row.upiInfo.transactionId].filter(Boolean).join(' · ')||'UPI details unavailable'}</small>}
     <Input label="Merchant" value={merchant} change={rename}/>
-    <Input label="Amount (₹)" value={amount} change={edit}/>
+    <Input label="Amount (₹)" value={amount} change={v=>{edit(v);remember(null);}}/>
+    {row.choices&&<fieldset><legend>Payment amount in message order</legend>
+      {row.choices.values.map((value,i)=><label key={i} style={{display:'block',padding:8}}>
+        <input type="radio" name={'amount-'+row.id} checked={rememberPosition===i}
+          onChange={()=>{edit(String(value));remember(i);}}/> {i+1} · {fmtInr(value)}
+      </label>)}
+      <small>Choosing a position remembers it for this sender and message pattern when posting separately. Edit the amount manually to skip learning. Forget patterns in Financial Health.</small>
+      {rememberPosition!=null&&<Button onClick={()=>remember(null)}>Use once</Button>}
+    </fieldset>}
     {!!matches.length && <><Select label="Possible matches by amount" value={link} change={choose} options={matches.map(describe)}/>
       <Button disabled={!valid||!link} onClick={()=>decide(item,'merge',link)}>Merge with selected payment</Button></>}
     <Button disabled={!valid} onClick={()=>decide(item,'post')}>{matches.length?'Confirm as a separate transaction':'Confirm transaction'}</Button>
@@ -472,3 +481,4 @@ function Corrections({links,run,state}){
     </div>
   </details>;
 }
+

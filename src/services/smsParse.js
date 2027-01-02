@@ -150,7 +150,10 @@ export function findAmounts(body, includeZero=false) {
     const before = s.slice(Math.max(previousEnd, m.index - 100), m.index)
       .split(/\b(?:debited|credited|transferred|paid|sent|spent|received|debit of|credit of)\b/i).pop();
     previousEnd = AMOUNT_G.lastIndex;
-    out.push({ value, index: m.index, isBalance: BALANCE_CTX.test(before) });
+    // Some templates put the label after the number. Do not swallow
+    // "INR 100 Bal INR 500" where the label belongs to the next value.
+    const suffix = /^\s+(?:(?:is|as)\s+(?:your\s+)?)?(?:available|avl\.?|avbl\.?)\s+bal(?:ance)?\b(?=\s*(?:$|[.;,]|after\b|as of\b))/i.test(s.slice(previousEnd));
+    out.push({ value, index: m.index, isBalance: suffix || BALANCE_CTX.test(before), suffix });
   }
   return out;
 }

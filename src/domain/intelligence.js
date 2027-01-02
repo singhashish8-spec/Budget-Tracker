@@ -55,18 +55,19 @@ export function route(score){
 export function understand(body,sender='',rules=[]){
   const parsed=parseSms(body);
   if(!parsed)return {score:0,status:'Review',reason:'No completed payment amount'};
+  if(!Number.isSafeInteger(Math.round(parsed.amount*100)))return {score:0,status:'Review',reason:'Amount outside supported range'};
   const amounts=findAmounts(body,true);
   const values=amounts.filter(a=>!a.isBalance&&a.value>0).map(a=>a.value);
   const template=sender&&values.length>1?clean(sender)+' · '+parsed.type+' · '+clean(body).replace(/\d[\d,.]*/g,'#'):'';
   const slot=Number(recall(rules,'slot',template));
-  const learned=Number.isInteger(slot)&&values[slot]>0;
+  const learned=Number.isInteger(slot)&&values[slot]>0&&Number.isSafeInteger(Math.round(values[slot]*100));
   const conflict=/\b(?:debited|paid|sent)\b/i.test(body)&&/\b(?:credited|received)\b/i.test(body);
   const ambiguous=new Set(values).size>1&&!learned;
   const score=conflict?55:ambiguous?60:parsed.bnpl?65:!values.length?80:learned?98:parsed.ref?99:96;
   const reason=conflict?'Both payment directions':ambiguous?'Several possible amounts':parsed.bnpl?'Pay later':
     !values.length?'Amount without currency':learned?'Confirmed message pattern':parsed.ref?'Payment with reference':'Single payment amount';
   const account=body.match(/\b(?:a\/c|acct|account|ending)\s*(?:no\.?)?[\s:*x.-]*(\d{4})\b/i)?.[1];
-  const balances=amounts.filter(a=>a.isBalance&&/\b(?:bal(?:ance)?|avlbal|avblbal|availbal)\b/i.test(body.slice(Math.max(0,a.index-34),a.index)));
+  const balances=amounts.filter(a=>a.isBalance&&(a.suffix||/\b(?:bal(?:ance)?|avlbal|avblbal|availbal)\b/i.test(body.slice(Math.max(0,a.index-34),a.index))));
   const balance=balances.length===1&&Number.isSafeInteger(Math.round(balances[0].value*100))?Math.round(balances[0].value*100):null;
   return {...parsed,amount:learned?values[slot]:parsed.amount,values,template,learned,account,balance,score,status:route(score),reason};
 }

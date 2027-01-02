@@ -1,3 +1,4 @@
+import {settings as coachSettings,learn,storageKey} from '../domain/intelligence.js';
 import {listFiles,saveFile,readFile,removeFiles} from './attachments.js';
 import { prefix, reconcileRows, relationship, combine, compatible } from '../domain/reconciliation.js';
 import { upiApps, upiHistory, upiRef } from '../domain/upi.js';
@@ -913,7 +914,7 @@ export async function enqueueReview(items) {
     for (const t of items) {
       const {id,merchant,amount,type,source,account,cat,reason} = t;
       const occurredAt = t.occurredAt ?? t.postedAt ?? t.smsDate;
-      const item = {id,merchant,amount,type,source,account,cat,reason,occurredAt,upiInfo:t.upiInfo};
+      const item = {id,merchant,amount,type,source,account,cat,reason,occurredAt,upiInfo:t.upiInfo,choices:t.choices};
       await db.run('INSERT OR IGNORE INTO settings(key,value) VALUES (?,?)',
         ['local.review.'+id, JSON.stringify(item)]);
     }
@@ -972,6 +973,13 @@ export async function decideReview(item, action, link) {
         entry.amount=item.amount;
         entry.merchant=item.merchant.trim();
         if (action==='post') {
+          if(entry.source==='sms'&&entry.choices&&item.rememberPosition!=null){
+            const index=item.rememberPosition;
+            if(!Number.isInteger(index)||entry.choices.values[index]!==item.amount)throw Error('Choose the payment amount again.');
+            const raw=(await db.query('SELECT value FROM settings WHERE key=?',[storageKey])).values?.[0]?.value;
+            const rules=learn(coachSettings(raw||'[]'),'slot',entry.choices.template,String(index));
+            await db.run('INSERT OR REPLACE INTO settings(key,value) VALUES (?,?)',[storageKey,JSON.stringify(rules)]);
+          }
           entry.link=newId('txn');
           if (entry.upiInfo) {
             await checkReference(db,entry);
