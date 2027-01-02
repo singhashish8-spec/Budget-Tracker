@@ -136,7 +136,7 @@ export function extractRef(body) {
 // Every currency amount in the message, with the position it was found at and
 // whether the words just before it mark it as a balance rather than an amount
 // that moved.
-function findAmounts(body) {
+export function findAmounts(body) {
   const s = String(body || '');
   const out = [];
   AMOUNT_G.lastIndex = 0;
@@ -349,3 +349,4 @@ export function dedupeParsed(items) {
   }
   return kept;
 }
+

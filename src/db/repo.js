@@ -1069,3 +1069,21 @@ export async function removeReceiptFile(id,key){
   await removeFiles(await getDb(),id,key);
   await persist();
 }
+
+
+export async function repairPayment(row,patch){
+  const amount=exactRupees(patch.amount);
+  if(amount<=0||!['expense','income'].includes(patch.type))throw Error('Check payment details');
+  await atomic(await getDb(),async db=>{
+    const {rows,issues}=await financialRows(db,(await db.query('SELECT * FROM transactions')).values??[]);
+    const fresh=rows.find(t=>t.id===row.id);
+    if(issues.length||!fresh||fresh.source!=='sms'||fresh.hasLinks||fresh.type!==row.type||
+      transactionPaise(fresh.amount)!==transactionPaise(row.amount))throw Error('Payment changed or linked. Reopen Health.');
+    const messages=(await db.query('SELECT raw_sms FROM sms_log WHERE txn_id=?',[row.id])).values??[];
+    if(messages.length!==1||messages[0].raw_sms!==row.bodies[0])throw Error('Message changed. Reopen Health.');
+    await db.run('UPDATE transactions SET amount=?,amount_paise=?,type=? WHERE id=?',
+      [amount,transactionPaise(amount),patch.type,row.id]);
+  });
+  await persist();
+}
+

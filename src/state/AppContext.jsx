@@ -1,3 +1,4 @@
+import {settings as coachSettings,storageKey,understand} from '../domain/intelligence.js';
 import {providerEvent,sourceName,sourceType} from '../domain/providers.js';
 import {preferences} from '../domain/aurora';
 import {serialCapture,retryDelay,permitted,captureJournal,journalKey} from '../domain/automation.js';
@@ -1314,6 +1315,7 @@ export function AppProvider({ children }) {
         // themselves instead of landing in "needs review" every time.
         const ruleMap = Object.fromEntries((await repo.listMerchantRules()).map((r) => [r.signature, r.category_id]));
         const reviewSms = await repo.getSetting('local.reviewSms') === '1';
+        const rulesForAmounts=coachSettings(await repo.getSetting(storageKey,'[]'));
         const pendingSms = [];
         const upiRows=found.some(t=>isUpi(t.rawSms))
           ? upiHistory(stored,await repo.listSmsTextByTxn(),await repo.reviewRows('upi.label.')) : [];
@@ -1322,7 +1324,9 @@ export function AppProvider({ children }) {
         let added = 0, failed = 0, waiting = 0, linked = 0;
         let problem = '';
         let processed = 0;
-        for (const t of found) {
+        for (const original of found) {
+          const reading=understand(original.rawSms,original.address,rulesForAmounts);
+          const t=reading.learned?{...original,amount:reading.amount}:original;
           // Drive the progress bar (throttled so a big inbox doesn't thrash
           // re-renders). Total is the messages found in this scan.
           processed += 1;
@@ -1362,7 +1366,7 @@ export function AppProvider({ children }) {
             reviewed.set(reviewId,{action:'seen'});
             const matches=isUpi(t.rawSms)?upiMatches({...t,ref,occurredAt:t.date},upiRows):[];
             const row=uniquePayment({...upiInfo,type:t.type,amount:t.amount},matches);
-            if (row) {
+            if (row && reading.score>=95) {
               stage = "linking";
               await repo.applyUpi({...row,...combine(row,upiInfo),source:'sms',occurredAt:t.date},row.id);
               linked++;
@@ -1373,7 +1377,7 @@ export function AppProvider({ children }) {
               if(ref&&x.upiInfo?.ref&&ref!==x.upiInfo.ref)return false;
               return x.source==='csv'?new Date(ts).toDateString()===new Date(t.date).toDateString():Math.abs(ts-t.date)<=300000;
             });
-            const reason=reasonForReview(t.rawSms)||(oldScan||repeatedBody||possible||matches.length?'Possible overlap':t.bnpl?'Pay later':'');
+            const reason=reasonForReview(t.rawSms)||(reading.score<95?reading.status+' · '+reading.reason:'')||(oldScan||repeatedBody||possible||matches.length?'Possible overlap':t.bnpl?'Pay later':'');
             remember({type:t.type,amount:t.amount,sms_date:t.date,upiInfo});
             if (reviewSms || reason) {
               pendingSms.push({upiInfo,id:reviewId,source:'sms',merchant:t.merchant,account:t.address||'SMS',
@@ -1587,7 +1591,7 @@ export function AppProvider({ children }) {
           if (app && enabled.includes(app)) {
             const parsed=upiNotification(it);
             if (!parsed) { stats.ignored++;await acknowledge(it.eventId); continue; }
-            if(await linkAlert(parsed,it)){
+            if(understand(content).score>=95&&await linkAlert(parsed,it)){
               resolved.add(it.eventId);
               await acknowledge(it.eventId);
               continue;
@@ -2134,3 +2138,4 @@ export function AppProvider({ children }) {
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }
+

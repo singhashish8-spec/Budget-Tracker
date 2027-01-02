@@ -1,4 +1,5 @@
 import {confirmBoot,hasAir,air} from './services/air.js';
+const MoneyHealth=lazy(()=>import('./screens/MoneyHealth'));
 const Connections=lazy(()=>import('./screens/Connections'));
 const UpiScreen=lazy(()=>import('./screens/UpiScreen'));
 import { lazy, Suspense, useState, useEffect } from 'react';
@@ -40,7 +41,7 @@ const TAB_SCREENS = ['home', 'transactions', 'budgets', 'insights', 'inbox'];
 const Commerce=lazy(()=>import('./screens/Commerce.jsx'));
 const AuroraScreen=lazy(()=>import('./screens/AuroraScreen'));
 const auroraRoutes=['calendar','merchant','customise','stories','payday','emi'];
-const DEEP_SCREENS = new Set([...auroraRoutes,'subscriptions','purchases','connections','upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
+const DEEP_SCREENS = new Set([...auroraRoutes,'health','subscriptions','purchases','connections','upi', 'detail', 'settings', 'goals', 'reminders', 'warranty', 'envelopes', 'patterns', 'sms', 'eventBudgets', 'csvImport']);
 
 function Shell() {
   const { state,set,go,togglePrivacy } = useApp();
@@ -116,6 +117,7 @@ function Shell() {
         {state.screen === 'connections' && <Connections />}
         {['subscriptions','purchases'].includes(state.screen)&&<Commerce key={state.screen}/>}
         {state.screen === 'upi' && <UpiScreen />}
+        {state.screen==='health'&&<MoneyHealth/>}
         {state.screen === 'settings' && <SettingsScreen />}
         </Suspense>
       </div>
@@ -263,3 +265,4 @@ export default function App() {
     </AppProvider>
   );
 }
+

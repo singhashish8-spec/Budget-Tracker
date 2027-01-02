@@ -63,6 +63,7 @@ export default function InsightsScreen() {
   return (
     <div className="insights-list" style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 'calc(env(safe-area-inset-top, 0px) + 14px) 16px 100px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       <PageHeader title="Insights"/>
+      <HubLink label="Financial Health" sub="Check payments, ask your money and manage cash" onClick={()=>go('health')} />
 
       <SpendingComparison/>
       <NetWorthCard assets={assets} liab={liab} items={state.netWorthItems} onAdd={addNetWorthItem} onDelete={deleteNetWorthItem} />
@@ -374,3 +375,4 @@ const inputStyle = {
   color: colors.ink,
   minWidth: 0,
 };
+

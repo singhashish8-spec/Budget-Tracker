@@ -1,0 +1,13 @@
+.money-health{flex:1;overflow:auto;padding-inline:16px;color:var(--c-ink);overflow-wrap:anywhere}
+.money-health fieldset{min-width:0;border:0;padding:0;margin:0}
+.money-health nav{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.money-health section,.health-confirm{background:var(--c-bgApp);padding:16px;margin-bottom:14px;border-radius:20px;border:1px solid var(--c-primaryTint)}
+.money-health h2{font-size:19px;margin:5px 0 12px}
+.money-health p,.money-health small{color:var(--c-textSecondary);line-height:1.5;font-size:14px}
+.money-health details{padding-block:14px;border-bottom:1px solid var(--c-primaryTint)}
+.money-health summary{cursor:pointer;line-height:1.5}
+.money-health :is(input,select,fieldset button,.health-confirm button){border:0;font:inherit;background:var(--c-primaryTint);color:var(--c-ink);min-height:44px;border-radius:16px;padding:9px 13px;margin:4px 3px 4px 0;max-width:100%}
+.money-health :is(input,select){width:100%;box-sizing:border-box;margin-block:10px}
+.money-health button[aria-pressed=true]{background:var(--c-primary);color:var(--c-bgApp)}
+.money-health .health-confirm{position:fixed;inset:auto 12px calc(16px + env(safe-area-inset-bottom,0px));z-index:12;box-shadow:0 0 0 100vmax #0007}
+
